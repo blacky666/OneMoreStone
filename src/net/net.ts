@@ -1,0 +1,74 @@
+import { joinRoom, selfId } from 'trystero';
+
+// Co-op without an own server (like cozyGame): WebRTC peer-to-peer via Trystero; public signalling finds the peers,
+// public STUN servers find the addresses. The host's browser is the server: it decides placing and gold, the others
+// send requests. Same model as the Unreal listen server.
+
+export interface Pose {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  carry: number;
+}
+
+export interface Messages {
+  state: { placed: string; gold: number }; // host -> joiner: full state ("0101..." per slot)
+  placed: { slot: number; by: string; gold: number }; // host -> all
+  place: { slot: number }; // guest -> host
+  pose: Pose; // everybody -> everybody
+}
+
+type Handler<K extends keyof Messages> = (data: Messages[K], from: string) => void;
+
+export class Net {
+  readonly selfId = selfId;
+  readonly isHost: boolean;
+  readonly code: string;
+  private room: ReturnType<typeof joinRoom>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private actions = new Map<string, { send: (d: any, o?: any) => Promise<void> }>();
+  private handlers = new Map<string, Handler<keyof Messages>[]>();
+  onJoin: (id: string) => void = () => {};
+  onLeave: (id: string) => void = () => {};
+
+  constructor(code: string, isHost: boolean) {
+    this.code = code;
+    this.isHost = isHost;
+    const appId = 'onemorestone-web-v1';
+    this.room = joinRoom(
+      { appId, rtcConfig: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } },
+      `${appId}:${code}`,
+    );
+    for (const type of ['state', 'placed', 'place', 'pose'] as const) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const a = this.room.makeAction(type, { kind: 'message' }) as any;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      a.onMessage = (data: any, ctx: { peerId: string }) => this.handlers.get(type)?.forEach((h) => h(data, ctx.peerId));
+      this.actions.set(type, a);
+    }
+    this.room.onPeerJoin = (id: string) => this.onJoin(id);
+    this.room.onPeerLeave = (id: string) => this.onLeave(id);
+  }
+
+  send<K extends keyof Messages>(type: K, data: Messages[K], to?: string): void {
+    this.actions.get(type)?.send(data, to ? { target: to } : undefined).catch((e) => console.warn('send failed', type, e));
+  }
+
+  on<K extends keyof Messages>(type: K, h: Handler<K>): void {
+    const list = this.handlers.get(type) ?? [];
+    list.push(h as Handler<keyof Messages>);
+    this.handlers.set(type, list);
+  }
+}
+
+// Room code from the URL (?room=ABCD joins), or a new one for the host.
+export function roomFromUrl(): { code: string; isHost: boolean } {
+  const p = new URLSearchParams(location.search);
+  const code = p.get('room');
+  if (code) return { code: code.toUpperCase(), isHost: p.has('host') };
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  let c = '';
+  for (let i = 0; i < 5; i++) c += letters[Math.floor(Math.random() * letters.length)];
+  return { code: c, isHost: true };
+}
