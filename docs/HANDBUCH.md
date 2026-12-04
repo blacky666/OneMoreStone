@@ -36,3 +36,4 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 | W3 | Laub schwebte und warf dunkle Punkte | Eigene Aufwärts- und Schwerkraft-Zeilen; bei ihm sind die `velocity.y =`-Zeilen wirkungslos | Sein tatsächliches Verhalten übernehmen, nicht das scheinbar gemeinte | 04.12. |
 | W4 | Getragene Steine verschwanden je nach Blickwinkel | Frustum-Culling des InstancedMesh mit der Grundgeometrie | `frustumCulled = false` | 04.12. |
 | W5 | Unreal-Grafiken fehlten im Git-Bundle | Sie lagen per Git LFS, ein Bundle enthält nur Pointer | Binärdateien beim Archivieren als echte Dateien mitnehmen | 04.12. |
+| W6 | Pages-Deploy: „No artifacts named github-pages were found“, obwohl der Upload grün war | Vorübergehender Fehler bei GitHub (gleiche Konfiguration lief davor und danach) | Leeren Commit pushen, nicht neu starten | 04.12. |
