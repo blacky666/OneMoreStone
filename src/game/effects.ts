@@ -1,7 +1,13 @@
 import * as THREE from 'three/webgpu';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { color } from 'three/tsl';
 import { TUNING } from '../config';
-import { makeGlow, makeLook } from '../style/look';
+
+// Glowing sparks: emissive above the bloom threshold (his createEmissive: colour / luminance * intensity).
+function glow(hex: string, intensity: number): THREE.Material {
+  const m = new THREE.MeshBasicNodeMaterial();
+  m.colorNode = color(hex).mul(intensity);
+  return m;
+}
 
 const STONE = new THREE.Vector3(0.6, 0.3, 0.3);
 
@@ -23,14 +29,13 @@ export class Effects {
   private sparkMesh: THREE.InstancedMesh;
   private m = new THREE.Matrix4();
 
-  constructor(scene: THREE.Scene) {
-    const geo = new RoundedBoxGeometry(1, 1, 1, 2, 0.12);
-    this.flightMesh = new THREE.InstancedMesh(geo, makeLook({ color: '#cbc5b8' }), 64);
+  constructor(scene: THREE.Scene, geo: THREE.BufferGeometry, mat: THREE.Material) {
+    this.flightMesh = new THREE.InstancedMesh(geo, mat, 64);
     this.flightMesh.count = 0;
     this.flightMesh.castShadow = true;
     this.flightMesh.frustumCulled = false;
     scene.add(this.flightMesh);
-    this.sparkMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.05, 0), makeGlow('#ffcf6b', 4), 200);
+    this.sparkMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.05, 0), glow('#ffcf6b', 4), 200);
     this.sparkMesh.count = 0;
     this.sparkMesh.frustumCulled = false;
     scene.add(this.sparkMesh);
@@ -94,10 +99,9 @@ export class Pile {
     { rows: 1, cols: 1 },
   ];
 
-  constructor(scene: THREE.Scene, readonly position: THREE.Vector3, readonly yaw: number) {
-    const geo = new RoundedBoxGeometry(1, 1, 1, 2, 0.12);
+  constructor(scene: THREE.Scene, readonly position: THREE.Vector3, readonly yaw: number, geo: THREE.BufferGeometry, mat: THREE.Material) {
     const max = Pile.layers.reduce((n, l) => n + l.rows * l.cols, 0);
-    this.mesh = new THREE.InstancedMesh(geo, makeLook({ color: '#c4bdb0' }), max);
+    this.mesh = new THREE.InstancedMesh(geo, mat, max);
     this.mesh.count = 0;
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;

@@ -1,9 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { color, float, fract, positionWorld, sin, time, vec3 } from 'three/tsl';
+import { color, sin, time, vec3 } from 'three/tsl';
 import { TUNING } from '../config';
 import { BuildState, type BuildingJson } from '../game/buildState';
-import { makeLook } from '../style/look';
 
 // Blender (x right, y back, z up) -> three (x right, y up, z towards the viewer).
 export function fromBlender(v: readonly number[]): THREE.Vector3 {
@@ -36,7 +34,7 @@ export class Site {
   private shown: boolean[];
   private ghostKey = '';
 
-  constructor(scene: THREE.Scene, readonly building: BuildingJson) {
+  constructor(scene: THREE.Scene, readonly building: BuildingJson, geo: THREE.BufferGeometry, stoneMat: THREE.Material, private woodMat: THREE.Material) {
     this.state = new BuildState(building);
     const [sl, sd, sh] = building.stone_size;
     for (const s of building.slots) {
@@ -53,11 +51,8 @@ export class Site {
       const half = new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5)).applyMatrix4(m);
       this.boxes.push({ min: half.min, max: half.max });
     }
-    // Unit stone with soft edges; the per-world-position noise gives every stone its own shade.
-    const geo = new RoundedBoxGeometry(1, 1, 1, 2, 0.12);
-    const shade = fract(sin(positionWorld.x.mul(1.7).floor().add(positionWorld.z.mul(2.3).floor().mul(7.1)).add(positionWorld.y.mul(3.3).floor().mul(3.7))).mul(43758.5));
-    const stoneColor = color('#cbc5b8').mul(float(0.88).add(shade.mul(0.16)));
-    this.placedMesh = new THREE.InstancedMesh(geo, makeLook({ color: stoneColor }), building.slots.length);
+    // Unit stone (public/models/stone.glb, palette coloured), scaled per slot.
+    this.placedMesh = new THREE.InstancedMesh(geo, stoneMat, building.slots.length);
     this.placedMesh.count = 0;
     this.placedMesh.castShadow = true;
     this.placedMesh.receiveShadow = true;
@@ -82,7 +77,7 @@ export class Site {
   }
 
   private addLadders(scene: THREE.Scene): void {
-    const wood = makeLook({ color: '#a8743f' });
+    const wood = this.woodMat;
     for (const d of this.building.docks.filter((k) => k.type === 'ladder')) {
       const base = fromBlender(d.pos);
       const out = fromBlender(d.dir).setY(0).normalize();
@@ -184,6 +179,25 @@ export class Site {
       const score = off + along * 0.05;
       if (score < bestScore) {
         bestScore = score;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  // Third-person aiming: the placeable slot nearest to the cursor ray whose centre is within reach of the figure.
+  findTargetFromCursor(origin: THREE.Vector3, dir: THREE.Vector3, chest: THREE.Vector3, reach: number = TUNING.reach): number {
+    let best = -1;
+    let bestOff = Infinity;
+    const to = new THREE.Vector3();
+    this.centers.forEach((c, i) => {
+      if (!this.state.isPlaceable(i)) return;
+      if (c.distanceTo(chest) > reach + TUNING.pickRadius) return;
+      to.subVectors(c, origin);
+      const along = to.dot(dir);
+      const off = to.addScaledVector(dir, -along).length();
+      if (off < bestOff && off < 0.8) {
+        bestOff = off;
         best = i;
       }
     });

@@ -9,11 +9,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "seedrandom": "^3.0.5",
     "three": "0.187.0",
     "trystero": "0.25"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "@types/seedrandom": "^3.0.8",
     "@types/three": "0.187.0",
     "typescript": "5",
     "vite": "6",

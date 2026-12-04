@@ -1,23 +1,33 @@
 # One More Stone – Web-Versuch
 
-Wegwerf-Versuch: One More Stone im Browser mit three.js statt Unreal, zum Vergleichen von Spielgefühl und Optik.
+Versuch: One More Stone im Browser mit three.js statt Unreal, zum Vergleichen von Spielgefühl und Optik.
 
 > Online: https://blacky666.github.io/OneMoreStoneWeb/
 
 ## Was drin ist
 
 - Die Schmiede aus dem Unreal-Projekt (`public/smithy.json`, erzeugt von `OneMoreStone/Tools/Blender/build_smithy.py`).
-- Ich-Perspektive: am Fels abbauen (8 Schläge), Steine fliegen in die Hände (max. 3, zwei Stapel), volle Hände → Haufen am Fels (E nimmt).
-- Setzen: Taste an einer Lücke halten, der Stein fliegt an seinen Platz, Funken. Gold, Fortschritt, Meisterrollen-Abstände wie im Unreal-Prototyp.
-- Leitern erscheinen, sobald die Mauer Augenhöhe erreicht.
-- Koop ohne eigenen Server (wie cozyGame): WebRTC über [Trystero](https://github.com/dmotz/trystero), der Browser des Gastgebers entscheidet. Raumcode bzw. Einladungslink oben rechts.
+- Kamera schräg von oben wie in folio-2025. WASD/Pfeile laufen, Mausrad zoomt.
+- Am Fels klicken: abbauen (8 Schläge), Steine fliegen in die Arme (max. 3, immer in zwei Stapeln), volle Arme → Haufen am Fels (E nimmt).
+- Setzen: mit der Maus auf eine Lücke zeigen und halten, der Stein fliegt an seinen Platz, Funken. Gold, Fortschritt,
+  Meisterrollen-Abstände wie im Unreal-Prototyp.
+- Leitern erscheinen, sobald die Mauer Augenhöhe erreicht; zur Leiter laufen klettert.
+- Koop ohne eigenen Server (wie cozyGame): WebRTC über [Trystero](https://github.com/dmotz/trystero), der Browser des
+  Gastgebers entscheidet. Raumcode bzw. Einladungslink oben rechts. Jeder Mitspieler hat eine eigene Kittelfarbe.
+- Tageszyklus wie bei folio-2025 (4 Minuten, an die Uhrzeit gekoppelt); `?day=0.05` hält eine Tageszeit fest.
 
-## Grafikstil
+## Grafik: folio-2025 von Bruno Simon
 
-Nach [Bruno Simons folio-2025](https://github.com/brunosimon/folio-2025) (MIT): eingefärbte statt schwarzer Schatten,
-Licht vom Boden auf Unterseiten, Nebel in einen Farbverlauf-Himmel, Gras aus Halmen im Wind, Baumkronen aus vielen
-Blattflächen, leichtes Bloom. Eigene Umsetzung in `src/style/look.ts` und `src/world/nature.ts`, keine fremden
-Modelle oder Texturen.
+Optik und Rendering sind aus [Bruno Simons folio-2025](https://github.com/brunosimon/folio-2025) übernommen
+(MIT-Lizenz, Copyright (c) 2025 Bruno Simon), mit seinen Werten:
+
+- Code (portiert nach TypeScript, `src/folio/`): MeshDefaultMaterial, Lighting, DayCycles, Fog, Wind, Noises, Terrain,
+  View (Kamera), Rendering (Bloom, cheapDOF), Floor, Grass, Foliage, Trees, Bushes, Leaves, WindLines, Flowers.
+- Dateien (`public/folio/`): palette.png, foliage/foliageSDF.png, floor/slabs.png, Baum-Modelle (Eiche, Kirsche,
+  Birke), Laternen, Bänke, Zäune, Draco-Decoder.
+
+Eigen für One More Stone: die Karte (`src/folio/terrainMap.ts`, gemalt im Format seiner terrain.png), Figur, Hacke,
+Baustein und Fels (`tools/blender/build_models.py`, eingefärbt über seine Palette), das Spiel selbst.
 
 ## Entwickeln
 
@@ -26,6 +36,21 @@ npm install
 npm run dev      # http://localhost:5173/
 npm test
 npm run build
+# Modelle neu bauen:
+blender --background --factory-startup --python tools/blender/build_models.py
 ```
 
-Alle Zahlen sind Testwerte aus dem Unreal-Prototyp (`src/config.ts`).
+Alle Spielzahlen sind Testwerte aus dem Unreal-Prototyp (`src/config.ts`).
+
+## Lizenz der übernommenen Teile
+
+MIT License – Copyright (c) 2025 Bruno Simon. Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+following conditions: The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
+OR OTHER DEALINGS IN THE SOFTWARE.

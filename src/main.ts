@@ -1,103 +1,134 @@
 import * as THREE from 'three/webgpu';
-import { pass } from 'three/tsl';
-import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { MAP, TUNING } from './config';
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Effects, Pile } from './game/effects';
-import { Player } from './game/player';
+import { Player, showCarry, type FigureParts, type Obstacle } from './game/player';
 import { Net, roomFromUrl, type Pose } from './net/net';
-import { LOOK, fogColor, makeLook } from './style/look';
-import { addGrass, addGround, addHills, addQuarryRock, addTrees, type Obstacle } from './world/nature';
+import { F } from './folio/core';
+import { MeshDefaultMaterial, paletteMaterial } from './folio/material';
+import { createWorld } from './folio/world';
 import { Site } from './world/site';
+import { texture, vec2 } from 'three/tsl';
 
 async function main(): Promise<void> {
-  const renderer = new THREE.WebGPURenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true;
-  document.body.prepend(renderer.domElement);
-  await renderer.init();
+  const world = await createWorld();
+  const scene = F.scene;
+  const palette = paletteMaterial();
 
-  const scene = new THREE.Scene();
-  scene.backgroundNode = fogColor;
+  // Our models (tools/blender/build_models.py), palette coloured like his.
+  const [figureScene, pickScene, stoneScene, rockScene] = await Promise.all([
+    world.gltf('../models/figure.glb'),
+    world.gltf('../models/pickaxe.glb'),
+    world.gltf('../models/stone.glb'),
+    world.gltf('../models/rock.glb'),
+  ]);
+  const meshOf = (g: THREE.Object3D): THREE.Mesh => {
+    let m: THREE.Mesh | null = null;
+    g.traverse((c) => {
+      if (!m && (c as THREE.Mesh).isMesh) m = c as THREE.Mesh;
+    });
+    return m as unknown as THREE.Mesh;
+  };
+  const stoneGeo = meshOf(stoneScene).geometry;
+  // Wood for ladders: the palette's wood cell (index 14) as a flat colour through the same material.
+  const wood = new MeshDefaultMaterial({ colorNode: texture(F.resources.paletteTexture, vec2((14 * 4 + 2) / 128, 0.5)).rgb });
 
-  // Sun: only for the shadow map; the colour comes from the look (style/look.ts).
-  const sun = new THREE.DirectionalLight(0xffffff, 2);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  const sc = sun.shadow.camera;
-  sc.left = sc.bottom = -22;
-  sc.right = sc.top = 22;
-  sc.near = 1;
-  sc.far = 90;
-  sun.shadow.bias = -0.001;
-  sun.shadow.normalBias = 0.05;
-  scene.add(sun, sun.target);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+  // Tunic colours per player: palette cells crimson, sky, sage, orange (the tunic is modelled in crimson, cell 19).
+  const TUNIC = [19, 3, 9, 15];
+  const cellU = (i: number): number => (i * 4 + 2) / 128;
+  const makeFigure = (variant = 0): FigureParts => {
+    const root = new THREE.Group();
+    const part = (name: string): THREE.Object3D => {
+      const src = figureScene.getObjectByName(name)!;
+      const o = src.clone();
+      o.traverse((c) => {
+        const m = c as THREE.Mesh;
+        if (m.isMesh) {
+          if (variant > 0) {
+            m.geometry = m.geometry.clone();
+            const uv = m.geometry.attributes.uv as THREE.BufferAttribute;
+            for (let i = 0; i < uv.count; i++) if (Math.abs(uv.getX(i) - cellU(TUNIC[0])) < 1e-3) uv.setX(i, cellU(TUNIC[variant % TUNIC.length]));
+          }
+          m.material = palette;
+          m.castShadow = true;
+          m.receiveShadow = true;
+        }
+      });
+      root.add(o);
+      return o;
+    };
+    part('body');
+    const armL = part('armL');
+    const armR = part('armR');
+    const legL = part('legL');
+    const legR = part('legR');
+    const pick = pickScene.children[0].clone();
+    pick.traverse((c) => {
+      const m = c as THREE.Mesh;
+      if (m.isMesh) {
+        m.material = palette;
+        m.castShadow = true;
+      }
+    });
+    // In the right hand: handle forward, head standing upright in the swing plane.
+    // model: handle along +Y, head arc along X -> arm space: handle forward (+Z), head arc vertical (+Y)
+    pick.position.set(0, -0.54, 0.02);
+    pick.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
+    armR.add(pick);
+    const carry = new THREE.InstancedMesh(stoneGeo, palette, TUNING.carryCapacity);
+    carry.count = 0;
+    carry.castShadow = true;
+    carry.frustumCulled = false;
+    root.add(carry);
+    scene.add(root);
+    return { root, armL, armR, legL, legR, pick, carry };
+  };
 
   const building = (await (await fetch('./smithy.json')).json()) as BuildingJson;
-  addGround(scene);
-  const site = new Site(scene, building);
-  const grass = addGrass(scene);
-  addHills(scene);
+  const site = new Site(scene, building, stoneGeo, palette, wood);
   const quarry = new THREE.Vector3(MAP.quarry.x, 0, MAP.quarry.z);
-  addQuarryRock(scene, quarry.x, quarry.z);
-  const trees = addTrees(scene, [
-    { x: 0, z: 0, r: 12 },
-    { x: quarry.x, z: quarry.z, r: 9 },
-    { x: MAP.start.x, z: MAP.start.z, r: 6 },
-  ]);
-  const circles: Obstacle[] = [{ x: quarry.x, z: quarry.z, r: 2.0 }, ...trees];
-  // The heap beside the rock (stones mined with full hands) and one at the site (dropped with E... taken with E).
+  const rock = meshOf(rockScene).clone();
+  rock.material = palette;
+  rock.castShadow = true;
+  rock.receiveShadow = true;
+  rock.position.copy(quarry);
+  rock.scale.setScalar(0.62);
+  scene.add(rock);
+  const circles: Obstacle[] = [{ x: quarry.x, z: quarry.z, r: 1.5 }, ...world.trunks];
   const toSite = new THREE.Vector3().subVectors(new THREE.Vector3(), quarry).setY(0).normalize();
-  const quarryPile = new Pile(scene, quarry.clone().addScaledVector(toSite, 4).add(new THREE.Vector3(toSite.z, 0, -toSite.x).multiplyScalar(2.5)), Math.atan2(toSite.x, toSite.z));
-  const effects = new Effects(scene);
+  const quarryPile = new Pile(scene, quarry.clone().addScaledVector(toSite, 4.2).add(new THREE.Vector3(toSite.z, 0, -toSite.x).multiplyScalar(2.6)), Math.atan2(toSite.x, toSite.z), stoneGeo, palette);
+  const effects = new Effects(scene, stoneGeo, palette);
 
-  const player = new Player(scene, innerWidth / innerHeight);
+  const player = new Player(makeFigure(), () => F.view.spherical.theta);
   player.feet.set(MAP.start.x, 0, MAP.start.z);
-  player.yaw = -Math.PI / 2; // facing the smithy (+x)
-
-  const pipeline = new THREE.RenderPipeline(renderer);
-  const scenePass = pass(scene, player.camera);
-  const color = scenePass.getTextureNode('output');
-  const glow = bloom(color, 0.25, 0.4, 1);
-  pipeline.outputNode = color.add(glow);
+  player.yaw = Math.PI / 2; // towards the smithy (+x)
+  player.update(0, [], circles, []);
+  F.view.snap(player.feet);
 
   // ---- game state ---------------------------------------------------------------------------------------------------
   let gold = 0;
   let carried = 0;
-  let incoming = 0; // stones in the air towards the hands (their place is reserved)
+  let incoming = 0;
   let hits = 0;
   let swingTimer = 0;
   let holdSlot = -1;
   let holdTime = 0;
   let mouseDown = false;
   const marks = milestones(site.state.total);
+  const cursor = new THREE.Vector2(0, 0);
+  const raycaster = new THREE.Raycaster();
+  let closeup: [THREE.Vector3, THREE.Vector3] | null = null; // screenshot camera override
 
   // ---- co-op --------------------------------------------------------------------------------------------------------
   const { code, isHost } = roomFromUrl();
-  if (isHost) history.replaceState(null, '', `?room=${code}&host`);
+  if (isHost) history.replaceState(null, '', `?room=${code}&host${location.search.match(/[?&]day=[^&]*/)?.[0].replace('?', '&') ?? ''}`);
   const net = new Net(code, isHost);
-  const others = new Map<string, { mesh: THREE.Group; pose: Pose }>();
-  const avatarColors = ['#ff7a59', '#4cc9f0', '#ffd166', '#b388ff'];
-  const avatar = (): THREE.Group => {
-    const g = new THREE.Group();
-    const c = avatarColors[others.size % avatarColors.length];
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.0, 4, 10), makeLook({ color: c }));
-    body.position.y = 0.85;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), makeLook({ color: '#ffd9b8' }));
-    head.position.y = 1.62;
-    for (const m of [body, head]) m.castShadow = true;
-    g.add(body, head);
-    scene.add(g);
-    return g;
-  };
+  const others = new Map<string, { fig: FigureParts; pose: Pose; walk: number }>();
 
   const applyPlaced = (slot: number, by: string, newGold: number): void => {
     site.state.place(slot);
     gold = newGold;
-    // The stone flies from the placing player's hands to its slot and appears on landing, with sparks.
-    const from = by === net.selfId ? player.handPosition() : (others.get(by)?.mesh.position.clone().setY(1.2) ?? site.centers[slot].clone().setY(3));
+    const from = by === net.selfId ? player.handPosition() : (others.get(by)?.fig.root.position.clone().setY(1.3) ?? site.centers[slot].clone().setY(3));
     const q = new THREE.Quaternion();
     site.transforms[slot].decompose(new THREE.Vector3(), q, new THREE.Vector3());
     effects.fly(from, () => site.centers[slot], () => {
@@ -126,7 +157,7 @@ async function main(): Promise<void> {
   net.on('pose', (p, from) => {
     let o = others.get(from);
     if (!o) {
-      o = { mesh: avatar(), pose: p };
+      o = { fig: makeFigure(others.size + 1), pose: p, walk: 0 };
       others.set(from, o);
     }
     o.pose = p;
@@ -136,20 +167,19 @@ async function main(): Promise<void> {
   };
   net.onLeave = (id) => {
     const o = others.get(id);
-    if (o) scene.remove(o.mesh);
+    if (o) scene.remove(o.fig.root);
     others.delete(id);
   };
 
   // ---- input --------------------------------------------------------------------------------------------------------
   const start = document.getElementById('start')!;
-  start.addEventListener('click', () => renderer.domElement.requestPointerLock());
-  document.addEventListener('pointerlockchange', () => {
-    start.style.display = document.pointerLockElement ? 'none' : 'flex';
-  });
-  window.addEventListener('mousedown', (e) => {
+  start.addEventListener('click', () => (start.style.display = 'none'));
+  const canvas = F.renderer.domElement;
+  canvas.addEventListener('pointermove', (e) => cursor.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
+  canvas.addEventListener('pointerdown', (e) => {
     if (e.button === 0) mouseDown = true;
   });
-  window.addEventListener('mouseup', (e) => {
+  window.addEventListener('pointerup', (e) => {
     if (e.button === 0) mouseDown = false;
   });
   window.addEventListener('keydown', (e) => {
@@ -160,11 +190,6 @@ async function main(): Promise<void> {
         carried += take;
       }
     }
-  });
-  window.addEventListener('resize', () => {
-    renderer.setSize(innerWidth, innerHeight);
-    player.camera.aspect = innerWidth / innerHeight;
-    player.camera.updateProjectionMatrix();
   });
 
   const ui = {
@@ -180,22 +205,16 @@ async function main(): Promise<void> {
   ui.room.innerHTML = `Raum <b>${code}</b> ${isHost ? '(Gastgeber)' : '(Gast)'}<br><span id="peers">allein</span><br><button id="copy">Einladungslink kopieren</button>`;
   document.getElementById('copy')!.addEventListener('click', () => navigator.clipboard?.writeText(link));
 
-  // Rock in reach and in view: the view ray passes the rock within its size.
-  const aimAtRock = (): boolean => {
-    const to = quarry.clone().setY(1.0).sub(player.eye);
-    const along = to.dot(player.forward);
-    if (along < 0 || along > TUNING.reach + 1.6) return false;
-    return to.clone().addScaledVector(player.forward, -along).length() < 1.6;
-  };
+  const nearRock = (): boolean => Math.hypot(player.feet.x - quarry.x, player.feet.z - quarry.z) < 1.5 + TUNING.reach;
 
-  // Debug / screenshot hooks (also used by the Playwright checks).
+  // Debug / screenshot hooks (Playwright checks).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (window as any).__oms = {
     freeze: (on: boolean) => (player.frozen = on),
-    teleport: (x: number, y: number, z: number, yaw: number, pitch: number) => {
+    teleport: (x: number, y: number, z: number, yaw = player.yaw) => {
       player.feet.set(x, y, z);
       player.yaw = yaw;
-      player.pitch = pitch;
+      F.view.snap(player.feet);
     },
     fill: (fraction: number) => {
       const n = Math.round(fraction * site.state.total);
@@ -211,57 +230,55 @@ async function main(): Promise<void> {
       if (slot < 0) return false;
       const c = site.centers[slot];
       const out = c.clone().setY(0).normalize();
-      player.feet.set(c.x + out.x * 2.2, 0, c.z + out.z * 2.2);
-      const d = c.clone().sub(player.eye);
-      player.yaw = Math.atan2(-d.x, -d.z);
-      player.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+      player.feet.set(c.x + out.x * 1.8, 0, c.z + out.z * 1.8);
+      player.face(c);
+      F.view.snap(player.feet);
+      F.view.camera.updateMatrixWorld();
+      const p = c.clone().project(F.view.camera);
+      cursor.set(p.x, p.y);
       return slot;
     },
+    cursorAt: (x: number, y: number, z: number) => {
+      const p = new THREE.Vector3(x, y, z).project(F.view.camera);
+      cursor.set(p.x, p.y);
+    },
+    zoom: (ratio: number) => {
+      F.view.zoom.baseRatio = ratio;
+      F.view.zoom.smoothedRatio = ratio;
+    },
+    swing: () => player.swingPick(),
+    ladders: () => site.ladders.map((l) => ({ x: l.base.x, z: l.base.z, ox: l.out.x, oz: l.out.z, top: l.top, visible: l.visible })),
+    feet: () => ({ x: player.feet.x, y: player.feet.y, z: player.feet.z }),
+    closeup: (px: number, py: number, pz: number, tx: number, ty: number, tz: number) => (closeup = px === undefined ? null : [new THREE.Vector3(px, py, pz), new THREE.Vector3(tx, ty, tz)]),
     give: (n: number) => (carried = Math.min(TUNING.carryCapacity, carried + n)),
     hold: (down: boolean) => (mouseDown = down),
-    state: () => ({ placed: site.state.count, gold, carried, peers: others.size, isHost, code }),
-    look: LOOK,
+    state: () => ({ placed: site.state.count, gold, carried, peers: others.size, isHost, code, day: F.day.progress }),
   };
 
   // ---- loop ---------------------------------------------------------------------------------------------------------
   let poseTimer = 0;
   const clock = new THREE.Clock();
-  renderer.setAnimationLoop(() => {
+  const playerScreen = new THREE.Vector2();
+  const velocity = new THREE.Vector3();
+  const lastFeet = player.feet.clone();
+  F.renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
     const shown: typeof site.boxes = site.boxes.filter((_, i) => site.isShown(i));
     player.update(dt, shown, circles, site.ladders);
-    grass.center.value.set(player.feet.x, player.feet.z);
-    sun.position.copy(player.feet).addScaledVector(LOOK.lightDirection.value, 45);
-    sun.target.position.copy(player.feet);
+    const sp = player.chest.project(F.view.camera);
+    playerScreen.set(sp.x * 0.5 + 0.5, -sp.y * 0.5 + 0.5);
+    velocity.subVectors(player.feet, lastFeet).divideScalar(Math.max(dt, 1e-3));
+    lastFeet.copy(player.feet);
+    world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02));
 
-    // Mining: click at the rock; after enough hits a stone flies into the hands (or onto the heap when they are full).
+    raycaster.setFromCamera(cursor, F.view.camera);
     swingTimer -= dt;
     let hint = '';
-    const target = carried > 0 ? site.findTarget(player.eye, player.forward) : -1;
-    if (aimAtRock()) {
-      hint = `Abbauen (${hits}/${TUNING.hitsPerStone})`;
-      if (mouseDown && swingTimer <= 0) {
-        swingTimer = TUNING.swingCooldown;
-        player.swingPick();
-        if (++hits >= TUNING.hitsPerStone) {
-          hits = 0;
-          const from = quarry.clone().setY(1.2);
-          if (carried + incoming < TUNING.carryCapacity) {
-            incoming++;
-            effects.fly(from, () => player.handPosition(), () => {
-              incoming--;
-              carried++;
-            });
-          } else if (quarryPile.count < quarryPile.capacity) {
-            const index = quarryPile.count;
-            quarryPile.count++; // reserve the place
-            effects.fly(from, () => quarryPile.slot(index), () => quarryPile.set(index + 1));
-          }
-        }
-      }
-    } else if (target >= 0) {
+    const target = carried > 0 ? site.findTargetFromCursor(raycaster.ray.origin, raycaster.ray.direction, player.chest) : -1;
+    if (target >= 0) {
       hint = 'Halten: Stein setzen';
       if (mouseDown) {
+        player.face(site.centers[target]);
         if (holdSlot !== target) {
           holdSlot = target;
           holdTime = 0;
@@ -283,9 +300,48 @@ async function main(): Promise<void> {
         holdSlot = -1;
         holdTime = 0;
       }
+    } else if (nearRock() && carried === 0) {
+      // Mining: click near the rock; after enough hits a stone flies into the arms (or onto the heap when full).
+      hint = `Klicken: abbauen (${hits}/${TUNING.hitsPerStone})`;
+      if (mouseDown && swingTimer <= 0) {
+        swingTimer = TUNING.swingCooldown;
+        player.face(quarry);
+        player.swingPick();
+        if (++hits >= TUNING.hitsPerStone) {
+          hits = 0;
+          const from = quarry.clone().setY(1.2);
+          if (carried + incoming < TUNING.carryCapacity) {
+            incoming++;
+            effects.fly(from, () => player.handPosition(), () => {
+              incoming--;
+              carried++;
+            });
+          } else if (quarryPile.count < quarryPile.capacity) {
+            const index = quarryPile.count;
+            quarryPile.count++;
+            effects.fly(from, () => quarryPile.slot(index), () => quarryPile.set(index + 1));
+          }
+        }
+      }
+    } else if (nearRock() && carried > 0 && carried + incoming < TUNING.carryCapacity) {
+      hint = `Klicken: abbauen (${hits}/${TUNING.hitsPerStone})`;
+      if (mouseDown && swingTimer <= 0) {
+        swingTimer = TUNING.swingCooldown;
+        player.face(quarry);
+        if (++hits >= TUNING.hitsPerStone) {
+          hits = 0;
+          incoming++;
+          effects.fly(quarry.clone().setY(1.2), () => player.handPosition(), () => {
+            incoming--;
+            carried++;
+          });
+        }
+      }
     } else if (player.feet.distanceTo(quarryPile.position) < 2.5 && quarryPile.count > 0) {
       hint = `E: ${quarryPile.count} Steine vom Haufen nehmen`;
-    } else if (carried === 0 && site.findTarget(player.eye, player.forward, 30) >= 0) {
+    } else if (carried > 0) {
+      hint = 'Mit der Maus auf eine Lücke zeigen';
+    } else {
       hint = 'Keine Steine – am Fels abbauen';
     }
     site.setHighlight(target);
@@ -293,10 +349,20 @@ async function main(): Promise<void> {
     player.setCarried(carried);
     effects.update(dt);
 
-    // Other players: smooth towards their last pose.
     for (const o of others.values()) {
-      o.mesh.position.lerp(new THREE.Vector3(o.pose.x, o.pose.y, o.pose.z), Math.min(1, dt * 12));
-      o.mesh.rotation.y = o.pose.yaw;
+      const r = o.fig.root;
+      const goal = new THREE.Vector3(o.pose.x, o.pose.y, o.pose.z);
+      const moving = r.position.distanceTo(goal) > 0.02;
+      r.position.lerp(goal, Math.min(1, dt * 12));
+      r.rotation.y = o.pose.yaw;
+      o.walk = moving ? o.walk + dt * 9 : 0;
+      const s = Math.sin(o.walk) * (moving ? 0.6 : 0);
+      o.fig.legL.rotation.x = s;
+      o.fig.legR.rotation.x = -s;
+      const c = o.pose.carry ?? 0;
+      showCarry(o.fig, c);
+      o.fig.armL.rotation.set(c > 0 ? -1.0 : -s * 0.8, 0, c > 0 ? -0.22 : 0);
+      o.fig.armR.rotation.set(c > 0 ? -1.0 : s * 0.8, 0, c > 0 ? 0.22 : 0);
     }
     poseTimer -= dt;
     if (poseTimer <= 0) {
@@ -304,7 +370,6 @@ async function main(): Promise<void> {
       net.send('pose', { x: player.feet.x, y: player.feet.y, z: player.feet.z, yaw: player.yaw, carry: carried });
     }
 
-    // HUD
     ui.progress.textContent = `${site.state.count} / ${site.state.total}`;
     ui.gold.textContent = `${gold}`;
     ui.carry.textContent = `${carried} / ${TUNING.carryCapacity}`;
@@ -314,10 +379,17 @@ async function main(): Promise<void> {
     const k = holdSlot >= 0 ? holdTime / TUNING.placeTime : 0;
     ui.ring.style.background = k > 0 ? `conic-gradient(#ffd166 ${k * 360}deg, rgba(255,255,255,.18) 0)` : 'none';
     ui.ring.style.mask = 'radial-gradient(circle, transparent 15px, #000 16px)';
+    ui.ring.style.left = `${(cursor.x * 0.5 + 0.5) * innerWidth}px`;
+    ui.ring.style.top = `${(-cursor.y * 0.5 + 0.5) * innerHeight}px`;
     const peers = document.getElementById('peers');
     if (peers) peers.textContent = others.size === 0 ? 'allein' : `${others.size + 1} Spieler`;
 
-    pipeline.render();
+    if (closeup) {
+      F.view.camera.position.copy(closeup[0]);
+      F.view.camera.lookAt(closeup[1]);
+      F.view.camera.updateMatrixWorld();
+    }
+    world.pipeline.render();
   });
 }
 

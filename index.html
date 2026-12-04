@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Nunito:wght@600;800&display=swap" rel="stylesheet" />
     <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; background: #b7a4ff; font-family: Nunito, sans-serif; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #9b89ff; font-family: Nunito, sans-serif; }
       canvas { display: block; }
       .hud { position: fixed; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
       .top { position: absolute; top: 16px; left: 20px; display: flex; gap: 14px; }
@@ -15,7 +15,8 @@
       .title { font-family: 'Amatic SC', cursive; font-size: 34px; line-height: 1; }
       .cross { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff; opacity: .85; }
       .ring { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; }
-      .hint { position: absolute; left: 50%; top: calc(50% + 40px); transform: translateX(-50%); font-weight: 800; font-size: 17px; white-space: nowrap; }
+      .experience { cursor: crosshair; }
+      .hint { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-weight: 800; font-size: 17px; white-space: nowrap; }
       .room { position: absolute; top: 16px; right: 20px; text-align: right; pointer-events: auto; }
       .room button { font: inherit; font-weight: 800; border: 0; border-radius: 10px; padding: 6px 12px; background: #fff; color: #5b3fd6; cursor: pointer; margin-top: 6px; }
       .start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #fff;
@@ -34,13 +35,12 @@
       </div>
       <div class="room chip" id="room"></div>
       <div class="ring" id="ring"></div>
-      <div class="cross"></div>
       <div class="hint" id="hint"></div>
     </div>
     <div class="start" id="start">
       <h1>One More Stone</h1>
       <p>Klicken zum Spielen</p>
-      <p style="font-weight:600;font-size:15px">WASD laufen · Maus schauen · Linke Maustaste: am Fels abbauen, an der Mauer halten zum Setzen · E: vom Haufen nehmen · W an der Leiter: klettern</p>
+      <p style="font-weight:600;font-size:15px">WASD / Pfeile laufen · Mausrad zoomen · am Fels klicken: abbauen · auf eine Lücke zeigen und halten: Stein setzen · E: vom Haufen nehmen · zur Leiter laufen: klettern</p>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
