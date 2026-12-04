@@ -47,12 +47,18 @@ export class Leaves {
     const power = Math.round(remap(yearLeaves(), 0.25, 1, 7, 11));
     this.count = Math.pow(2, Math.max(7, power));
 
-    const geometry = new THREE.PlaneGeometry(1, 1);
-    const pa = geometry.attributes.position.array as Float32Array;
-    pa[0] += 0.15;
-    pa[3] += 0.15;
-    pa[6] -= 0.15;
-    pa[9] -= 0.15;
+    // Leaf outline instead of his skewed square (user request): pointed tip, round belly, short stem.
+    const leaf = new THREE.Shape();
+    leaf.moveTo(0, -0.34);
+    leaf.bezierCurveTo(0.4, -0.26, 0.32, 0.26, 0, 0.5);
+    leaf.bezierCurveTo(-0.32, 0.26, -0.4, -0.26, 0, -0.34);
+    const stem = new THREE.Shape();
+    stem.moveTo(-0.025, -0.5);
+    stem.lineTo(0.025, -0.5);
+    stem.lineTo(0.025, -0.3);
+    stem.lineTo(-0.025, -0.3);
+    stem.lineTo(-0.025, -0.5);
+    const geometry = new THREE.ShapeGeometry([leaf, stem], 6);
     geometry.rotateX(-Math.PI * 0.5);
 
     const scale = uniform(0.25);

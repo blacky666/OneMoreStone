@@ -7,8 +7,8 @@ Versuch: One More Stone im Browser mit three.js statt Unreal, zum Vergleichen vo
 ## Was drin ist
 
 - Die Schmiede aus dem Unreal-Projekt (`public/smithy.json`, erzeugt von `OneMoreStone/Tools/Blender/build_smithy.py`).
-- Kamera schräg von oben wie in folio-2025. WASD/Pfeile laufen, Mausrad zoomt.
-- Am Fels klicken: abbauen (8 Schläge), Steine fliegen in die Arme (max. 3, immer in zwei Stapeln), volle Arme → Haufen am Fels (E nimmt).
+- Kamera schräg von oben wie in folio-2025. WASD/Pfeile laufen, Mausrad zoomt, mittlere Maustaste ziehen dreht die Ansicht.
+- Am Fels klicken: abbauen (8 Schläge), fertige Steine landen auf dem Haufen neben dem Fels, E hebt sie auf (max. 3, zwei Stapel).
 - Setzen: mit der Maus auf eine Lücke zeigen und halten, der Stein fliegt an seinen Platz, Funken. Gold, Fortschritt,
   Meisterrollen-Abstände wie im Unreal-Prototyp.
 - Leitern erscheinen, sobald die Mauer Augenhöhe erreicht; zur Leiter laufen klettert.

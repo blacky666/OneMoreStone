@@ -108,6 +108,7 @@ async function main(): Promise<void> {
   // ---- game state ---------------------------------------------------------------------------------------------------
   let gold = 0;
   let carried = 0;
+  let pendingPile = 0; // stones in flight to the heap
   let incoming = 0;
   let hits = 0;
   let swingTimer = 0;
@@ -252,7 +253,9 @@ async function main(): Promise<void> {
     closeup: (px: number, py: number, pz: number, tx: number, ty: number, tz: number) => (closeup = px === undefined ? null : [new THREE.Vector3(px, py, pz), new THREE.Vector3(tx, ty, tz)]),
     give: (n: number) => (carried = Math.min(TUNING.carryCapacity, carried + n)),
     hold: (down: boolean) => (mouseDown = down),
-    state: () => ({ placed: site.state.count, gold, carried, peers: others.size, isHost, code, day: F.day.progress }),
+    grassPush: (s: number) => (world.grass.pushStrength.value = s),
+    pilePos: () => ({ x: quarryPile.position.x, z: quarryPile.position.z }),
+    state: () => ({ pile: quarryPile.count, theta: F.view.spherical.theta, placed: site.state.count, gold, carried, peers: others.size, isHost, code, day: F.day.progress }),
   };
 
   // ---- loop ---------------------------------------------------------------------------------------------------------
@@ -269,7 +272,7 @@ async function main(): Promise<void> {
     playerScreen.set(sp.x * 0.5 + 0.5, -sp.y * 0.5 + 0.5);
     velocity.subVectors(player.feet, lastFeet).divideScalar(Math.max(dt, 1e-3));
     lastFeet.copy(player.feet);
-    world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02));
+    world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
 
     raycaster.setFromCamera(cursor, F.view.camera);
     swingTimer -= dt;
@@ -301,44 +304,31 @@ async function main(): Promise<void> {
         holdTime = 0;
       }
     } else if (nearRock() && carried === 0) {
-      // Mining: click near the rock; after enough hits a stone flies into the arms (or onto the heap when full).
-      hint = `Klicken: abbauen (${hits}/${TUNING.hitsPerStone})`;
-      if (mouseDown && swingTimer <= 0) {
-        swingTimer = TUNING.swingCooldown;
-        player.face(quarry);
-        player.swingPick();
-        if (++hits >= TUNING.hitsPerStone) {
-          hits = 0;
-          const from = quarry.clone().setY(1.2);
-          if (carried + incoming < TUNING.carryCapacity) {
-            incoming++;
-            effects.fly(from, () => player.handPosition(), () => {
-              incoming--;
-              carried++;
+      // Mining: click near the rock; every finished stone drops onto the heap beside the rock, so mining never stops
+      // until the heap is full. Stones are picked up from the heap with E.
+      const atPile = player.feet.distanceTo(quarryPile.position) < 2.5 && quarryPile.count > 0;
+      const pickHint = atPile ? ` · E: ${quarryPile.count} aufheben` : '';
+      if (quarryPile.count + pendingPile >= quarryPile.capacity) {
+        hint = `Haufen voll${pickHint || ' – Steine am Haufen aufheben'}`;
+      } else {
+        hint = `Klicken: abbauen (${hits}/${TUNING.hitsPerStone})${pickHint}`;
+        if (mouseDown && swingTimer <= 0) {
+          swingTimer = TUNING.swingCooldown;
+          player.face(quarry);
+          player.swingPick();
+          if (++hits >= TUNING.hitsPerStone) {
+            hits = 0;
+            const index = quarryPile.count + pendingPile;
+            pendingPile++;
+            effects.fly(quarry.clone().setY(1.2), () => quarryPile.slot(index), () => {
+              pendingPile--;
+              quarryPile.set(quarryPile.count + 1);
             });
-          } else if (quarryPile.count < quarryPile.capacity) {
-            const index = quarryPile.count;
-            quarryPile.count++;
-            effects.fly(from, () => quarryPile.slot(index), () => quarryPile.set(index + 1));
           }
         }
       }
-    } else if (nearRock() && carried > 0 && carried + incoming < TUNING.carryCapacity) {
-      hint = `Klicken: abbauen (${hits}/${TUNING.hitsPerStone})`;
-      if (mouseDown && swingTimer <= 0) {
-        swingTimer = TUNING.swingCooldown;
-        player.face(quarry);
-        if (++hits >= TUNING.hitsPerStone) {
-          hits = 0;
-          incoming++;
-          effects.fly(quarry.clone().setY(1.2), () => player.handPosition(), () => {
-            incoming--;
-            carried++;
-          });
-        }
-      }
     } else if (player.feet.distanceTo(quarryPile.position) < 2.5 && quarryPile.count > 0) {
-      hint = `E: ${quarryPile.count} Steine vom Haufen nehmen`;
+      hint = `E: ${quarryPile.count} Steine aufheben`;
     } else if (carried > 0) {
       hint = 'Mit der Maus auf eine Lücke zeigen';
     } else {

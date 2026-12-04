@@ -311,6 +311,7 @@ export class Terrain {
 // ---- View.js (default mode only) -----------------------------------------------------------------------------------
 export class View {
   idealRatio = 1920 / 1080;
+  rotateSensitivity = 0.006; // rad per pixel, TESTWERT
   ratioOverflow = 0;
   camera: THREE.PerspectiveCamera;
   focus = { position: new THREE.Vector3(), smoothed: new THREE.Vector3() };
@@ -339,6 +340,25 @@ export class View {
     this.camera.position.copy(this.spherical.offset);
     F.scene.add(this.camera);
     this.updateOptimalArea();
+    // Middle mouse button drag turns the view around the player (our addition, not in folio-2025).
+    let dragX: number | null = null;
+    window.addEventListener('pointerdown', (e) => {
+      if (e.button !== 1) return;
+      e.preventDefault(); // no autoscroll
+      dragX = e.clientX;
+    });
+    window.addEventListener('mousedown', (e) => {
+      if (e.button === 1) e.preventDefault();
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (dragX === null) return;
+      this.spherical.theta -= (e.clientX - dragX) * this.rotateSensitivity;
+      dragX = e.clientX;
+      this.updateOptimalArea();
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (e.button === 1) dragX = null;
+    });
     window.addEventListener('wheel', (e) => {
       this.zoom.baseRatio = clamp(this.zoom.baseRatio - Math.sign(e.deltaY) * this.zoom.sensitivity, 0, 1);
     }, { passive: true });

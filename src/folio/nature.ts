@@ -3,7 +3,7 @@
 // Foliage.js, Trees.js, Bushes.js. Values are his. The tree/bush placements are for the One More Stone map.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, atan, attribute, cameraPosition, color, float, instance, min, mix, mod, modelWorldMatrix, normalWorld, positionLocal,
+  Fn, atan, attribute, length, max, cameraPosition, color, float, instance, min, mix, mod, modelWorldMatrix, normalWorld, positionLocal,
   positionWorld, rotateUV, screenSize, screenUV, smoothstep, step, texture, uniform, uniformArray, uv, varying, vec2, vec3, vertexIndex,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -66,6 +66,10 @@ export class Grass {
   fragmentSize: number;
   center: N = uniform(new THREE.Vector2());
   mesh: THREE.Mesh;
+  // Our addition (not in folio-2025): blades bend away from up to 4 players walking through them.
+  pushers: N[] = [0, 1, 2, 3].map(() => uniform(new THREE.Vector2(1e4, 1e4)));
+  pushRadius: N = uniform(0.8); // m, TESTWERT
+  pushStrength: N = uniform(0.35); // tip offset in blade heights, TESTWERT
 
   constructor() {
     const halfExtent = F.view.optimalArea.radius;
@@ -140,6 +144,16 @@ export class Grass {
       vertexPosition.xz.assign(rotateUV(vertexPosition.xz, angleToCamera, worldPosition.xz));
       wind.assign(F.wind.offsetNode(worldPosition.xz).mul(tipness).mul(height).mul(2));
       vertexPosition.addAssign(vec3(wind.x, 0, wind.y));
+      // Bend away from the players: tip moves outwards (sideways from the walker) and sinks a little.
+      const push = vec2(0).toVar();
+      for (const pusher of this.pushers) {
+        const away = worldPosition.xz.sub(pusher).toVar();
+        const d = max(length(away), 0.001);
+        const amount = smoothstep(this.pushRadius, 0, d);
+        push.addAssign(away.div(d).mul(amount));
+      }
+      const bend = push.mul(this.pushStrength).mul(height).mul(tipness);
+      vertexPosition.addAssign(vec3(bend.x, length(bend).mul(-0.5), bend.y));
       vertexPosition.y.addAssign(hidden.mul(100));
       return vertexPosition;
     })();
@@ -150,8 +164,14 @@ export class Grass {
     F.scene.add(this.mesh);
   }
 
-  update(): void {
+  update(pushers: THREE.Vector3[] = []): void {
     this.center.value.set(F.view.optimalArea.position.x, F.view.optimalArea.position.z);
+    this.pushers.forEach((u, i) => {
+      const p = pushers[i];
+      // Only while standing on the ground (not up on a wall or ladder).
+      if (p && p.y < 0.3) u.value.set(p.x, p.z);
+      else u.value.set(1e4, 1e4);
+    });
   }
 }
 

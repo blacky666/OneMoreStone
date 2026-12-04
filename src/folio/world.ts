@@ -25,7 +25,7 @@ export interface World {
   foliages: Foliage[];
   trunks: { x: number; z: number; r: number }[];
   gltf: (url: string) => Promise<THREE.Group>;
-  update: (dt: number, focus: THREE.Vector3, playerScreen: THREE.Vector2, velocity: THREE.Vector3) => void;
+  update: (dt: number, focus: THREE.Vector3, playerScreen: THREE.Vector2, velocity: THREE.Vector3, pushers?: THREE.Vector3[]) => void;
 }
 
 function refs(list: Placement[]): THREE.Object3D[] {
@@ -60,7 +60,7 @@ export async function createWorld(): Promise<World> {
       t.generateMipmaps = false;
       t.colorSpace = THREE.SRGBColorSpace;
     }),
-    loadTexture('foliage/foliageSDF.png', (t) => {
+    loadTexture('foliage/leafSDF.png', (t) => {
       t.minFilter = THREE.NearestFilter;
       t.magFilter = THREE.NearestFilter;
       t.generateMipmaps = false;
@@ -177,7 +177,7 @@ export async function createWorld(): Promise<World> {
       ...[...props.benches, ...props.fences].flatMap((p) => [-0.8, 0, 0.8].map((d) => ({ x: p.x + Math.cos(p.yaw) * d, z: p.z - Math.sin(p.yaw) * d, r: 0.35 }))),
     ],
     gltf,
-    update(dt, focus, playerScreen, velocity) {
+    update(dt, focus, playerScreen, velocity, pushers = [focus]) {
       F.day.update();
       F.wind.strength.value = clamp(remap(weatherWind(), 0, 1, 0.1, 1), 0.1, 1);
       F.view.update(dt, focus);
@@ -185,7 +185,7 @@ export async function createWorld(): Promise<World> {
       F.fog.update();
       F.wind.update(dt);
       floor.update();
-      grass.update();
+      grass.update(pushers);
       for (const t of [oak, cherry, birch]) t.leaves.update(playerScreen);
       leaves.update(dt, focus, velocity);
       windLines.update(dt, focus);
