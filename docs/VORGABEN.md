@@ -73,6 +73,9 @@ wirkt wie die Pyramiden-Vorlage mit Burg-Skin · Technik, die bei Tausenden Stei
 | 04.12. | Mittlere Maustaste dreht die Ansicht | gilt |
 | 04.12. | Blätter (Kronen, Büsche, Laub am Boden) als Blattform statt Quadrat/Raute | gilt |
 | 04.12. | Gras biegt sich minimal von der Person weg, „man sieht, man rennt durch das Gras“ | gilt |
+| 04.12. | Beim Abbauen sichtbares Feedback bei jedem Schlag | gilt: Splitter, Funken, Fels zuckt; beim fertigen Stein größer |
+| 04.12. | Abdunklung (Nebel) im oberen Drittel beim Rauszoomen verringern | gilt: Nebel weicht um den zusätzlichen Kameraabstand zurück |
+| 04.12. | Kleine Laternen aufheben und woanders abstellen, um selbst auszuleuchten | gilt: E nimmt/stellt ab, nachts Lichtkreis, im Koop abgeglichen |
 
 ## 4. Level
 
@@ -143,7 +146,7 @@ Steel), F1-Testmenü, Messprotokoll (Spielzeit, Steine pro Minute je Ausbaustufe
 ## 7. Verteilung (Nutzer, Phase 2 – vor dem Wechsel aufs Web entschieden)
 
 Für Unreal geplant: eigener Launcher (Tauri), eigener Lizenz-Worker (Cloudflare Worker + D1), signierte Manifeste,
-Releases-Repo `blacky666/OneMoreStone-Releases`. **Neue, eigene Schlüssel; nichts von Tracks of Steel
+Releases-Repo `blacky666/OneMoreStone-Releases` (Nutzer 04.12.: wurde nie angelegt, existiert nicht – bei Bedarf später neu anlegen). **Neue, eigene Schlüssel; nichts von Tracks of Steel
 wiederverwenden.** Geheimnisse (Release-Schlüssel, Worker-Secrets, Tokens, Lizenzschlüssel) nie ausgeben, kopieren
 oder committen; Logins macht der Nutzer. Ob und wie das für die Web-Version gilt, ist offen.
 

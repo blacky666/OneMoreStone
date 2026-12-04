@@ -2,10 +2,19 @@
 // Ported from Bruno Simon's folio-2025 (MIT, Copyright (c) 2025 Bruno Simon): Game/Materials/MeshDefaultMaterial.js and
 // the palette / emissive materials of Game/Materials.js. Water and reveal are not used here.
 import * as THREE from 'three/webgpu';
-import { Fn, If, color, float, frontFacing, luminance, max, mix, normalWorld, positionWorld, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { Fn, If, color, float, frontFacing, luminance, max, mix, normalWorld, positionWorld, smoothstep, texture, uniform, uniformArray, uv, vec3, vec4 } from 'three/tsl';
 import { F } from './core';
 
 type N = any;
+
+// Our addition (user 04.12.: lanterns light up their surroundings): up to 16 warm light pools, xyz = position,
+// w = 1 when lit. Strength follows the night (set every frame by the world). Radius and colour are TESTWERT.
+export const LANTERN_MAX = 16;
+export const lanternLights: N = uniformArray(Array.from({ length: LANTERN_MAX }, () => new THREE.Vector4(0, -100, 0, 0)), 'vec4');
+export const lanternNight: N = uniform(0);
+const lanternRadius = uniform(4.5);
+const lanternColor = uniform(color('#ff9a4a'));
+const lanternStrength = uniform(1.6);
 
 export interface DefaultMaterialParameters {
   colorNode?: N;
@@ -87,6 +96,14 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial {
         const shadowColor = baseColor.rgb.mul(L.shadowColor).rgb;
         outputColor.assign(mix(outputColor, shadowColor, combinedShadowMix));
       }
+
+      // Lantern light pools (night only)
+      const pool = float(0).toVar();
+      for (let i = 0; i < LANTERN_MAX; i++) {
+        const l = lanternLights.element(i);
+        pool.addAssign(smoothstep(lanternRadius, 0, positionWorld.distance(l.xyz)).pow(2).mul(l.w));
+      }
+      outputColor.addAssign(baseColor.rgb.mul(lanternColor).mul(pool.min(1.5)).mul(lanternNight).mul(lanternStrength));
 
       // Fog
       if (hasFog) outputColor.assign(F.fog.strength.mix(outputColor, F.fog.color));

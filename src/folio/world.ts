@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { DayCycles, F, Fog, Lighting, Terrain, View, Wind, clamp, createRenderer, makePipeline, remap, setNoises } from './core';
 import { Flowers, Leaves, WindLines, weatherWind } from './extras';
-import { paletteMaterial, updateObject } from './material';
+import { LANTERN_MAX, lanternLights, lanternNight, paletteMaterial, updateObject } from './material';
 import { Bushes, Floor, Foliage, Grass, Trees } from './nature';
 import { bushPlacements, flowerClusters, paintTerrain, pebblePlacements, propPlacements, treePlacements, type Placement } from './terrainMap';
 
@@ -24,6 +24,7 @@ export interface World {
   grass: Grass;
   foliages: Foliage[];
   trunks: { x: number; z: number; r: number }[];
+  lanterns: THREE.Object3D[]; // movable by the player (user 04.12.)
   gltf: (url: string) => Promise<THREE.Group>;
   update: (dt: number, focus: THREE.Vector3, playerScreen: THREE.Vector2, velocity: THREE.Vector3, pushers?: THREE.Vector3[]) => void;
 }
@@ -125,10 +126,11 @@ export async function createWorld(): Promise<World> {
 
   // Props from his kit, placed on our map. Collider helper meshes (no material) are hidden.
   const props = propPlacements();
-  const place = async (url: string, rootPrefix: string, list: Placement[]): Promise<void> => {
+  const place = async (url: string, rootPrefix: string, list: Placement[]): Promise<THREE.Object3D[]> => {
     const scene = await gltf(url);
     const proto = scene.children.find((c) => c.name.startsWith(rootPrefix));
-    if (!proto) return;
+    if (!proto) return [];
+    const made: THREE.Object3D[] = [];
     proto.position.set(0, 0, 0);
     proto.rotation.set(0, 0, 0);
     proto.updateMatrixWorld(true);
@@ -151,9 +153,11 @@ export async function createWorld(): Promise<World> {
         }
       });
       F.scene.add(o);
+      made.push(o);
     }
+    return made;
   };
-  await Promise.all([
+  const [lanterns] = await Promise.all([
     place('lanterns/lanterns.glb', 'lantern', props.lanterns),
     place('benches/benches.glb', 'bench', props.benches),
     place('fences/fences.glb', 'fence', props.fences),
@@ -172,10 +176,10 @@ export async function createWorld(): Promise<World> {
     foliages: [oak.leaves, cherry.leaves, birch.leaves, bushes.foliage],
     trunks: [
       ...trees.map((t) => ({ x: t.x, z: t.z, r: 0.3 * t.scale })),
-      ...props.lanterns.map((p) => ({ x: p.x, z: p.z, r: 0.45 })),
       // benches and fences: a row of circles along their length (about 2.2 m)
       ...[...props.benches, ...props.fences].flatMap((p) => [-0.8, 0, 0.8].map((d) => ({ x: p.x + Math.cos(p.yaw) * d, z: p.z - Math.sin(p.yaw) * d, r: 0.35 }))),
     ],
+    lanterns,
     gltf,
     update(dt, focus, playerScreen, velocity, pushers = [focus]) {
       F.day.update();
@@ -189,6 +193,21 @@ export async function createWorld(): Promise<World> {
       for (const t of [oak, cherry, birch]) t.leaves.update(playerScreen);
       leaves.update(dt, focus, velocity);
       windLines.update(dt, focus);
+      // Lantern light: night factor from his day keyframes (dusk 0.15-0.3 in, dawn 0.65-0.85 out), TESTWERT edges.
+      const p = F.day.progress;
+      const sm = (x: number, a: number, b: number): number => {
+        const t = clamp((x - a) / (b - a), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      lanternNight.value = Math.min(sm(p, 0.15, 0.3), 1 - sm(p, 0.65, 0.85));
+      const arr = lanternLights.array as THREE.Vector4[];
+      for (let i = 0; i < LANTERN_MAX; i++) {
+        const l = lanterns[i];
+        if (l) {
+          const wp = l.getWorldPosition(new THREE.Vector3());
+          arr[i].set(wp.x, wp.y + 0.5, wp.z, 1);
+        } else arr[i].set(0, -100, 0, 0);
+      }
     },
   };
 }

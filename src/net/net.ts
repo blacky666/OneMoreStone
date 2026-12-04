@@ -10,6 +10,7 @@ export interface Pose {
   z: number;
   yaw: number;
   carry: number;
+  lantern?: number; // index of the lantern this player carries, -1 none
 }
 
 export interface Messages {
@@ -17,6 +18,8 @@ export interface Messages {
   placed: { slot: number; by: string; gold: number }; // host -> all
   place: { slot: number }; // guest -> host
   pose: Pose; // everybody -> everybody
+  lantern: { i: number; x: number; z: number; yaw: number }; // a lantern was set down (everybody -> everybody)
+  lanterns: { list: number[] }; // host -> joiner: x, z, yaw per lantern
 }
 
 type Handler<K extends keyof Messages> = (data: Messages[K], from: string) => void;
@@ -40,7 +43,7 @@ export class Net {
       { appId, rtcConfig: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } },
       `${appId}:${code}`,
     );
-    for (const type of ['state', 'placed', 'place', 'pose'] as const) {
+    for (const type of ['state', 'placed', 'place', 'pose', 'lantern', 'lanterns'] as const) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const a = this.room.makeAction(type, { kind: 'message' }) as any;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

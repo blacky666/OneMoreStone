@@ -11,11 +11,15 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   Bloom/Unschärfe. `terrainMap.ts` malt unsere Karte in seinem Format (R = Platten, G = Gras, B = Tiefe).
 - Eigene Abweichungen von folio-2025 (Nutzer 04.12.): mittlere Maustaste dreht die Ansicht, Blattform statt Rauten
   (`public/folio/foliage/leafSDF.png` aus `tools/textures/leaf_sdf.py`, Laub am Boden als Blatt mit Stiel), Gras
-  biegt sich von bis zu 4 Spielern weg (Radius und Stärke TESTWERT).
+  biegt sich von bis zu 4 Spielern weg (Radius und Stärke TESTWERT), Nebel weicht beim Rauszoomen zurück
+  (`Fog.zoomCompensation`), Laternen tragbar mit Lichtkreisen in der Nacht (`lanternLights` in
+  `src/folio/material.ts`, bis 16, Radius/Farbe/Stärke TESTWERT), Splitter und Funken beim Hackenschlag
+  (`Effects.hit`, ausgelöst bei `Player.onImpact`).
+- Vorbild live: https://bruno-simon.com/ (Link mit Quelle im README).
 - `tools/blender/build_models.py`: Figur, Hacke, Stein, Fels; eingefärbt nur über seine Palette (UV auf die
   Zellmitte, u = (4i + 2) / 128).
 - Prüfen mit Playwright über `window.__oms`: `teleport`, `freeze`, `fill`, `give`, `aimAtGap`, `hold`, `zoom`,
-  `closeup`, `swing`, `ladders`, `feet`, `pilePos`, `grassPush`, `state`.
+  `closeup`, `swing`, `ladders`, `feet`, `pilePos`, `grassPush`, `lanterns`, `state`.
 
 ## Messwerte
 

@@ -20,6 +20,8 @@ three.js (WebGPU), Vite, TypeScript. Vorgaben und Daten: `docs/VORGABEN.md`. Der
 
 ## Grafik: folio-2025 von Bruno Simon
 
+Vorbild live: https://bruno-simon.com/?utm_source=creativedevjobs.com&utm_medium=referral&utm_campaign=best-threejs-portfolio-examples-2025
+
 Optik und Rendering sind aus [Bruno Simons folio-2025](https://github.com/brunosimon/folio-2025) übernommen
 (MIT-Lizenz, Copyright (c) 2025 Bruno Simon), mit seinen Werten:
 

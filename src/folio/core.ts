@@ -219,6 +219,7 @@ export class Lighting {
 
 // ---- Fog.js --------------------------------------------------------------------------------------------------------
 export class Fog {
+  zoomCompensation = 1; // TESTWERT
   colorA: N = uniform(color('#ff0000'));
   colorB: N = uniform(color('#0000ff'));
   radialCenter: N = uniform(vec2(0, 0));
@@ -243,8 +244,13 @@ export class Fog {
     const amplitude = area.farDistance - area.nearDistance;
     this.colorA.value.copy(F.day.properties.fogColorA);
     this.colorB.value.copy(F.day.properties.fogColorB);
-    this.near.value = area.nearDistance + F.day.properties.fogNearRatio * amplitude;
-    this.far.value = area.nearDistance + F.day.properties.fogFarRatio * amplitude;
+    // Our addition (user 04.12.: fog in the upper third too strong when zoomed out): push the fog back by the extra
+    // camera distance beyond his default zoom, times a TESTWERT factor.
+    const v = F.view;
+    const defaultRadius = lerp(v.spherical.radius.edges.min, v.spherical.radius.edges.max + v.ratioOverflow * v.spherical.radius.nonIdealRatioOffset, 1 - 0.6);
+    const push = Math.max(0, v.spherical.radius.current - defaultRadius) * this.zoomCompensation;
+    this.near.value = area.nearDistance + F.day.properties.fogNearRatio * amplitude + push;
+    this.far.value = area.nearDistance + F.day.properties.fogFarRatio * amplitude + push;
   }
 }
 

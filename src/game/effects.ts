@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { color } from 'three/tsl';
 import { TUNING } from '../config';
+import { MeshDefaultMaterial } from '../folio/material';
 
 // Glowing sparks: emissive above the bloom threshold (his createEmissive: colour / luminance * intensity).
 function glow(hex: string, intensity: number): THREE.Material {
@@ -27,6 +28,8 @@ export class Effects {
   private flightMesh: THREE.InstancedMesh;
   private sparks: { p: THREE.Vector3; v: THREE.Vector3; life: number }[] = [];
   private sparkMesh: THREE.InstancedMesh;
+  private chips: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Vector3; life: number }[] = [];
+  private chipMesh: THREE.InstancedMesh;
   private m = new THREE.Matrix4();
 
   constructor(scene: THREE.Scene, geo: THREE.BufferGeometry, mat: THREE.Material) {
@@ -39,6 +42,27 @@ export class Effects {
     this.sparkMesh.count = 0;
     this.sparkMesh.frustumCulled = false;
     scene.add(this.sparkMesh);
+    // Stone chips knocked off the rock: palette lightStone / lilacGrey tones.
+    this.chipMesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.11, 0), new MeshDefaultMaterial({ colorNode: color('#c8bfd6') }), 200);
+    this.chipMesh.count = 0;
+    this.chipMesh.castShadow = true;
+    this.chipMesh.frustumCulled = false;
+    scene.add(this.chipMesh);
+  }
+
+  // Pick hits the rock: chips fly out towards the hitter, a few sparks.
+  hit(at: THREE.Vector3, towards: THREE.Vector3, chips = 8, sparks = 5): void {
+    const out = towards.clone().setY(0).normalize();
+    for (let i = 0; i < chips; i++) {
+      const v = out.clone().multiplyScalar(1.5 + Math.random() * 2)
+        .add(new THREE.Vector3((Math.random() - 0.5) * 3, 2 + Math.random() * 2.5, (Math.random() - 0.5) * 3));
+      const r = new THREE.Vector3(Math.random() * 12, Math.random() * 12, Math.random() * 12);
+      this.chips.push({ p: at.clone(), v, r, life: 0.7 + Math.random() * 0.3 });
+    }
+    for (let i = 0; i < sparks; i++) {
+      const v = out.clone().multiplyScalar(2).add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 + 0.3, Math.random() - 0.5).multiplyScalar(3.2));
+      this.sparks.push({ p: at.clone(), v, life: 0.3 });
+    }
   }
 
   fly(from: THREE.Vector3, to: () => THREE.Vector3, done: () => void, quat = new THREE.Quaternion()): void {
@@ -82,6 +106,24 @@ export class Effects {
       if (s.life > 0) this.sparkMesh.setMatrixAt(n++, this.m);
     }
     this.sparks = this.sparks.filter((s) => s.life > 0);
+    n = 0;
+    for (const c of this.chips) {
+      c.life -= dt;
+      c.v.y -= 12 * dt;
+      c.p.addScaledVector(c.v, dt);
+      if (c.p.y < 0.03) {
+        // land and stay still
+        c.p.y = 0.03;
+        c.v.set(0, 0, 0);
+      }
+      const sc = Math.min(1, Math.max(0, c.life / 0.25));
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(c.r.x * c.life, c.r.y * c.life, c.r.z * c.life));
+      this.m.compose(c.p, q, new THREE.Vector3(sc, sc, sc));
+      if (c.life > 0) this.chipMesh.setMatrixAt(n++, this.m);
+    }
+    this.chips = this.chips.filter((c) => c.life > 0);
+    this.chipMesh.count = n;
+    this.chipMesh.instanceMatrix.needsUpdate = true;
     this.sparkMesh.count = n;
     this.sparkMesh.instanceMatrix.needsUpdate = true;
   }

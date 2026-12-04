@@ -99,10 +99,44 @@ async function main(): Promise<void> {
   const quarryPile = new Pile(scene, quarry.clone().addScaledVector(toSite, 4.2).add(new THREE.Vector3(toSite.z, 0, -toSite.x).multiplyScalar(2.6)), Math.atan2(toSite.x, toSite.z), stoneGeo, palette);
   const effects = new Effects(scene, stoneGeo, palette);
 
-  const player = new Player(makeFigure(), () => F.view.spherical.theta);
+  const myFig = makeFigure();
+  const player = new Player(myFig, () => F.view.spherical.theta);
   player.feet.set(MAP.start.x, 0, MAP.start.z);
   player.yaw = Math.PI / 2; // towards the smithy (+x)
   player.update(0, [], circles, []);
+
+  // ---- lanterns: the small ones can be picked up (E) and set down elsewhere to light the site (user 04.12.) -----------
+  const lanternGround = world.lanterns.map((l) => l.position.y);
+  const lanternCircles: Obstacle[] = world.lanterns.map((l) => ({ x: l.position.x, z: l.position.z, r: 0.45 }));
+  circles.push(...lanternCircles);
+  let heldLantern = -1;
+  const setLantern = (i: number, x: number, z: number, yaw: number): void => {
+    const l = world.lanterns[i];
+    if (!l) return;
+    l.position.set(x, lanternGround[i], z);
+    l.rotation.y = yaw;
+    Object.assign(lanternCircles[i], { x, z, r: 0.45 });
+  };
+  const holdLanternAt = (i: number, root: THREE.Vector3, yaw: number): void => {
+    const l = world.lanterns[i];
+    if (!l) return;
+    l.position.set(root.x + Math.sin(yaw) * 0.55, lanternGround[i] + root.y + 0.3, root.z + Math.cos(yaw) * 0.55);
+    l.rotation.y = yaw;
+    lanternCircles[i].r = 0;
+  };
+  const nearestLantern = (): number => {
+    let best = -1;
+    let bd = 1.6;
+    const heldByOthers = new Set([...others.values()].map((o) => o.pose.lantern ?? -1));
+    world.lanterns.forEach((l, i) => {
+      const d = Math.hypot(l.position.x - player.feet.x, l.position.z - player.feet.z);
+      if (d < bd && !heldByOthers.has(i) && player.feet.y < 0.3) {
+        bd = d;
+        best = i;
+      }
+    });
+    return best;
+  };
   F.view.snap(player.feet);
 
   // ---- game state ---------------------------------------------------------------------------------------------------
@@ -112,6 +146,27 @@ async function main(): Promise<void> {
   let incoming = 0;
   let hits = 0;
   let swingTimer = 0;
+  let miningSwing = false;
+  let rockShake = 0;
+  // Feedback on every strike: chips and sparks fly off the rock towards the player, the rock twitches; the finished
+  // stone leaves with a bigger burst.
+  player.onImpact = () => {
+    if (!miningSwing) return;
+    miningSwing = false;
+    const toPlayer = new THREE.Vector3(player.feet.x - quarry.x, 0, player.feet.z - quarry.z).normalize();
+    const at = quarry.clone().addScaledVector(toPlayer, 1.0).setY(0.7);
+    const done = ++hits >= TUNING.hitsPerStone;
+    effects.hit(at, toPlayer, done ? 20 : 10, done ? 14 : 8);
+    rockShake = done ? 0.25 : 0.12;
+    if (!done) return;
+    hits = 0;
+    const index = quarryPile.count + pendingPile;
+    pendingPile++;
+    effects.fly(quarry.clone().setY(1.2), () => quarryPile.slot(index), () => {
+      pendingPile--;
+      quarryPile.set(quarryPile.count + 1);
+    });
+  };
   let holdSlot = -1;
   let holdTime = 0;
   let mouseDown = false;
@@ -163,8 +218,14 @@ async function main(): Promise<void> {
     }
     o.pose = p;
   });
+  net.on('lantern', (d) => setLantern(d.i, d.x, d.z, d.yaw));
+  net.on('lanterns', (d) => {
+    for (let i = 0; i * 3 < d.list.length; i++) setLantern(i, d.list[i * 3], d.list[i * 3 + 1], d.list[i * 3 + 2]);
+  });
   net.onJoin = (id) => {
-    if (net.isHost) net.send('state', { placed: site.state.placed.map((x) => (x ? '1' : '0')).join(''), gold }, id);
+    if (!net.isHost) return;
+    net.send('state', { placed: site.state.placed.map((x) => (x ? '1' : '0')).join(''), gold }, id);
+    net.send('lanterns', { list: world.lanterns.flatMap((l) => [l.position.x, l.position.z, l.rotation.y]) }, id);
   };
   net.onLeave = (id) => {
     const o = others.get(id);
@@ -184,12 +245,27 @@ async function main(): Promise<void> {
     if (e.button === 0) mouseDown = false;
   });
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyE' && quarryPile.count > 0 && player.feet.distanceTo(quarryPile.position) < 2.5) {
+    if (e.code !== 'KeyE' || e.repeat) return;
+    if (heldLantern >= 0) {
+      // set it down in front of the player
+      const x = player.feet.x + Math.sin(player.yaw) * 0.9;
+      const z = player.feet.z + Math.cos(player.yaw) * 0.9;
+      setLantern(heldLantern, x, z, player.yaw);
+      net.send('lantern', { i: heldLantern, x, z, yaw: player.yaw });
+      heldLantern = -1;
+      return;
+    }
+    const pileDist = player.feet.distanceTo(quarryPile.position);
+    const li = nearestLantern();
+    const lanternDist = li >= 0 ? Math.hypot(world.lanterns[li].position.x - player.feet.x, world.lanterns[li].position.z - player.feet.z) : Infinity;
+    if (quarryPile.count > 0 && pileDist < 2.5 && pileDist <= lanternDist) {
       const take = Math.min(quarryPile.count, TUNING.carryCapacity - carried - incoming);
       if (take > 0) {
         quarryPile.set(quarryPile.count - take);
         carried += take;
       }
+    } else if (li >= 0 && carried === 0 && incoming === 0) {
+      heldLantern = li;
     }
   });
 
@@ -253,6 +329,7 @@ async function main(): Promise<void> {
     closeup: (px: number, py: number, pz: number, tx: number, ty: number, tz: number) => (closeup = px === undefined ? null : [new THREE.Vector3(px, py, pz), new THREE.Vector3(tx, ty, tz)]),
     give: (n: number) => (carried = Math.min(TUNING.carryCapacity, carried + n)),
     hold: (down: boolean) => (mouseDown = down),
+    lanterns: () => world.lanterns.map((l) => ({ x: l.position.x, z: l.position.z })),
     grassPush: (s: number) => (world.grass.pushStrength.value = s),
     pilePos: () => ({ x: quarryPile.position.x, z: quarryPile.position.z }),
     state: () => ({ pile: quarryPile.count, theta: F.view.spherical.theta, placed: site.state.count, gold, carried, peers: others.size, isHost, code, day: F.day.progress }),
@@ -268,6 +345,11 @@ async function main(): Promise<void> {
     const dt = Math.min(clock.getDelta(), 0.05);
     const shown: typeof site.boxes = site.boxes.filter((_, i) => site.isShown(i));
     player.update(dt, shown, circles, site.ladders);
+    if (heldLantern >= 0) {
+      holdLanternAt(heldLantern, player.feet, player.yaw);
+      myFig.armL.rotation.set(-0.9, 0, -0.1);
+      myFig.armR.rotation.set(-0.9, 0, 0.1);
+    }
     const sp = player.chest.project(F.view.camera);
     playerScreen.set(sp.x * 0.5 + 0.5, -sp.y * 0.5 + 0.5);
     velocity.subVectors(player.feet, lastFeet).divideScalar(Math.max(dt, 1e-3));
@@ -303,6 +385,8 @@ async function main(): Promise<void> {
         holdSlot = -1;
         holdTime = 0;
       }
+    } else if (heldLantern >= 0) {
+      hint = 'E: Laterne abstellen';
     } else if (nearRock() && carried === 0) {
       // Mining: click near the rock; every finished stone drops onto the heap beside the rock, so mining never stops
       // until the heap is full. Stones are picked up from the heap with E.
@@ -316,19 +400,13 @@ async function main(): Promise<void> {
           swingTimer = TUNING.swingCooldown;
           player.face(quarry);
           player.swingPick();
-          if (++hits >= TUNING.hitsPerStone) {
-            hits = 0;
-            const index = quarryPile.count + pendingPile;
-            pendingPile++;
-            effects.fly(quarry.clone().setY(1.2), () => quarryPile.slot(index), () => {
-              pendingPile--;
-              quarryPile.set(quarryPile.count + 1);
-            });
-          }
+          miningSwing = true; // counted when the pick lands (player.onImpact)
         }
       }
     } else if (player.feet.distanceTo(quarryPile.position) < 2.5 && quarryPile.count > 0) {
       hint = `E: ${quarryPile.count} Steine aufheben`;
+    } else if (carried === 0 && nearestLantern() >= 0) {
+      hint = 'E: Laterne aufheben';
     } else if (carried > 0) {
       hint = 'Mit der Maus auf eine Lücke zeigen';
     } else {
@@ -337,10 +415,14 @@ async function main(): Promise<void> {
     site.setHighlight(target);
     site.updateGhosts();
     player.setCarried(carried);
+    if (heldLantern >= 0) myFig.pick.visible = false;
     effects.update(dt);
+    rockShake = Math.max(0, rockShake - dt);
+    rock.position.set(quarry.x + Math.sin(rockShake * 90) * rockShake * 0.25, quarry.y, quarry.z + Math.cos(rockShake * 70) * rockShake * 0.2);
 
     for (const o of others.values()) {
       const r = o.fig.root;
+      if ((o.pose.lantern ?? -1) >= 0) holdLanternAt(o.pose.lantern!, r.position, o.pose.yaw);
       const goal = new THREE.Vector3(o.pose.x, o.pose.y, o.pose.z);
       const moving = r.position.distanceTo(goal) > 0.02;
       r.position.lerp(goal, Math.min(1, dt * 12));
@@ -351,13 +433,14 @@ async function main(): Promise<void> {
       o.fig.legR.rotation.x = -s;
       const c = o.pose.carry ?? 0;
       showCarry(o.fig, c);
+      if ((o.pose.lantern ?? -1) >= 0) o.fig.pick.visible = false;
       o.fig.armL.rotation.set(c > 0 ? -1.0 : -s * 0.8, 0, c > 0 ? -0.22 : 0);
       o.fig.armR.rotation.set(c > 0 ? -1.0 : s * 0.8, 0, c > 0 ? 0.22 : 0);
     }
     poseTimer -= dt;
     if (poseTimer <= 0) {
       poseTimer = 0.08;
-      net.send('pose', { x: player.feet.x, y: player.feet.y, z: player.feet.z, yaw: player.yaw, carry: carried });
+      net.send('pose', { x: player.feet.x, y: player.feet.y, z: player.feet.z, yaw: player.yaw, carry: carried, lantern: heldLantern });
     }
 
     ui.progress.textContent = `${site.state.count} / ${site.state.total}`;

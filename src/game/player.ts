@@ -52,6 +52,7 @@ export class Player {
   frozen = false;
   private walk = 0;
   private swing = 0;
+  onImpact: (() => void) | null = null; // the pick hits at the end of the strike
   carried = 0;
 
   constructor(readonly fig: FigureParts, private cameraTheta: () => number) {
@@ -148,7 +149,9 @@ export class Player {
     f.root.rotation.y = this.yaw; // the model faces +Z (Blender -Y after the glTF export)
     f.legL.rotation.x = s;
     f.legR.rotation.x = -s;
+    const before = this.swing;
     this.swing = Math.max(0, this.swing - dt * 1.9); // one strike in ~0.53 s (swing cooldown 0.6 s)
+    if (before > 0.08 && this.swing <= 0.08) this.onImpact?.();
     if (this.carried > 0) {
       f.armL.rotation.set(-1.0, 0, -0.22);
       f.armR.rotation.set(-1.0, 0, 0.22);
