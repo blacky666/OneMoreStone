@@ -1,12 +1,14 @@
-# One More Stone – Web-Versuch
+# One More Stone
 
-Versuch: One More Stone im Browser mit three.js statt Unreal, zum Vergleichen von Spielgefühl und Optik.
+Mittelalterliches Bauspiel im Browser: Stein für Stein von der Schmiede bis zur Burg, allein oder zu zweit.
+three.js (WebGPU), Vite, TypeScript. Vorgaben und Daten: `docs/VORGABEN.md`. Der frühere Unreal-Prototyp liegt in
+`archiv/unreal/`.
 
 > Online: https://blacky666.github.io/OneMoreStoneWeb/
 
 ## Was drin ist
 
-- Die Schmiede aus dem Unreal-Projekt (`public/smithy.json`, erzeugt von `OneMoreStone/Tools/Blender/build_smithy.py`).
+- Die Schmiede (`public/smithy.json`, erzeugt von `archiv/unreal/projekt/Tools/Blender/build_smithy.py`).
 - Kamera schräg von oben wie in folio-2025. WASD/Pfeile laufen, Mausrad zoomt, mittlere Maustaste ziehen dreht die Ansicht.
 - Am Fels klicken: abbauen (8 Schläge), fertige Steine landen auf dem Haufen neben dem Fels, E hebt sie auf (max. 3, zwei Stapel).
 - Setzen: mit der Maus auf eine Lücke zeigen und halten, der Stein fliegt an seinen Platz, Funken. Gold, Fortschritt,
@@ -40,7 +42,7 @@ npm run build
 blender --background --factory-startup --python tools/blender/build_models.py
 ```
 
-Alle Spielzahlen sind Testwerte aus dem Unreal-Prototyp (`src/config.ts`).
+Alle Spielzahlen außer der Tragkraft 3 sind Testwerte aus dem Unreal-Prototyp (`src/config.ts`, `docs/VORGABEN.md`).
 
 ## Lizenz der übernommenen Teile
 

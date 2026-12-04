@@ -1,0 +1,34 @@
+# Handbuch Web-Version
+
+Lebendes Handbuch: Erkenntnisse, Messwerte und Fallen der Web-Version. Nur gemessene Zahlen. Die Lektionen aus dem
+Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die weiter gültigen in
+`docs/VORGABEN.md` Abschnitt 8.
+
+## Aufbau
+
+- `src/folio/`: Port von Bruno Simons folio-2025 (MIT) mit seinen Werten: Material, Licht, Tageszyklus (240 s, an
+  die Uhrzeit gekoppelt, `?day=` hält ihn fest), Nebel, Wind, Boden, Gras, Laub, Bäume, Büsche, Windlinien, Kamera,
+  Bloom/Unschärfe. `terrainMap.ts` malt unsere Karte in seinem Format (R = Platten, G = Gras, B = Tiefe).
+- Eigene Abweichungen von folio-2025 (Nutzer 04.12.): mittlere Maustaste dreht die Ansicht, Blattform statt Rauten
+  (`public/folio/foliage/leafSDF.png` aus `tools/textures/leaf_sdf.py`, Laub am Boden als Blatt mit Stiel), Gras
+  biegt sich von bis zu 4 Spielern weg (Radius und Stärke TESTWERT).
+- `tools/blender/build_models.py`: Figur, Hacke, Stein, Fels; eingefärbt nur über seine Palette (UV auf die
+  Zellmitte, u = (4i + 2) / 128).
+- Prüfen mit Playwright über `window.__oms`: `teleport`, `freeze`, `fill`, `give`, `aimAtGap`, `hold`, `zoom`,
+  `closeup`, `swing`, `ladders`, `feet`, `pilePos`, `grassPush`, `state`.
+
+## Messwerte
+
+| Datum | Was | Wert | Quelle |
+|---|---|---|---|
+| 2026-12-04 | Dauerabbau 30 s Maus gehalten (Holzhacke, 8 Schläge) | 6 Steine auf dem Haufen | Playwright `__oms.state()` |
+
+## Lektionen / Fallen
+
+| Nr | Problem | Ursache | Regel | Wann |
+|---|---|---|---|---|
+| W1 | Erneut gestarteter Pages-Lauf schlug fehl („Multiple artifacts named github-pages“) | Das Artefakt des ersten Laufs existiert noch | Nie neu starten, neuen Commit pushen | 04.12. |
+| W2 | Meine eigenen Modelle und mein eigener Look wurden abgelehnt („die hacke ist keine hacke“, „nicht einmal ähnlich“) | Optik nach Beschreibung nachgebaut statt sein Original übernommen | Sein Code und seine Assets 1:1, mit Seite-an-Seite-Bildern prüfen | 04.12. |
+| W3 | Laub schwebte und warf dunkle Punkte | Eigene Aufwärts- und Schwerkraft-Zeilen; bei ihm sind die `velocity.y =`-Zeilen wirkungslos | Sein tatsächliches Verhalten übernehmen, nicht das scheinbar gemeinte | 04.12. |
+| W4 | Getragene Steine verschwanden je nach Blickwinkel | Frustum-Culling des InstancedMesh mit der Grundgeometrie | `frustumCulled = false` | 04.12. |
+| W5 | Unreal-Grafiken fehlten im Git-Bundle | Sie lagen per Git LFS, ein Bundle enthält nur Pointer | Binärdateien beim Archivieren als echte Dateien mitnehmen | 04.12. |

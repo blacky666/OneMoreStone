@@ -1,4 +1,4 @@
-// Gameplay numbers, taken over from the Unreal prototype's DA_Tuning (Tools/Scripts/build_tuning.py in OneMoreStone).
+// Gameplay numbers, taken over from the Unreal prototype's DA_Tuning (archiv/unreal/projekt/Tools/Scripts/build_tuning.py).
 // Only "carry 3" is a user value; everything else there is a TESTWERT, and so it is here.
 export const TUNING = {
   carryCapacity: 3, // user value

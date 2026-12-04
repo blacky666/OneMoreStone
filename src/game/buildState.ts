@@ -1,6 +1,6 @@
 import { TUNING } from '../config';
 
-// A building plan as written by OneMoreStone/Tools/Blender/build_<name>.py (metres, Blender axes, Z up).
+// A building plan as written by archiv/unreal/projekt/Tools/Blender/build_<name>.py (metres, Blender axes, Z up).
 export interface BuildingJson {
   name: string;
   stone_size: [number, number, number];

@@ -1,0 +1,161 @@
+# One More Stone – Vorgaben, Daten und Entscheidungen
+
+Diese Datei fasst alles zusammen, was aus dem Unreal-Prototyp (28.11.–04.12.2026) gilt. Seit 04.12.2026 ist die
+Web-Version das Hauptprojekt; das Unreal-Projekt wird nicht weitergeführt. Die Originale liegen vollständig in
+`archiv/unreal/` (siehe `archiv/unreal/README.md`).
+
+Kennzeichnung: **Nutzer** = Vorgabe des Nutzers (fest). **TESTWERT** = Platzhalter, wird durch Messung ersetzt.
+**Claude** = Vorschlag von Claude, vom Nutzer bestätigt oder nicht widersprochen.
+
+## 1. Feste Arbeitsregeln (Nutzer)
+
+- **Keine erfundenen Zahlen.** Werte nur aus Vorgaben des Nutzers oder aus Messungen. Alles andere ist ein
+  markierter `TESTWERT` (heute in `src/config.ts`).
+- **Nichts als erledigt melden, was nicht geprüft ist.** Optik immer mit eigenen Spielbildern prüfen, kritisch auf
+  Form, Drehung, Größe und Vollständigkeit.
+- **Vorbild recherchieren**, bevor etwas modelliert wird (wie ist das Ding wirklich gebaut?), und das Vorbild selbst
+  ansehen und Seite an Seite vergleichen.
+- Grafik: der Stil von bruno-simon.com (folio-2025) **1:1**, „kein nah, kein ähnlich“ (Nutzer 04.12.).
+  Abweichungen nur auf ausdrücklichen Wunsch (bisher: Blattform statt Rauten, Gras weicht Spielern aus).
+- Kommunikation Deutsch, knapp; Code-Kommentare und Commits Englisch.
+- Befehle für den Nutzer nur als kurzer Skriptaufruf.
+
+## 2. Spielidee (Nutzer, Design 28.11.)
+
+Mittelalterliches 3D-Incremental-Bauspiel. Der Spieler baut **Stein für Stein** Gebäude, die von Level zu Level
+größer werden: **Schmiede → Turm → Burg → … → Kathedrale oder Schloss**. „Incremental“ heißt nicht Clicker: Man macht
+anfangs **alles selbst** (abbauen, tragen, setzen), wird über Attribute, Werkzeuge und Skills besser und
+**automatisiert** Schritt für Schritt, weil späte Level mit Tausenden Steinen von Hand nicht zu schaffen sind.
+
+- **Kern-Kreislauf:** Abbauen (Hacke, mehrere Schläge pro Stein) → Tragen (begrenzt, sichtbar) → Setzen (in
+  halbtransparente Geister-Steine des Bauplans) → **Gold** pro gesetztem Stein, höhere Lagen zahlen mehr →
+  Investieren (Attribute, Werkzeuge, Helfer) → **Meisterrollen** für den Skillbaum → Level fertig, nächstes Gebäude
+  auf **derselben Karte**, alles Gekaufte bleibt.
+- Jeder der drei Schritte ist ein eigener Hebel mit eigenen Upgrades und eigener späterer Automatisierung (der
+  Engpass wandert).
+- **Werkzeugleiter Hacke:** Holz → Feuerstein → Eisen → Stahl (Nutzer); jede Stufe weniger Schläge.
+- **Tragen:** von Hand **max. 3 Steine** zu Beginn (Nutzer), per Upgrade mehr, dann **Schubkarren**, später
+  Ochsenkarren o. Ä.
+- **Höhe (Nutzer):** Leiter → Gerüst → **Förderband (erst Level 3)** → **Kran (erst Level 4)**. Reichweite beim
+  Setzen ist begrenzt; hohe Lagen nur über Leiter/Gerüst.
+- **Automatisierung später:** Steinbrecher-Geselle (baut ab, legt auf Haufen), Träger-Geselle, Maurer-Geselle,
+  Seilzug/Tretradkran. Handarbeit bleibt möglich und lohnend.
+- **Neue Anforderungen pro Level** (gegen das Midgame-Plateau): z. B. Steinmetz-Werkbank ab Level 3, Mörtel ab
+  Level 4 (Richtung, nicht fest).
+- **Spielzeit (Nutzer):** Solo 8 h, Koop 6 h für alle Level. Balanciert wird auf Solo. Koop wird **nicht**
+  künstlich gebremst (Variante C). Ob Koop bei 6 h landet, wird gemessen.
+- Anzahl Level, Steine und Segmente pro Level werden aus **Messungen** abgeleitet (Steine pro Minute × Zielzeit).
+- **Karte:** eine feste Karte für alle Level, Bauplatz groß genug für das größte Gebäude, Steinbruch am Rand,
+  Bauhütte (Shop/Skillbaum), kurze Wege („kein Laufsimulator“).
+- **Koop:** bis 2 Spieler (Bonus, **Solo ist der Normalfall und darf nicht bestraft werden**), gemeinsame Kasse
+  (Gold, Meisterrollen) und gemeinsame Freischaltungen. Spiellogik beim Gastgeber (heute: Trystero/WebRTC, Browser
+  des Gastgebers entscheidet).
+- **Währungen (Nutzer):** Gold und Meisterrolle.
+- Inspiration: Analyse von „How They Built the Pyramids“ (`archiv/unreal/recherche/`). Übernommen werden nur
+  abstrakte Genre-Muster, **keine** Namen, Begriffe, Zahlen oder Gags der Vorlage.
+
+**Anti-Ziele:** Solo fühlt sich wie Strafe an · spielt sich wie ein Clicker · Upgrades ohne spürbaren Effekt oder
+versteckte Werte · gesetzte Steine nicht sichtbar im Bauwerk („Stein in der Kasse = Stein im Bauwerk“ ist der Kern) ·
+wirkt wie die Pyramiden-Vorlage mit Burg-Skin · Technik, die bei Tausenden Steinen nicht skaliert.
+
+## 3. Spielablauf-Entscheidungen aus Spieltests
+
+| Datum | Nutzer | Stand |
+|---|---|---|
+| 28.11. | Steine fliegen im Bogen (feste Parabel, keine Physik, im Koop überall gleich) | gilt |
+| 28.11. | Haufen als geschichtetes Lager, Steine stecken nicht ineinander | gilt |
+| 28.11. | Leitern erscheinen erst, wenn die Mauer an ihrem Platz Augenhöhe erreicht, wachsen mit, lehnen zur Wand | gilt |
+| 28.11. | Meisterrollen in **leicht steigenden** Abständen (nach Steinzahl, nicht nach Bauteil) | gilt |
+| 29.11. | Getragene Steine **immer in 2 Stapeln** | gilt |
+| 29.11. | Gezählt wird beim Setzen sofort; der Stein fliegt sichtbar von den Händen an seinen Platz, kleine Funken | gilt |
+| 29.11. | Ich-Ansicht ohne Hände („lass die Hände weg“) | ersetzt: Kamera schräg von oben wie folio-2025 (04.12.) |
+| 28.11. | Hände frei → Stein in die Hände, Hände voll → auf den Haufen | **ersetzt 04.12.:** abgebaute Steine landen **immer auf dem Haufen**, man baut ohne Pause ab und hebt sie auf (E) |
+| 04.12. | Mittlere Maustaste dreht die Ansicht | gilt |
+| 04.12. | Blätter (Kronen, Büsche, Laub am Boden) als Blattform statt Quadrat/Raute | gilt |
+| 04.12. | Gras biegt sich minimal von der Person weg, „man sieht, man rennt durch das Gras“ | gilt |
+
+## 4. Level
+
+### Level 1: Schmiede
+- **444 Steinplätze** (Generator-Ergebnis aus Testmaßen): Fundament 30, Mauern 252, Esse 64, Dach 98.
+- Daten: `public/smithy.json`, erzeugt von `archiv/unreal/projekt/Tools/Blender/build_smithy.py`.
+- Meisterrollen bei 30, 65, 105, 151, 203, 263, 332, 444 Steinen (aus `MilestoneFirst` 30 × `MilestoneGrowth` 1,15,
+  beide TESTWERT).
+- Setzbar sind nur **gestützte** Plätze im aktiven Segment.
+
+### Level 2: Der Turm (Nutzer 29.11., in Unreal gebaut, im Web noch nicht)
+- **Nutzer:** rund, **Wendeltreppe innen**, **Zinnen**, „alles was einen mittelalterlichen Turm ausmacht“; grob
+  das **4-Fache an Steinen** der Schmiede (≈ 1.800); **mehrere Ebenen**; außen ein **Spiralgerüst**, die Treppe als
+  zweiter Weg; kein Förderband, kein Kran.
+- **Gold-Höhenbonus gedeckelt (Nutzer: Variante B):** `Gold = Basis × (1 + Lagenfaktor × min(Lage, Höchstlage))`,
+  `CourseBonusCap` 15 (TESTWERT = höchste Lage der Schmiede).
+- Generator-Ergebnis: **1.774 Steine**; Ringe zwei Steine dick, schräger Sockel, ebenerdige Tür (Claude),
+  Pfeilschlitze innen erweitert, Spindeltreppe mit einer Stufe pro Lage, Kragsteine, Brüstung mit Zinnen.
+  TESTWERTE: Außenradius 2,7 m, 3 Geschosse zu 10 Lagen, 10 Stufen pro Umdrehung, Spiralgerüst 4,4 m Anstieg pro
+  Umdrehung (≈ 10°, höchstens 20° für die Schubkarre).
+- Claude: Schmiede bleibt stehen, der Turm entsteht daneben (über die Level wächst eine kleine Burg). Holzböden
+  erscheinen automatisch an Geschossgrenzen. Schubkarre nicht auf die Treppe. Keine Wandleitern im Turm.
+- Generator: `archiv/unreal/projekt/Tools/Blender/build_tower.py` (läuft auch ohne Blender:
+  `python build_tower.py --no-render`). Design: `archiv/unreal/specs/2026-11-29-level2-tower-design.md`.
+
+## 5. Zahlen
+
+**Nutzerwerte:** Tragkraft Start 3 Steine · Hackenstufen Holz/Feuerstein/Eisen/Stahl · Turm ≈ 4 × Schmiede.
+
+**Maß:** ein Stein = 0,6 × 0,3 × 0,3 m, gleiche Baueinheit über alle Level (Claude).
+
+**TESTWERTE aus `DA_Tuning`** (Unreal, `build_tuning.py`; im Web teilweise in `src/config.ts`):
+
+| Wert | TESTWERT |
+|---|---|
+| Schläge pro Stein je Hacke (Holz/Feuerstein/Eisen/Stahl) | 8 / 6 / 4 / 3, Preis 15 × 3,0^Stufe |
+| Tragkraft je Stufe | 3 / 4 / 5 / 6 (Stufe 0 = Nutzer), Preis 10 × 1,8^Stufe |
+| Schubkarren | 0 / 12 / 18 Steine, Preis 60 × 2,0^Stufe, Tempo × 0,8 |
+| Gerüst | 0 / 1, Preis 80 |
+| Lauftempo | 5,0 / 5,5 / 6,0 / 6,5 m/s, Preis 12 × 1,8^Stufe |
+| Setz-Zeit | 1,0 / 0,8 / 0,6 / 0,45 s, Preis 12 × 1,8^Stufe |
+| Steinbrecher-Geselle | kein / 12 / 9 / 6 s pro Stein, Preis 50 × 2,2^Stufe |
+| Gold: Basis, Lagenfaktor, Höchstlage | 1 · 0,25 · 15 |
+| Reichweite | 2,5 m |
+| Pause zwischen Hackenschlägen | 0,6 s |
+| Klettertempo, Verlust pro getragenem Stein | 2,0 m/s, 6 % |
+| Gerüst-Ablage | 20 Steine |
+| Steinflug: Zeit, Bogenhöhe | 0,6 s, 0,8 m |
+| Meisterrollen: erster Abschnitt, Wachstum | 30 Steine, × 1,15 |
+| Autospeichern | 60 s |
+
+**Skillbaum** (TESTWERT, Kosten in Meisterrollen):
+Steinbruch: Kräftiger Schlag (1, −1 Schlag) → Antreiber (2, Geselle × 0,8) → Meisterhieb (3, −1 Schlag) ·
+Bau: Flinke Hände (1, Setzen × 0,8) → Kletterer (2, Klettern × 1,25) → Starker Rücken (3, +1 Tragkraft) ·
+Handel: Feilschen (1, +25 % Gold) → Meisterlohn (2, +25 %) → Zunftlohn (3, +25 %).
+
+**Noch nicht gemessen:** Spielzeit Level 1, Steine pro Minute je Ausbaustufe, Zeit bis zum ersten Kauf. Das geht nur
+durch echtes Spielen; danach werden Level-Größen und Preise festgelegt.
+
+## 6. Im Unreal-Prototyp gebaut, im Web noch offen
+
+Shop an der Bauhütte (alle Upgrades oben), Skillbaum, Steinbrecher-Geselle, Schubkarre, Gerüst (Putlog-Prinzip:
+Pfostenreihe außen, Längsriegel, Querhölzer in die Mauer, Bretter, Geländer, Schrägstreben), Gerüst-Ablage,
+HUD mit Tooltips (vorher → nachher), Level-Abschluss-Übersicht und Weiter-Knopf, Level 2 Turm mit Spiralgerüst
+und Holzböden, Spielstand (ein Slot, Autospeichern), Haupt- und Pausemenü mit Einstellungen (Vorbild Tracks of
+Steel), F1-Testmenü, Messprotokoll (Spielzeit, Steine pro Minute je Ausbaustufe, Level).
+
+## 7. Verteilung (Nutzer, Phase 2 – vor dem Wechsel aufs Web entschieden)
+
+Für Unreal geplant: eigener Launcher (Tauri), eigener Lizenz-Worker (Cloudflare Worker + D1), signierte Manifeste,
+Releases-Repo `blacky666/OneMoreStone-Releases`. **Neue, eigene Schlüssel; nichts von Tracks of Steel
+wiederverwenden.** Geheimnisse (Release-Schlüssel, Worker-Secrets, Tokens, Lizenzschlüssel) nie ausgeben, kopieren
+oder committen; Logins macht der Nutzer. Ob und wie das für die Web-Version gilt, ist offen.
+
+## 8. Lehren aus dem Unreal-Bau, die weiter gelten
+
+- **L16 (Nutzer):** Getragenes als fertig gemeldet, obwohl es falsch gedreht, zu groß und unvollständig war → jedes
+  Bild kritisch prüfen, bevor etwas als fertig gilt.
+- **L17:** Setzen klappte manchmal nicht (Fokus sprang auf Nachbarplatz, Ziel außer Reichweite ohne Hinweis) →
+  gehaltenes Ziel bleibt, solange es im Zielkreis liegt; Hinweis „Zu weit weg“ / „Keine Steine dabei“.
+- **L18:** Gerüst mit „2-mm-Beinchen“ → bei Bauten und Geräten erst das Vorbild recherchieren.
+- **L19/L21:** Leitern und Gerüst dürfen Türen und Wege nicht versperren; aus dem fertigen Haus muss man
+  hinauskommen.
+- **L20:** Achsen beim Export prüfen (Blender/Engine verwechselt → Hammer verkehrt herum).
+- **L14:** Steine eines getrennten Mitspielers dürfen nicht verschwinden.
+- Alle weiteren Lektionen (Unreal-spezifisch): `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`.
