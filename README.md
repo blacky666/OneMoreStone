@@ -10,10 +10,12 @@ three.js (WebGPU), Vite, TypeScript. Vorgaben und Daten: `docs/VORGABEN.md`. Der
 
 - Die Schmiede (`public/smithy.json`, erzeugt von `archiv/unreal/projekt/Tools/Blender/build_smithy.py`).
 - Kamera schräg von oben wie in folio-2025. WASD/Pfeile laufen, Mausrad zoomt, mittlere Maustaste ziehen dreht die Ansicht.
-- Am Fels klicken: abbauen (8 Schläge), fertige Steine landen auf dem Haufen neben dem Fels, E hebt sie auf (max. 3, zwei Stapel).
+- Am Fels klicken: abbauen (8 Schläge, jeder Schlag mit Splittern und Funken), fertige Steine landen auf dem Haufen
+  neben dem Fels, E hebt sie auf (max. 3, zwei Stapel).
 - Setzen: mit der Maus auf eine Lücke zeigen und halten, der Stein fliegt an seinen Platz, Funken. Gold, Fortschritt,
   Meisterrollen-Abstände wie im Unreal-Prototyp.
 - Leitern erscheinen, sobald die Mauer Augenhöhe erreicht; zur Leiter laufen klettert.
+- Kleine Laternen: E nimmt sie auf, E stellt sie woanders ab. Nachts leuchten sie ihre Umgebung aus.
 - Koop ohne eigenen Server (wie cozyGame): WebRTC über [Trystero](https://github.com/dmotz/trystero), der Browser des
   Gastgebers entscheidet. Raumcode bzw. Einladungslink oben rechts. Jeder Mitspieler hat eine eigene Kittelfarbe.
 - Tageszyklus wie bei folio-2025 (4 Minuten, an die Uhrzeit gekoppelt); `?day=0.05` hält eine Tageszeit fest.
@@ -27,8 +29,13 @@ Optik und Rendering sind aus [Bruno Simons folio-2025](https://github.com/brunos
 
 - Code (portiert nach TypeScript, `src/folio/`): MeshDefaultMaterial, Lighting, DayCycles, Fog, Wind, Noises, Terrain,
   View (Kamera), Rendering (Bloom, cheapDOF), Floor, Grass, Foliage, Trees, Bushes, Leaves, WindLines, Flowers.
-- Dateien (`public/folio/`): palette.png, foliage/foliageSDF.png, floor/slabs.png, Baum-Modelle (Eiche, Kirsche,
+- Dateien (`public/folio/`): palette.png, floor/slabs.png, Baum-Modelle (Eiche, Kirsche,
   Birke), Laternen, Bänke, Zäune, Draco-Decoder.
+
+Bewusste Abweichungen auf Wunsch: Blätter als Blattform statt Rauten (`public/folio/foliage/leafSDF.png` aus
+`tools/textures/leaf_sdf.py`, sein Original `foliageSDF.png` liegt daneben), Laub am Boden mit Stiel, Gras biegt sich
+von den Spielern weg, Nebel weicht beim Rauszoomen zurück, mittlere Maustaste dreht die Ansicht, Laternen geben nachts
+Licht.
 
 Eigen für One More Stone: die Karte (`src/folio/terrainMap.ts`, gemalt im Format seiner terrain.png), Figur, Hacke,
 Baustein und Fels (`tools/blender/build_models.py`, eingefärbt über seine Palette), das Spiel selbst.
