@@ -322,8 +322,6 @@ export class Terrain {
 export class View {
   idealRatio = 1920 / 1080;
   rotateSensitivity = 0.006; // rad per pixel, TESTWERT
-  turnable = true; // middle mouse turning (off with the strafe control, where the mouse turns the view)
-  baseFov = 25; // his camera's field of view; the ground area is always measured with it
   ratioOverflow = 0;
   camera: THREE.PerspectiveCamera;
   focus = { position: new THREE.Vector3(), smoothed: new THREE.Vector3() };
@@ -357,7 +355,7 @@ export class View {
     window.addEventListener('pointerdown', (e) => {
       if (e.button !== 1) return;
       e.preventDefault(); // no autoscroll
-      if (this.turnable) dragX = e.clientX;
+      dragX = e.clientX;
     });
     window.addEventListener('mousedown', (e) => {
       if (e.button === 1) e.preventDefault();
@@ -379,7 +377,6 @@ export class View {
   // The ground area the camera sees at its widest zoom: drives the size of floor, grass and shadow camera.
   updateOptimalArea(): void {
     const cam = this.camera.clone();
-    cam.fov = this.baseFov;
     const radiusMax = this.spherical.radius.edges.max + this.ratioOverflow * this.spherical.radius.nonIdealRatioOffset;
     cam.position.setFromSphericalCoords(radiusMax, this.spherical.phi, this.spherical.theta);
     cam.lookAt(new THREE.Vector3());

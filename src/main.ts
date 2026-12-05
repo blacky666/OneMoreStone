@@ -4,7 +4,6 @@ import { MAP, TUNING } from './config';
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Effects, Pile } from './game/effects';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
-import { StrafeMouse, applyMouse, cameraPose, STRAFE } from './game/strafe';
 import { Player, setWrist, showCarry, STRIKE_END, strikeArms, strikePose, type FigureParts, type Obstacle } from './game/player';
 import { HelperClock, helperStrikeT, HELPER_SWING_PERIOD } from './game/helper';
 import { TeamProgress } from './game/progress';
@@ -410,17 +409,6 @@ async function main(): Promise<void> {
   });
   let framesDrawn = 0;
   const canvas = F.renderer.domElement;
-  const windowOpen = (): boolean => shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open');
-  const turnView = (): void => {
-    F.view.spherical.theta = strafeMouse!.look.yaw; // the sun and the folio ground area follow the view as before
-    F.view.updateOptimalArea();
-  };
-  const strafeMouse = strafeOn ? new StrafeMouse(canvas, F.view.spherical.theta, () => started && !windowOpen(), turnView) : null;
-  if (strafeMouse) {
-    F.view.turnable = false;
-    F.view.camera.fov = STRAFE.fov;
-    F.view.camera.updateProjectionMatrix();
-  }
   canvas.addEventListener('pointermove', (e) => cursor.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button === 0 && started) mouseDown = true;
@@ -644,15 +632,7 @@ async function main(): Promise<void> {
     },
     camera: () => F.view.camera, // test hook
     ground: (x: number, z: number) => ({ depth: world.depthAt(x, z), bridge: world.bridgeAt(x, z) }), // test hook
-    turn: (rad: number) => {
-      // test hook: turn the camera
-      if (strafeMouse) {
-        strafeMouse.look.yaw += rad;
-        turnView();
-      } else F.view.spherical.theta += rad;
-    },
-    mouse: (dx: number, dy: number) => strafeMouse && ((strafeMouse.look = applyMouse(strafeMouse.look, dx, dy)), turnView(), strafeMouse.look), // test hook: mouse movement
-    locked: () => strafeMouse?.locked ?? null,
+    turn: (rad: number) => (F.view.spherical.theta += rad), // test hook: turn the camera
     yaw: () => player.yaw,
     zoom: (ratio: number) => {
       F.view.zoom.baseRatio = ratio;
@@ -745,14 +725,6 @@ async function main(): Promise<void> {
     lastFeet.copy(player.feet);
     world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
 
-    if (strafeMouse) {
-      if (windowOpen()) strafeMouse.unlock(); // windows need the normal mouse pointer
-      if (strafeMouse.locked) cursor.set(0, 0); // aiming from the centre icon
-      const pose = cameraPose(player.feet, strafeMouse.look.yaw, strafeMouse.look.pitch);
-      F.view.camera.position.copy(pose.position);
-      F.view.camera.lookAt(pose.pivot);
-      F.view.camera.updateMatrixWorld();
-    }
     raycaster.setFromCamera(cursor, F.view.camera);
     swingTimer -= dt;
     let hint = '';
