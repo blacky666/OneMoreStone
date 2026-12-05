@@ -424,19 +424,12 @@ async function main(): Promise<void> {
   // "Neues Spiel" only when there is a save of this browser to throw away (the host's)
   const refreshMenu = (): void => void (document.getElementById('menuNew')!.hidden = !(net.isHost && readSave()));
   // Title menu (user 05.12.): the figure stands in the meadow by the pond's pole light (spot 2 of the pictures the user
-  // chose from), the camera looks at it from the front, zoomed in; the smithy and the blueprint are out of sight.
+  // chose from), in the middle of the screen, the camera looks at it from the front; smithy and blueprint out of sight.
   // "Spielen" brings back the figure's place, look direction, camera and zoom.
   const TITLE_SPOT = { x: 5.15, z: -20.73, yaw: -2.471 };
   let back: { feet: THREE.Vector3; yaw: number; lookYaw: number; theta: number; zoom: number } | null = null;
   let menuTime = 0; // s in the menu, drives the greeting
-  // In the menu the camera aims to the left of the figure, so it stands in the free right part of the screen beside
-  // the menu column (TESTWERT m).
-  const MENU_SHIFT = 2.2;
-  const viewFocus = (): THREE.Vector3 => {
-    if (started) return player.feet;
-    const th = F.view.spherical.theta;
-    return player.feet.clone().add(new THREE.Vector3(-Math.cos(th), 0, Math.sin(th)).multiplyScalar(MENU_SHIFT));
-  };
+  const TITLE_ZOOM = 0.75; // zoom ratio of the title view (1 = fully in; user 05.12.: "ein wenig rauszoomen"), TESTWERT
   const menuView = (on: boolean): void => {
     if (on && !back) {
       back = { feet: player.feet.clone(), yaw: player.yaw, lookYaw: player.lookYaw, theta: F.view.spherical.theta, zoom: F.view.zoom.baseRatio };
@@ -444,7 +437,7 @@ async function main(): Promise<void> {
       player.yaw = TITLE_SPOT.yaw;
       player.lookYaw = TITLE_SPOT.yaw + Math.PI; // the figure looks along yaw
       F.view.spherical.theta = TITLE_SPOT.yaw; // from the front
-      F.view.zoom.baseRatio = F.view.zoom.smoothedRatio = 1;
+      F.view.zoom.baseRatio = F.view.zoom.smoothedRatio = TITLE_ZOOM;
       menuTime = 0;
     } else if (!on && back) {
       player.feet.copy(back.feet);
@@ -454,7 +447,7 @@ async function main(): Promise<void> {
       F.view.zoom.baseRatio = F.view.zoom.smoothedRatio = back.zoom;
       back = null;
     } else return;
-    F.view.snap(on ? viewFocus() : player.feet);
+    F.view.snap(player.feet);
     F.view.updateOptimalArea();
   };
   menuView(true);
@@ -906,7 +899,7 @@ async function main(): Promise<void> {
     playerScreen.set(sp.x * 0.5 + 0.5, -sp.y * 0.5 + 0.5);
     velocity.subVectors(player.feet, lastFeet).divideScalar(Math.max(dt, 1e-3));
     lastFeet.copy(player.feet);
-    world.update(dt, viewFocus(), playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
+    world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
 
     if (pointerLock) {
       if (windowOpen()) pointerLock.unlock(); // windows need the normal mouse pointer

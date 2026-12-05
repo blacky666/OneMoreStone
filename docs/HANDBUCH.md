@@ -74,17 +74,17 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   Spielstand –, Spiel hosten, Beitreten per Code oder Link, Einstellungen, Credits; kein „Beenden“, ein Browser-Tab lässt
   sich nicht schließen). Esc (Mausfang endet) öffnet die Pause über einem 0,62-Schleier, HUD aus (U12/U15); allein steht
   das Spiel still, im Koop läuft es weiter. Einstellungen: Renderauflösung, FPS-Anzeige, Lautstärke Gesamt/Musik,
-  Mausempfindlichkeit; wirken sofort, gespeichert in localStorage. Die Tastenliste steht nur noch unter
-  Einstellungen → Steuerung (im Hauptmenü verdeckte sie die Figur).
+  Mausempfindlichkeit; wirken sofort, gespeichert in localStorage. Tastenliste rechts im Hauptmenü (Nutzer 05.12.:
+  muss dort bleiben) und unter Einstellungen → Steuerung.
 - Musik (Nutzer 05.12.): Startmenü = Titelsong; im Spiel die 15 Stücke; Menü im Spiel (Pause/Hauptmenü) = Stück blendet
   aus (1 s, TESTWERT) und pausiert, die Menü-Schleife `public/audio/menu.mp3` läuft leise (40 % der Musiklautstärke,
   TESTWERT); zurück im Spiel läuft das Stück an derselben Stelle weiter. Die Schleife läuft über Web Audio mit
   Schleifenpunkten (das mp3 hat 0,023021 s Encoder-Vorlauf, Musik 64,000 s) – `<audio loop>` ließe eine Lücke. Der
   AudioContext wird schon beim Splash-Klick geöffnet, weil die Pause per Esc ohne Klick aufgeht.
 - Titelbild (Nutzer 05.12., Stelle 2 aus drei Vorschlägen): im Menü steht die Figur in der Wiese beim Laternenpfahl am
-  Teich (`TITLE_SPOT` in `src/main.ts`), Kamera von vorne, ganz hineingezoomt, Blick 2,2 m links neben die Figur
-  (TESTWERT), damit sie rechts neben der Menüspalte steht; Schmiede und Blaupause sind nicht im Bild. Alle paar Sekunden
-  winkt sie mit der freien linken Hand oder hüpft (`src/game/greet.ts`, Zeiten TESTWERT). „Spielen“ stellt Platz,
+  Teich (`TITLE_SPOT` in `src/main.ts`), mitten im Bild, Kamera von vorne, Zoom 0,75 (`TITLE_ZOOM`, TESTWERT, „ein wenig
+  rauszoomen“); Schmiede und Blaupause sind nicht im Bild. Im Wechsel mit je 5 s Pause winkt sie mit der freien linken
+  Hand oder hüpft zweimal hintereinander (`src/game/greet.ts`, Zeiten TESTWERT). „Spielen“ stellt Platz,
   Blickrichtung, Kamera und Zoom wieder her.
 - Hackenschwung: die freie linke Hand schwingt 20 % mit (`FREE_ARM`, Nutzer 05.12.).
 - Bauhütte: `tools/blender/build_models.py` → `public/models/workshop.glb`, Platz aus der Unreal-Karte (`MAP.workshop`).
