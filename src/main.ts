@@ -245,7 +245,7 @@ async function main(): Promise<void> {
   const { code, isHost } = roomFromUrl();
   const cheatsOn = await cheatsEnabled(location.search);
   const cheatCode = new URLSearchParams(location.search).get(CHEAT_PARAM);
-  const keep = `${['day', 'sun'].map((k) => location.search.match(new RegExp(`[?&]${k}=[^&]*`))?.[0].replace('?', '&') ?? '').join('')}${cheatsOn && cheatCode ? `&${CHEAT_PARAM}=${encodeURIComponent(cheatCode)}` : ''}`;
+  const keep = `${['day'].map((k) => location.search.match(new RegExp(`[?&]${k}=[^&]*`))?.[0].replace('?', '&') ?? '').join('')}${cheatsOn && cheatCode ? `&${CHEAT_PARAM}=${encodeURIComponent(cheatCode)}` : ''}`;
   if (isHost) history.replaceState(null, '', `?room=${code}&host${keep}`);
   const net = new Net(code, isHost);
   const others = new Map<string, { fig: FigureParts; pose: Pose; walk: number }>();
@@ -334,25 +334,28 @@ async function main(): Promise<void> {
   };
 
   // ---- input --------------------------------------------------------------------------------------------------------
+  // No walking, mining or E actions behind the start screen (user 05.12.).
+  let started = false;
   const start = document.getElementById('start')!;
   start.addEventListener('click', () => {
     if (start.classList.contains('loading')) return;
     start.style.display = 'none';
     document.body.classList.add('started');
+    started = true;
     music.stop();
   });
   let framesDrawn = 0;
   const canvas = F.renderer.domElement;
   canvas.addEventListener('pointermove', (e) => cursor.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button === 0) mouseDown = true;
+    if (e.button === 0 && started) mouseDown = true;
   });
   window.addEventListener('pointerup', (e) => {
     if (e.button === 0) mouseDown = false;
   });
   const nearWorkshop = (): boolean => player.feet.y < 0.3 && Math.hypot(player.feet.x - workshopFront.x, player.feet.z - workshopFront.z) < TUNING.workshopReach;
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyE' || e.repeat) return;
+    if (e.code !== 'KeyE' || e.repeat || !started) return;
     if (shop.isOpen) {
       shop.close();
       return;
@@ -520,7 +523,7 @@ async function main(): Promise<void> {
     document.getElementById('cheatBtn')!.addEventListener('click', () => cheatMenu.toggle());
     for (const type of ['pointerdown', 'mousedown'] as const) document.getElementById('cheatBtn')!.addEventListener(type, (e) => e.stopPropagation());
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'F1') {
+      if (e.code === 'F1' && started) {
         e.preventDefault();
         cheatMenu.toggle();
       } else if (e.code === 'Escape') cheatMenu.close();
@@ -632,7 +635,7 @@ async function main(): Promise<void> {
     }
     player.moveSpeed = team.stat('move');
     player.climbSpeed = team.stat('climb');
-    player.blocked = shop.isOpen || cheatMenu.isOpen;
+    player.blocked = !started || shop.isOpen || cheatMenu.isOpen;
     autosaveTimer -= dt;
     if (autosaveTimer <= 0) {
       autosaveTimer = TUNING.autosave;
