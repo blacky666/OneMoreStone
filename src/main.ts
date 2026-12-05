@@ -3,6 +3,7 @@ import { TitleMusic } from './audio/music';
 import { MAP, TUNING } from './config';
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Effects, Pile } from './game/effects';
+import { WORKSHOP_COLLIDERS } from './game/workshop';
 import { Player, setWrist, showCarry, strikeArms, strikePose, type FigureParts, type Obstacle } from './game/player';
 import { TeamProgress } from './game/progress';
 import { readSave, writeSave } from './game/save';
@@ -154,7 +155,7 @@ async function main(): Promise<void> {
   scene.add(workshop);
   workshop.updateMatrixWorld();
   const workshopFront = new THREE.Vector3(0, 0, 1.6).applyMatrix4(workshop.matrixWorld);
-  for (const [x, z, r] of [[-1.8, 1.3, 0.2], [1.8, 1.3, 0.2], [-1.8, -1.3, 0.2], [1.8, -1.3, 0.2], [-1.2, -1.3, 0.25], [-0.6, -1.3, 0.25], [0, -1.3, 0.25], [0.6, -1.3, 0.25], [1.2, -1.3, 0.25], [-0.8, -0.65, 0.45], [0.6, -0.65, 0.45], [2.45, 0, 0.45]]) {
+  for (const [x, z, r] of WORKSHOP_COLLIDERS) {
     // model y (Blender) -> glTF -z
     const w = new THREE.Vector3(x, 0, -z).applyMatrix4(workshop.matrixWorld);
     world.trunks.push({ x: w.x, z: w.z, r });
