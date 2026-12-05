@@ -114,6 +114,12 @@
       @keyframes pulse { 50% { transform: scale(1.05); } }
       body:has(.splash:not(.gone)) .mute-btn, body:has(.splash:not(.gone)) .credits-btn { display: none; }
       .splash.gone { display: none; }
+      .marker { position: absolute; left: 0; top: 0; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; display: flex;
+                align-items: center; justify-content: center; background: rgba(70, 40, 140, .35); backdrop-filter: blur(3px); opacity: .8; }
+      .marker svg { width: 21px; height: 21px; fill: #fff; filter: drop-shadow(0 1px 0 rgba(60, 30, 120, .45)); }
+      .marker .arrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -5px 0 0 -6px; border-style: solid;
+                       border-width: 5px 0 5px 12px; border-color: transparent transparent transparent rgba(255, 255, 255, .9);
+                       transform-origin: 6px 5px; }
     </style>
   </head>
   <body>

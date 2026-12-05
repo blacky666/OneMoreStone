@@ -13,6 +13,27 @@ import { MeshDefaultMaterial, updateObject } from './material';
 
 type N = any;
 
+// Our addition (not in folio-2025): up to 4 players push grass, bushes and flowers aside. One set of positions for all.
+export const pushers: N[] = [0, 1, 2, 3].map(() => uniform(new THREE.Vector2(1e4, 1e4)));
+export function setPushers(list: THREE.Vector3[]): void {
+  pushers.forEach((u, i) => {
+    const p = list[i];
+    // Only while standing on the ground (not up on a wall or ladder).
+    if (p && p.y < 0.3) u.value.set(p.x, p.z);
+    else u.value.set(1e4, 1e4);
+  });
+}
+// Sum of "away from each player" directions, 1 at the player falling to 0 at radius.
+export const pushAway = (xz: N, radius: N): N => {
+  const push = vec2(0).toVar();
+  for (const pusher of pushers) {
+    const away = xz.sub(pusher).toVar();
+    const d = max(length(away), 0.001);
+    push.addAssign(away.div(d).mul(smoothstep(radius, 0, d)));
+  }
+  return push;
+};
+
 // ---- Floor.js ------------------------------------------------------------------------------------------------------
 export class Floor {
   mesh: THREE.Mesh;
@@ -66,8 +87,7 @@ export class Grass {
   fragmentSize: number;
   center: N = uniform(new THREE.Vector2());
   mesh: THREE.Mesh;
-  // Our addition (not in folio-2025): blades bend away from up to 4 players walking through them.
-  pushers: N[] = [0, 1, 2, 3].map(() => uniform(new THREE.Vector2(1e4, 1e4)));
+  // Our addition (not in folio-2025): blades bend away from players walking through them.
   pushRadius: N = uniform(0.8); // m, TESTWERT
   pushStrength: N = uniform(0.35); // tip offset in blade heights, TESTWERT
 
@@ -145,13 +165,7 @@ export class Grass {
       wind.assign(F.wind.offsetNode(worldPosition.xz).mul(tipness).mul(height).mul(2));
       vertexPosition.addAssign(vec3(wind.x, 0, wind.y));
       // Bend away from the players: tip moves outwards (sideways from the walker) and sinks a little.
-      const push = vec2(0).toVar();
-      for (const pusher of this.pushers) {
-        const away = worldPosition.xz.sub(pusher).toVar();
-        const d = max(length(away), 0.001);
-        const amount = smoothstep(this.pushRadius, 0, d);
-        push.addAssign(away.div(d).mul(amount));
-      }
+      const push = pushAway(worldPosition.xz, this.pushRadius);
       const bend = push.mul(this.pushStrength).mul(height).mul(tipness);
       vertexPosition.addAssign(vec3(bend.x, length(bend).mul(-0.5), bend.y));
       vertexPosition.y.addAssign(hidden.mul(100));
@@ -164,14 +178,8 @@ export class Grass {
     F.scene.add(this.mesh);
   }
 
-  update(pushers: THREE.Vector3[] = []): void {
+  update(): void {
     this.center.value.set(F.view.optimalArea.position.x, F.view.optimalArea.position.z);
-    this.pushers.forEach((u, i) => {
-      const p = pushers[i];
-      // Only while standing on the ground (not up on a wall or ladder).
-      if (p && p.y < 0.3) u.value.set(p.x, p.z);
-      else u.value.set(1e4, 1e4);
-    });
   }
 }
 
@@ -186,7 +194,8 @@ export class Foliage {
   seeThroughEdgeMax: N = uniform(0.57);
   shadowOffset: N = uniform(1);
 
-  constructor(references: THREE.Object3D[], colorANode: N, colorBNode: N, readonly seeThrough = false) {
+  // push: our addition, the leaf ball dents away from players walking into it (bushes)
+  constructor(references: THREE.Object3D[], colorANode: N, colorBNode: N, readonly seeThrough = false, push?: { radius: number; strength: number }) {
     // Geometry: 80 planes in a ball, normals bent outwards.
     const planes: THREE.BufferGeometry[] = [];
     for (let i = 0; i < 80; i++) {
@@ -245,9 +254,13 @@ export class Foliage {
     });
     const instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(matrices.length * 16), 16);
     matrices.forEach((m, i) => m.toArray(instanceMatrix.array, i * 16));
+    const pushRadius = uniform(push?.radius ?? 0);
+    const pushStrength = uniform(push?.strength ?? 0);
     material.positionNode = Fn(() => {
       (instance(instanceMatrix) as N).toStack();
-      return positionLocal;
+      if (!push) return positionLocal;
+      const p = pushAway(positionLocal.xz, pushRadius).mul(pushStrength);
+      return positionLocal.add(vec3(p.x, length(p).mul(-0.3), p.y));
     })();
     (material as N).receivedShadowPositionNode = positionLocal.add(F.lighting.directionUniform.mul(this.shadowOffset));
     (material as N).maskShadowNode = texture(F.resources.foliageTexture).r.greaterThan(0.5);
@@ -307,6 +320,7 @@ export class Trees {
 export class Bushes {
   foliage: Foliage;
   constructor(references: THREE.Object3D[]) {
-    this.foliage = new Foliage(references, uniform(color('#b4b536')), uniform(color('#d8cf3b')));
+    // radius and strength in m, TESTWERT
+    this.foliage = new Foliage(references, uniform(color('#b4b536')), uniform(color('#d8cf3b')), false, { radius: 1.6, strength: 0.7 });
   }
 }

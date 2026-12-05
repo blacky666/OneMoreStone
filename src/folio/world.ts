@@ -7,7 +7,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { DayCycles, F, Fog, Lighting, Terrain, View, Wind, clamp, createRenderer, makePipeline, remap, setNoises } from './core';
 import { Flowers, Leaves, WindLines, weatherWind } from './extras';
 import { LANTERN_MAX, lanternLights, lanternNight, paletteMaterial, updateObject } from './material';
-import { Bushes, Floor, Foliage, Grass, Trees } from './nature';
+import { Bushes, Floor, Foliage, Grass, Trees, setPushers } from './nature';
 import { LANTERN_SCALE, bushPlacements, flowerClusters, paintTerrain, pebblePlacements, propPlacements, treePlacements, type Placement } from './terrainMap';
 
 const BASE = './folio/';
@@ -26,6 +26,8 @@ export interface World {
   trunks: { x: number; z: number; r: number }[];
   lanterns: THREE.Object3D[]; // movable by the player (user 04.12.)
   benches: THREE.Object3D[];
+  bushSpots: Placement[]; // for test hooks
+  flowerSpots: THREE.Vector3[];
   gltf: (url: string) => Promise<THREE.Group>;
   update: (dt: number, focus: THREE.Vector3, playerScreen: THREE.Vector2, velocity: THREE.Vector3, pushers?: THREE.Vector3[]) => void;
 }
@@ -96,12 +98,14 @@ export async function createWorld(): Promise<World> {
   const cherrySpots = treePlacements(map, 'cherry', 10, 12, 50).filter((c) => !oakSpots.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 4.5));
   const birchSpots = treePlacements(map, 'birch', 8, 14, 50).filter((c) => ![...oakSpots, ...cherrySpots].some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 4.5));
   // His order: bushes, birch, oak, cherry (the foliage random sequence is shared).
-  const bushes = new Bushes(refs(bushesList()));
+  const bushSpots = bushesList();
+  const bushes = new Bushes(refs(bushSpots));
   const birch = new Trees(await gltf('birchTrees/birchTreesVisual.glb'), refs(birchSpots), '#ff4f2b', '#ff903f');
   const oak = new Trees(await gltf('oakTrees/oakTreesVisual.glb'), refs(oakSpots), '#b4b536', '#d8cf3b');
   const cherry = new Trees(await gltf('cherryTrees/cherryTreesVisual.glb'), refs(cherrySpots), '#ff6d6d', '#ff9990');
   const trees = [...oakSpots, ...cherrySpots, ...birchSpots];
-  new Flowers(flowerClusters(map));
+  const flowerSpots = flowerClusters(map);
+  new Flowers(flowerSpots);
   const leaves = new Leaves();
   const windLines = new WindLines();
 
@@ -183,6 +187,8 @@ export async function createWorld(): Promise<World> {
     ],
     lanterns,
     benches,
+    bushSpots,
+    flowerSpots,
     gltf,
     update(dt, focus, playerScreen, velocity, pushers = [focus]) {
       F.day.update();
@@ -192,7 +198,8 @@ export async function createWorld(): Promise<World> {
       F.fog.update();
       F.wind.update(dt);
       floor.update();
-      grass.update(pushers);
+      setPushers(pushers);
+      grass.update();
       for (const t of [oak, cherry, birch]) t.leaves.update(playerScreen);
       leaves.update(dt, focus, velocity);
       windLines.update(dt, focus);

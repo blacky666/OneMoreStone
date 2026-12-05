@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { edgeMarker } from './markers';
+
+const W = 1600, H = 900, M = { top: 110, side: 60, bottom: 70 };
+
+describe('edgeMarker', () => {
+  it('shows nothing for a target on screen', () => {
+    expect(edgeMarker(800, 450, false, W, H, M)).toBeNull();
+    expect(edgeMarker(300, 600, false, W, H, M)).toBeNull();
+  });
+
+  it('pins a target far to the right onto the right edge, pointing right', () => {
+    const m = edgeMarker(5000, 450, false, W, H, M)!;
+    expect(m.x).toBeCloseTo(W - M.side);
+    expect(m.y).toBeCloseTo(450);
+    expect(m.angle).toBeCloseTo(0);
+  });
+
+  it('pins a target above onto the top edge below the HUD, pointing up', () => {
+    const m = edgeMarker(800, -3000, false, W, H, M)!;
+    expect(m.y).toBeCloseTo(M.top);
+    expect(m.x).toBeCloseTo(800);
+    expect(m.angle).toBeCloseTo(-Math.PI / 2);
+  });
+
+  it('keeps the direction from the centre on diagonal targets', () => {
+    const m = edgeMarker(800 + 2000, 450 + 2000, false, W, H, M)!;
+    expect(m.y).toBeCloseTo(H - M.bottom);
+    expect(m.x - 800).toBeCloseTo(m.y - 450);
+  });
+
+  it('flips a target behind the camera so it points the other way', () => {
+    // behind the camera the projection mirrors: a projected point left of centre is really to the right
+    const m = edgeMarker(700, 450, true, W, H, M)!;
+    expect(m.x).toBeCloseTo(W - M.side);
+  });
+});

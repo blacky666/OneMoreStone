@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { strikePose } from './player';
+import { FREE_ARM, strikeArms, strikePose } from './player';
 
 describe('strikePose', () => {
   it('starts and ends at rest', () => {
@@ -21,5 +21,15 @@ describe('strikePose', () => {
   it('raises the pick over the head before the strike and leans in at the hit', () => {
     expect(strikePose(0.45).arm).toBeLessThan(-2.5);
     expect(strikePose(0.66).lean).toBeGreaterThan(0.1);
+  });
+
+  it('swings the free arm (no pick) only 20 % as far as the pick arm', () => {
+    expect(FREE_ARM).toBe(0.2);
+    for (const t of [0.2, 0.45, 0.6, 0.7]) {
+      const p = strikePose(t);
+      const a = strikeArms(p);
+      expect(a.pick.x).toBeCloseTo(p.arm);
+      expect(a.free.x).toBeCloseTo(p.arm * 0.2);
+    }
   });
 });

@@ -3,10 +3,11 @@ import { TitleMusic } from './audio/music';
 import { MAP, TUNING } from './config';
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Effects, Pile } from './game/effects';
-import { Player, setWrist, showCarry, strikePose, type FigureParts, type Obstacle } from './game/player';
+import { Player, setWrist, showCarry, strikeArms, strikePose, type FigureParts, type Obstacle } from './game/player';
 import { TeamProgress } from './game/progress';
 import { readSave, writeSave } from './game/save';
 import { Shop } from './ui/shop';
+import { ICONS, Markers } from './ui/markers';
 import { Net, roomFromUrl, type Pose } from './net/net';
 import { F } from './folio/core';
 import { MeshDefaultMaterial, paletteMaterial } from './folio/material';
@@ -123,6 +124,15 @@ async function main(): Promise<void> {
   const building = (await (await fetch('./smithy.json')).json()) as BuildingJson;
   const site = new Site(scene, building, stoneGeo, palette, wood);
   const quarry = new THREE.Vector3(MAP.quarry.x, 0, MAP.quarry.z);
+  // Way markers at the screen edge for the three places the loop runs between (user 05.12.).
+  const markers = new Markers(
+    [
+      { pos: new THREE.Vector3(MAP.quarry.x, 1, MAP.quarry.z), icon: ICONS.quarry, title: 'Steinbruch' },
+      { pos: new THREE.Vector3(MAP.site.x, 1.5, MAP.site.z), icon: ICONS.site, title: 'Baustelle' },
+      { pos: new THREE.Vector3(MAP.workshop.x, 1.5, MAP.workshop.z), icon: ICONS.workshop, title: 'Bauhütte' },
+    ],
+    document.getElementById('hud')!,
+  );
   const rock = meshOf(rockScene).clone();
   rock.material = palette;
   rock.castShadow = true;
@@ -513,6 +523,7 @@ async function main(): Promise<void> {
     },
     grassPush: (s: number) => (world.grass.pushStrength.value = s),
     pilePos: () => ({ x: quarryPile.position.x, z: quarryPile.position.z }),
+    nature: () => ({ bushes: world.bushSpots.slice(0, 40), flowers: world.flowerSpots.slice(0, 20) }),
     music: () => ({ playing: music.playing, muted: music.muted }),
     state: () => ({ pile: quarryPile.count, theta: F.view.spherical.theta, placed: site.state.count, gold: team.gold, rolls: team.rolls, carried, peers: others.size, isHost, code, day: F.day.progress }),
   };
@@ -636,8 +647,9 @@ async function main(): Promise<void> {
       const st = o.pose.strike ?? -1;
       if (st >= 0 && c === 0) {
         const p = strikePose(st);
-        o.fig.armR.rotation.set(p.arm, 0, 0.22 * p.grip);
-        o.fig.armL.rotation.set(p.arm + 0.15, 0, -0.32 * p.grip);
+        const a = strikeArms(p);
+        o.fig.armR.rotation.set(a.pick.x, 0, a.pick.z);
+        o.fig.armL.rotation.set(a.free.x, 0, a.free.z);
         r.rotation.x = p.lean;
         o.fig.legL.rotation.x = -0.35 * p.grip;
         o.fig.legR.rotation.x = 0.25 * p.grip;
@@ -670,6 +682,7 @@ async function main(): Promise<void> {
       F.view.camera.lookAt(closeup[1]);
       F.view.camera.updateMatrixWorld();
     }
+    markers.update(F.view.camera, document.body.classList.contains('started') && !shop.isOpen);
     world.pipeline.render();
     // the first frames compile the shaders; only then is the game really ready
     if (++framesDrawn === 3) {

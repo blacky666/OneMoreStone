@@ -5,13 +5,14 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, attribute, cameraProjectionMatrix, cameraViewMatrix, color, float, floor, hash, instance, instanceIndex, instancedArray,
-  materialNormal, max, mix, mod, modelViewMatrix, modelWorldMatrix, mul, normalWorld, positionGeometry, positionLocal, rotateUV, sin,
+  length, materialNormal, max, mix, mod, modelViewMatrix, modelWorldMatrix, mul, normalWorld, positionGeometry, positionLocal, rotateUV, sin,
   step, texture, uniform, vec2, vec3, vec4, vertexIndex,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import seedrandom from 'seedrandom';
 import { F, clamp, lerp, remap, smooth } from './core';
 import { MeshDefaultMaterial } from './material';
+import { pushAway } from './nature';
 
 type N = any;
 
@@ -313,7 +314,9 @@ export class Flowers {
     const multiplier = positionLocal.y.clamp(0, 1);
     material.positionNode = Fn(() => {
       (instance(instanceMatrix) as N).toStack();
-      return positionLocal.add(vec3(wind.x, 0, wind.y).mul(multiplier));
+      // our addition: flowers bend away from players (radius / strength in m, TESTWERT)
+      const push = pushAway(positionLocal.xz, uniform(0.7)).mul(0.35).mul(multiplier);
+      return positionLocal.add(vec3(wind.x, 0, wind.y).mul(multiplier)).add(vec3(push.x, length(push).mul(-0.5), push.y));
     })();
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.castShadow = true;

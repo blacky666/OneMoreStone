@@ -30,6 +30,12 @@ const X_AXIS = new THREE.Vector3(1, 0, 0);
 const wristQ = new THREE.Quaternion();
 const ease = (x: number): number => x * x * (3 - 2 * x); // smoothstep
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
+// The pick is in the right hand; the free left arm only swings along a little (user 05.12.: 20 %).
+export const FREE_ARM = 0.2;
+export function strikeArms(p: { arm: number; grip: number }): { pick: { x: number; z: number }; free: { x: number; z: number } } {
+  return { pick: { x: p.arm, z: 0.22 * p.grip }, free: { x: p.arm * FREE_ARM, z: -0.08 * p.grip } };
+}
+
 export function strikePose(t: number): { arm: number; lean: number; grip: number; wrist: number } {
   const REST = 0, UP = -2.9, HIT = -1.05, REBOUND = -1.35;
   const W = WRIST_HIT;
@@ -211,8 +217,9 @@ export class Player {
     } else if (this.swing > 0) {
       const p = strikePose(t);
       this.setWrist(p.wrist);
-      f.armR.rotation.set(p.arm, 0, 0.22 * p.grip);
-      f.armL.rotation.set(p.arm + 0.15, 0, -0.32 * p.grip);
+      const a = strikeArms(p);
+      f.armR.rotation.set(a.pick.x, 0, a.pick.z);
+      f.armL.rotation.set(a.free.x, 0, a.free.z);
       f.root.rotation.x = p.lean;
       f.legL.rotation.x = -0.35 * p.grip; // lunge: left foot forward, right foot back
       f.legR.rotation.x = 0.25 * p.grip;
