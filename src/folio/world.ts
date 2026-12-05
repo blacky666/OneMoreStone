@@ -9,7 +9,8 @@ import { Flowers, Leaves, WindLines, weatherWind } from './extras';
 import { WaterSurface } from './water';
 import { LANTERN_MAX, lanternLights, lanternNight, paletteMaterial, updateObject } from './material';
 import { Bushes, Floor, Foliage, Grass, Trees, setPushers } from './nature';
-import { LANTERN_SCALE, bushPlacements, flowerClusters, paintTerrain, pebblePlacements, propPlacements, treePlacements, type Placement } from './terrainMap';
+import { POLE_RADIUS, PoleLights } from './poleLights';
+import { LANTERN_SCALE, sceneryPlacements, bushPlacements, flowerClusters, paintTerrain, pebblePlacements, propPlacements, treePlacements, type Placement } from './terrainMap';
 
 const BASE = './folio/';
 
@@ -57,7 +58,11 @@ export async function createWorld(): Promise<World> {
 
   const draco = new DRACOLoader().setDecoderPath(BASE + 'draco/');
   const loader = new GLTFLoader().setDRACOLoader(draco);
-  const gltf = async (url: string): Promise<THREE.Group> => (await loader.loadAsync(BASE + url)).scene;
+  const loaded = new Map<string, Promise<THREE.Group>>();
+  const gltf = (url: string): Promise<THREE.Group> => {
+    if (!loaded.has(url)) loaded.set(url, loader.loadAsync(BASE + url).then((g) => g.scene));
+    return loaded.get(url)!;
+  };
 
   const [palette, foliage, slabs] = await Promise.all([
     loadTexture('palette.png', (t) => {
@@ -136,7 +141,8 @@ export async function createWorld(): Promise<World> {
   const props = propPlacements();
   const place = async (url: string, rootPrefix: string, list: Placement[]): Promise<THREE.Object3D[]> => {
     const scene = await gltf(url);
-    const proto = scene.children.find((c) => c.name.startsWith(rootPrefix));
+    const exact = THREE.PropertyBinding.sanitizeNodeName(rootPrefix); // GLTFLoader drops the dots of node names
+    const proto = scene.children.find((c) => c.name === exact) ?? scene.children.find((c) => c.name.startsWith(rootPrefix));
     if (!proto) return [];
     const made: THREE.Object3D[] = [];
     proto.position.set(0, 0, 0);
@@ -166,11 +172,27 @@ export async function createWorld(): Promise<World> {
     }
     return made;
   };
-  const [lanterns, benches] = await Promise.all([
+  const scenery = sceneryPlacements();
+  const [lanterns, benches, , poles, ...rocks] = await Promise.all([
     place('lanterns/lanterns.glb', 'lantern', props.lanterns),
     place('benches/benches.glb', 'bench', props.benches),
     place('fences/fences.glb', 'fence', props.fences),
+    place('poleLights/poleLights.glb', 'poleLight', scenery.poleLights),
+    ...scenery.rocks.map((r) => place('scenery/scenery.glb', r.model, [r])),
   ]);
+  const poleLights = new PoleLights(poles);
+  // his rocks collide with their hull meshes (hidden): one circle per hull, as wide as its narrow side
+  const rockCircles: { x: number; z: number; r: number }[] = [];
+  for (const rock of rocks.flat()) {
+    rock.updateMatrixWorld(true);
+    rock.traverse((c: any) => {
+      if (!c.isMesh || c.visible) return;
+      const b = new THREE.Box3().setFromObject(c);
+      const size = b.getSize(new THREE.Vector3());
+      const centre = b.getCenter(new THREE.Vector3());
+      rockCircles.push({ x: centre.x, z: centre.z, r: Math.min(size.x, size.z) / 2 });
+    });
+  }
 
   const pipeline = makePipeline();
   window.addEventListener('resize', () => {
@@ -186,6 +208,8 @@ export async function createWorld(): Promise<World> {
     trunks: [
       ...trees.map((t) => ({ x: t.x, z: t.z, r: 0.3 * t.scale })),
       // benches and fences: a row of circles along their length (about 2.2 m)
+      ...scenery.poleLights.map((p) => ({ x: p.x, z: p.z, r: POLE_RADIUS })),
+      ...rockCircles,
       ...[...props.benches, ...props.fences].flatMap((p) => [-0.8, 0, 0.8].map((d) => ({ x: p.x + Math.cos(p.yaw) * d * p.scale, z: p.z - Math.sin(p.yaw) * d * p.scale, r: 0.35 * p.scale }))),
     ],
     lanterns,
@@ -203,6 +227,7 @@ export async function createWorld(): Promise<World> {
       F.wind.update(dt);
       floor.update();
       waterSurface.update();
+      poleLights.update(dt);
       setPushers(pushers);
       grass.update();
       for (const t of [oak, cherry, birch]) t.leaves.update(playerScreen);

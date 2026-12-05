@@ -164,7 +164,43 @@ const grassy = (m: TerrainMap, x: number, z: number, rad: number): boolean =>
   [[0, 0], [rad, 0], [-rad, 0], [0, rad], [0, -rad]].every(([dx, dz]) => m.grassAt(x + dx, z + dz) > 0.5);
 const clearOfWork = (x: number, z: number, rad: number): boolean =>
   Math.hypot(x - site.x, z - site.z) > 8 + rad && Math.hypot(x - quarry.x, z - quarry.z) > 6 + rad && Math.hypot(x - start.x, z - start.z) > 3 + rad &&
-  Math.hypot(x - workshop.x, z - workshop.z) > 6 + rad;
+  Math.hypot(x - workshop.x, z - workshop.z) > 6 + rad && clearOfProps(x, z, rad);
+
+// Scenery from his kit (user 05.12. "mehr Objekte aus der Vorlage"): his pole lights (scenery height 3.56 m, scale 1)
+// and his basalt rocks from scenery.glb (scale 1). Spots TESTWERT.
+export interface ModelPlacement extends Placement {
+  model: string; // node name in his GLB
+}
+const POLE_CLEAR = 1; // m kept free of trees around a pole light, TESTWERT
+const ROCK_CLEAR = 4; // m around a basalt rock (his rocks are 3.8 to 7.5 m long), TESTWERT
+
+export function sceneryPlacements(): { poleLights: ModelPlacement[]; rocks: ModelPlacement[] } {
+  const dir = new THREE.Vector2(quarry.x - site.x, quarry.z - site.z).normalize();
+  const side = new THREE.Vector2(-dir.y, dir.x);
+  const ca = Math.cos(pond.angle), sa = Math.sin(pond.angle);
+  const toW = new THREE.Vector2(workshop.x - site.x, workshop.z - site.z);
+  const mid = new THREE.Vector2(site.x + toW.x / 2, site.z + toW.y / 2);
+  const perp = new THREE.Vector2(-toW.y, toW.x).normalize();
+  const pole = (x: number, z: number): ModelPlacement => ({ x, z, yaw: 0, scale: 1, model: 'poleLight' });
+  const poleLights = [
+    pole(pond.x + ca * (pond.rx + 3), pond.z + sa * (pond.rx + 3)), // on the shore towards the smithy
+    pole(quarry.x - dir.x * 8 + side.x * 3.2, quarry.z - dir.y * 8 + side.y * 3.2), // where the path reaches the quarry
+    pole(mid.x + perp.x * 2.5, mid.y + perp.y * 2.5), // halfway to the workshop
+  ];
+  // beside the quarry on the side away from the default camera, so they do not hide the work
+  const rocks: ModelPlacement[] = [
+    { x: quarry.x - side.x * 8 - dir.x * 3, z: quarry.z - side.y * 8 - dir.y * 3, yaw: 0.4, scale: 1, model: 'basaltRocksPhysicalStatic.001' },
+    { x: quarry.x + dir.x * 7 - side.x * 6, z: quarry.z + dir.y * 7 - side.y * 6, yaw: 2.1, scale: 1, model: 'basaltRocksPhysicalStatic.003' },
+    { x: pond.x + sa * (pond.rz + 4), z: pond.z - ca * (pond.rz + 4), yaw: 1.2, scale: 1, model: 'basaltRocksPhysicalStatic.004' }, // behind the pond
+  ];
+  return { poleLights, rocks };
+}
+
+let scenery: ReturnType<typeof sceneryPlacements> | null = null;
+export function clearOfProps(x: number, z: number, rad: number): boolean {
+  const { poleLights, rocks } = (scenery ??= sceneryPlacements());
+  return poleLights.every((p) => Math.hypot(x - p.x, z - p.z) > POLE_CLEAR + rad) && rocks.every((p) => Math.hypot(x - p.x, z - p.z) > ROCK_CLEAR + rad);
+}
 
 export function treePlacements(m: TerrainMap, kind: string, count: number, minD: number, maxD: number): Placement[] {
   const r = seedrandom.alea('oms-trees-' + kind);
