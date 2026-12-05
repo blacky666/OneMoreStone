@@ -52,11 +52,12 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 - Maus-Zielen (05.12.): nach dem Loslassen der Taste bleibt die gezeigte Richtung, solange eine Bewegungstaste gehalten
   wird (`AimMemory`); erst ohne Taste gilt wieder die Kamera.
 - Strafe-Steuerung (05.12., Test, Standard; alte Steuerung = Git-Tag `steuerung-v1` bzw. `?steuerung=alt`):
-  `src/game/strafe.ts`, Zahlen in `STRAFE`. Die Mausbewegung dreht folios feste Kamera und die Figur mit
-  (eine Bildschirmbreite = 360°, wie mit gefangener Maus, aber der Zeiger bleibt frei). Die Figur schaut immer in
-  Kamerarichtung, W läuft vom Bildschirm weg, A/D seitwärts, S rückwärts, ohne Drehen (vor 5,2 m/s, seitwärts 85 %, rückwärts 65 %, diagonal begrenzt; Lauftempo-Upgrades als Faktor).
-  Kamera bleibt folios feste Ansicht mit Scroll-Zoom. 0,0028 rad/px drehte viel weniger als der Zeiger lief, 360° passten
-  nicht auf den Bildschirm.
+  `src/game/strafe.ts`, Zahlen in `STRAFE`. Die Maus wird schon beim Klick auf „Hier klicken zum Starten“ gefangen
+  (Pointer Lock); ihre Bewegung dreht folios feste Kamera (mit Scroll-Zoom) und die Figur (0,0028 rad/px). Die Figur
+  schaut immer in Kamerarichtung, W läuft vom Bildschirm weg, A/D seitwärts, S rückwärts, ohne Drehen (vor 5,2 m/s,
+  seitwärts 85 %, rückwärts 65 %, diagonal begrenzt; Lauftempo-Upgrades als Faktor). Esc gibt die Maus frei, Klick ins
+  Spiel fängt sie wieder, Fenster geben sie frei. Steinsetzen zielt gefangen auf einen Punkt 1,2 m vor der Brust (TESTWERT).
+  Verworfen: Drehen per Mausbewegung ohne Fang (Zeiger stößt an den Rand), Figur schaut zum freien Zeiger.
   Nutzer 05.12.: Schulterkamera verworfen (Hintergrund unvollständig), Pointer Lock + Mitte-Symbol verworfen (verwirrend).
   Fehler dabei: die Figur ließ sich danach mit der Maus gar nicht mehr drehen – vor jedem Umbau prüfen, was jede
   Eingabe danach noch bewirkt.

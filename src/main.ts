@@ -4,7 +4,7 @@ import { MAP, TUNING } from './config';
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Effects, Pile } from './game/effects';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
-import { turnByMouse } from './game/strafe';
+import { PointerLock, turnByMouse } from './game/strafe';
 import { Player, setWrist, showCarry, STRIKE_END, strikeArms, strikePose, type FigureParts, type Obstacle } from './game/player';
 import { HelperClock, helperStrikeT, HELPER_SWING_PERIOD } from './game/helper';
 import { TeamProgress } from './game/progress';
@@ -397,6 +397,7 @@ async function main(): Promise<void> {
     others.delete(id);
   };
 
+  const AIM_AHEAD = 1.2; // m in front of the chest, TESTWERT
   // ---- input --------------------------------------------------------------------------------------------------------
   // No walking, mining or E actions behind the start screen (user 05.12.).
   let started = false;
@@ -405,17 +406,23 @@ async function main(): Promise<void> {
     if (start.classList.contains('loading')) return;
     start.style.display = 'none';
     document.body.classList.add('started');
+    pointerLock?.lock(); // the start click is the user gesture the browser needs
     started = true;
     music.stop();
   });
   let framesDrawn = 0;
   const canvas = F.renderer.domElement;
-  // Strafe: the mouse movement turns the view (and the figure), the pointer stays free (user 05.12.).
+  // Strafe: the captured mouse turns the view (and the figure); captured from the start click on (user 05.12.).
   let mouseTurned = false;
-  window.addEventListener('mousemove', (e) => {
-    if (!strafeOn || !started || shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open') || e.buttons & 4) return;
-    F.view.spherical.theta = turnByMouse(F.view.spherical.theta, e.movementX);
-    mouseTurned = true;
+  const windowOpen = (): boolean => shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open');
+  const pointerLock = strafeOn
+    ? new PointerLock(canvas, (dx) => {
+        F.view.spherical.theta = turnByMouse(F.view.spherical.theta, dx);
+        mouseTurned = true;
+      })
+    : null;
+  canvas.addEventListener('click', () => {
+    if (pointerLock && started && !pointerLock.locked && !windowOpen()) pointerLock.lock();
   });
   canvas.addEventListener('pointermove', (e) => cursor.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
   canvas.addEventListener('pointerdown', (e) => {
@@ -733,6 +740,14 @@ async function main(): Promise<void> {
     lastFeet.copy(player.feet);
     world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
 
+    if (pointerLock) {
+      if (windowOpen()) pointerLock.unlock(); // windows need the normal mouse pointer
+      // captured: aim (placing stones) at a point just ahead of the figure at chest height
+      if (pointerLock.locked) {
+        const ahead = player.chest.add(new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)).multiplyScalar(AIM_AHEAD)).project(F.view.camera);
+        cursor.set(ahead.x, ahead.y);
+      }
+    }
     if (mouseTurned) {
       mouseTurned = false;
       F.view.updateOptimalArea(); // once per frame: the ground area of grass, shadows and fog follows the view
@@ -795,7 +810,7 @@ async function main(): Promise<void> {
     } else if (carried === 0 && nearestLantern() >= 0) {
       hint = 'E: Laterne aufheben';
     } else if (carried > 0) {
-      hint = 'Mit der Maus auf eine Lücke zeigen';
+      hint = pointerLock ? 'Zu einer Lücke drehen' : 'Mit der Maus auf eine Lücke zeigen';
     } else {
       hint = 'Keine Steine – am Fels abbauen';
     }

@@ -1,15 +1,13 @@
 // Strafe control (user 05.12., test; the previous control is git tag steuerung-v1, still reachable with ?steuerung=alt):
-// the mouse movement turns folio's fixed camera and the figure with it, as with a captured mouse, but the pointer stays
-// free and visible (user 05.12.: no pointer lock). One screen width of mouse travel is one full turn, so a 360° turn
-// always fits on the screen (user 05.12.: the figure turned less than the pointer moved). The figure always looks along the view, W walks away from the camera,
-// A/D sideways, S backwards; walking never turns the figure.
-// The camera stays folio's fixed view with his scroll zoom and the middle mouse turning (user 05.12.: a shoulder camera
-// shows the unfinished background; no pointer lock, the normal mouse pointer as before).
+// the mouse is captured (pointer lock) from the click on the start screen on; its movement turns folio's fixed camera
+// (with his scroll zoom) and the figure with it. The figure always looks along the view, W walks away from the camera,
+// A/D sideways, S backwards; walking never turns the figure. Esc releases the mouse (browser rule), a click into the
+// game captures it again; open windows release it.
 import * as THREE from 'three/webgpu';
 
 // All numbers of the control (user's spec 05.12.).
 export const STRAFE = {
-  pixelsPerTurn: (): number => innerWidth, // mouse travel for 360°
+  sensitivity: 0.0028, // rad per pixel of mouse movement (user's spec, first version)
   forwardSpeed: 5.2, // m/s
   sideFactor: 0.85,
   backFactor: 0.65,
@@ -17,7 +15,7 @@ export const STRAFE = {
 };
 
 // yaw = folio's view theta (camera forward = -(sin, 0, cos)); mouse right turns right.
-export const turnByMouse = (yaw: number, dx: number, pixelsPerTurn = STRAFE.pixelsPerTurn()): number => yaw - (dx / pixelsPerTurn) * Math.PI * 2;
+export const turnByMouse = (yaw: number, dx: number): number => yaw - dx * STRAFE.sensitivity;
 
 // Input axes -1..1 along the figure's forward/right (unit, horizontal) to a move vector of length <= 1 (times the
 // forward speed gives m/s).
@@ -31,4 +29,27 @@ export function strafeMove(input: { forward: number; side: number }, forward: TH
 export function turnToward(from: number, to: number, dt: number): number {
   const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
   return from + d * Math.min(1, dt * STRAFE.turnRate);
+}
+
+// Pointer lock: tracked only through 'pointerlockchange'; a refused request (e.g. right after Esc) is caught, the next
+// click tries again.
+export class PointerLock {
+  locked = false;
+
+  constructor(private canvas: HTMLCanvasElement, onMove: (dx: number) => void) {
+    document.addEventListener('pointerlockchange', () => (this.locked = document.pointerLockElement === canvas));
+    document.addEventListener('mousemove', (e) => this.locked && onMove(e.movementX));
+  }
+
+  lock(): void {
+    try {
+      (this.canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {});
+    } catch {
+      // refused; the next click tries again
+    }
+  }
+
+  unlock(): void {
+    if (this.locked) document.exitPointerLock();
+  }
 }
