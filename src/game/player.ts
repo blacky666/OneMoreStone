@@ -80,6 +80,9 @@ export class Player {
   private keys = new Set<string>();
   climbing = false;
   frozen = false;
+  blocked = false; // a window is open: no walking
+  moveSpeed: number = TUNING.moveSpeed;
+  climbSpeed: number = TUNING.climbSpeed;
   private walk = 0;
   private swing = 0;
   posedStrike: number | null = null; // screenshot hook: hold the strike at this t
@@ -112,6 +115,11 @@ export class Player {
     pick.quaternion.copy(wristQ.setFromAxisAngle(X_AXIS, w).multiply(base));
   }
 
+  // Strike progress 0..1 for co-op poses, -1 when not striking.
+  get strikeT(): number {
+    return this.swing > 0 ? 1 - this.swing : -1;
+  }
+
   swingPick(): void {
     this.swing = 1;
   }
@@ -142,7 +150,7 @@ export class Player {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) wish.sub(fwd);
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) wish.add(right);
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) wish.sub(right);
-    const moving = wish.lengthSq() > 0 && !this.frozen;
+    const moving = wish.lengthSq() > 0 && !this.frozen && !this.blocked;
     if (moving) {
       wish.normalize();
       const target = Math.atan2(wish.x, wish.z);
@@ -163,11 +171,11 @@ export class Player {
       // no movement
     } else if (this.climbing && ladder) {
       this.yaw = Math.atan2(-ladder.out.x, -ladder.out.z);
-      this.feet.y = Math.min(ladder.top, this.feet.y + TUNING.climbSpeed * dt);
+      this.feet.y = Math.min(ladder.top, this.feet.y + this.climbSpeed * dt);
       this.vy = 0;
       if (this.feet.y >= ladder.top - 0.05) this.feet.addScaledVector(ladder.out, -0.5); // step off onto the wall
     } else {
-      const step = moving ? wish.clone().multiplyScalar(TUNING.moveSpeed * dt) : new THREE.Vector3();
+      const step = moving ? wish.clone().multiplyScalar(this.moveSpeed * dt) : new THREE.Vector3();
       this.moveHorizontal(step, boxes, circles);
       const ground = this.groundBelow(boxes);
       if (this.keys.has('Space') && this.feet.y <= ground + 0.01) this.vy = 4.5;

@@ -19,7 +19,11 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 - `tools/blender/build_models.py`: Figur, Hacke, Stein, Fels; eingefärbt nur über seine Palette (UV auf die
   Zellmitte, u = (4i + 2) / 128).
 - Prüfen mit Playwright über `window.__oms`: `teleport`, `freeze`, `fill`, `give`, `aimAtGap`, `hold`, `zoom`,
-  `closeup`, `swing`, `ladders`, `feet`, `pilePos`, `grassPush`, `lanterns`, `state`.
+  `closeup`, `swing`, `strike(t)` (Schwung an Stelle t festhalten), `ladders`, `feet`, `pilePos`, `grassPush`, `lanterns`,
+  `propSize`, `team(json?)`, `shop(open, tab?)`, `workshop`, `save`, `state`.
+- `src/game/progress.ts`: gemeinsame Kasse, Upgrades, Skills (Port von FOMSTeamProgress, Tabellen aus DA_Tuning).
+  `src/ui/shop.ts`: Bauhütten-Fenster. `src/game/save.ts`: Spielstand in localStorage (Gastgeber).
+- Bauhütte: `tools/blender/build_models.py` → `public/models/workshop.glb`, Platz aus der Unreal-Karte (`MAP.workshop`).
 
 ## Messwerte
 
@@ -37,4 +41,5 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 | W3 | Laub schwebte und warf dunkle Punkte | Eigene Aufwärts- und Schwerkraft-Zeilen; bei ihm sind die `velocity.y =`-Zeilen wirkungslos | Sein tatsächliches Verhalten übernehmen, nicht das scheinbar gemeinte | 04.12. |
 | W4 | Getragene Steine verschwanden je nach Blickwinkel | Frustum-Culling des InstancedMesh mit der Grundgeometrie | `frustumCulled = false` | 04.12. |
 | W5 | Unreal-Grafiken fehlten im Git-Bundle | Sie lagen per Git LFS, ein Bundle enthält nur Pointer | Binärdateien beim Archivieren als echte Dateien mitnehmen | 04.12. |
+| W7 | Feilschen (+25 % Gold) wirkte auf Fundamentsteinen nicht | Gold pro Stein wurde gerundet: 1 × 1,25 → 1 | Kasse mit Nachkommastellen, nur die Anzeige rundet; Effekte von Upgrades immer am kleinsten Fall prüfen | 05.12. |
 | W6 | Pages-Deploy: „No artifacts named github-pages were found“, obwohl der Upload grün war | Vorübergehender Fehler bei GitHub (gleiche Konfiguration lief davor und danach) | Leeren Commit pushen, nicht neu starten | 04.12. |

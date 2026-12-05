@@ -21,6 +21,7 @@ export interface Placement {
 const site = MAP.site;
 const quarry = MAP.quarry;
 const start = MAP.start;
+const workshop = MAP.workshop;
 
 export interface TerrainMap {
   texture: THREE.Texture;
@@ -72,6 +73,10 @@ export function paintTerrain(): TerrainMap {
   };
   road(site, quarry, 7);
   road(site, start, 5);
+  road(site, workshop, 5);
+  l.beginPath();
+  l.arc(toPx(workshop.x), toPx(workshop.z), len(6), 0, Math.PI * 2);
+  l.fill();
   l.beginPath();
   l.arc(toPx(quarry.x), toPx(quarry.z), len(9), 0, Math.PI * 2);
   l.fill();
@@ -89,7 +94,8 @@ export function paintTerrain(): TerrainMap {
     const x = site.x + (r() - 0.3) * 50, z = site.z + (r() - 0.4) * 40;
     const ds = Math.hypot(x - site.x, z - site.z);
     if (ds < 8.5) continue;
-    if (toSegment(x, z, site, quarry) < 3.5 || toSegment(x, z, site, start) < 3) continue;
+    if (toSegment(x, z, site, quarry) < 3.5 || toSegment(x, z, site, start) < 3 || toSegment(x, z, site, workshop) < 3) continue;
+    if (Math.hypot(x - workshop.x, z - workshop.z) < 6) continue;
     if (Math.hypot(x - quarry.x, z - quarry.z) < 6.5) continue;
     islands++;
     const rx = 1.8 + r() * 2.4, rz = 1.4 + r() * 2;
@@ -128,7 +134,8 @@ export function paintTerrain(): TerrainMap {
 const grassy = (m: TerrainMap, x: number, z: number, rad: number): boolean =>
   [[0, 0], [rad, 0], [-rad, 0], [0, rad], [0, -rad]].every(([dx, dz]) => m.grassAt(x + dx, z + dz) > 0.5);
 const clearOfWork = (x: number, z: number, rad: number): boolean =>
-  Math.hypot(x - site.x, z - site.z) > 8 + rad && Math.hypot(x - quarry.x, z - quarry.z) > 6 + rad && Math.hypot(x - start.x, z - start.z) > 3 + rad;
+  Math.hypot(x - site.x, z - site.z) > 8 + rad && Math.hypot(x - quarry.x, z - quarry.z) > 6 + rad && Math.hypot(x - start.x, z - start.z) > 3 + rad &&
+  Math.hypot(x - workshop.x, z - workshop.z) > 6 + rad;
 
 export function treePlacements(m: TerrainMap, kind: string, count: number, minD: number, maxD: number): Placement[] {
   const r = seedrandom.alea('oms-trees-' + kind);
@@ -180,7 +187,7 @@ export function pebblePlacements(m: TerrainMap): Placement[] {
   const out: Placement[] = [];
   for (let i = 0; i < 2000 && out.length < 70; i++) {
     const x = site.x + 12 + (r() - 0.5) * 60, z = site.z + 6 + (r() - 0.5) * 45;
-    if (m.pavedAt(x, z) > 0.5 && Math.hypot(x - site.x, z - site.z) > 6.5) out.push({ x, z, yaw: r() * Math.PI * 2, scale: 0.07 + r() * 0.09 });
+    if (m.pavedAt(x, z) > 0.5 && Math.hypot(x - site.x, z - site.z) > 6.5 && Math.hypot(x - workshop.x, z - workshop.z) > 4) out.push({ x, z, yaw: r() * Math.PI * 2, scale: 0.07 + r() * 0.09 });
   }
   return out;
 }
@@ -198,6 +205,9 @@ export function propPlacements(): { lanterns: Placement[]; benches: Placement[];
   const yawAlong = Math.atan2(dir.x, dir.y);
   const lanterns: Placement[] = [];
   for (const a of [0.9, 2.4, 3.9, 5.4]) lanterns.push({ x: site.x + Math.cos(a) * 9.2, z: site.z + Math.sin(a) * 9.2, yaw: 0, scale: LANTERN_SCALE });
+  // one beside the workshop entrance
+  const toW = new THREE.Vector2(site.x - workshop.x, site.z - workshop.z).normalize();
+  lanterns.push({ x: workshop.x + toW.x * 3.6 - toW.y * 2.6, z: workshop.z + toW.y * 3.6 + toW.x * 2.6, yaw: 0, scale: LANTERN_SCALE });
   for (const t of [18, 30]) lanterns.push({ x: site.x + dir.x * t + side.x * 3.2, z: site.z + dir.y * t + side.y * 3.2, yaw: 0, scale: LANTERN_SCALE });
   const benches: Placement[] = [
     { x: site.x + Math.cos(1.6) * 10.5, z: site.z + Math.sin(1.6) * 10.5, yaw: Math.PI - 1.6 - Math.PI / 2, scale: BENCH_SCALE },

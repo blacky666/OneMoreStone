@@ -1,4 +1,5 @@
 import { joinRoom, selfId } from 'trystero';
+import type { ProgressJson } from '../game/progress';
 
 // Co-op without an own server (like cozyGame): WebRTC peer-to-peer via Trystero; public signalling finds the peers,
 // public STUN servers find the addresses. The host's browser is the server: it decides placing and gold, the others
@@ -11,11 +12,14 @@ export interface Pose {
   yaw: number;
   carry: number;
   lantern?: number; // index of the lantern this player carries, -1 none
+  strike?: number; // pick strike progress 0..1, -1 not striking
 }
 
 export interface Messages {
-  state: { placed: string; gold: number }; // host -> joiner: full state ("0101..." per slot)
-  placed: { slot: number; by: string; gold: number }; // host -> all
+  state: { placed: string; team: ProgressJson; pile: number }; // host -> joiner: full state ("0101..." per slot)
+  placed: { slot: number; by: string }; // host -> all
+  team: ProgressJson; // host -> all: purse, upgrades, skills after every change
+  buy: { kind: 'upgrade' | 'skill'; id: string }; // guest -> host
   place: { slot: number }; // guest -> host
   pose: Pose; // everybody -> everybody
   lantern: { i: number; x: number; z: number; yaw: number }; // a lantern was set down (everybody -> everybody)
@@ -43,7 +47,7 @@ export class Net {
       { appId, rtcConfig: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } },
       `${appId}:${code}`,
     );
-    for (const type of ['state', 'placed', 'place', 'pose', 'lantern', 'lanterns'] as const) {
+    for (const type of ['state', 'placed', 'place', 'pose', 'lantern', 'lanterns', 'team', 'buy'] as const) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const a = this.room.makeAction(type, { kind: 'message' }) as any;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

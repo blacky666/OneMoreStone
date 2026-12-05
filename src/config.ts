@@ -18,6 +18,8 @@ export const TUNING = {
   milestoneGrowth: 1.15, // TESTWERT
   eyeHeight: 1.54, // m, figure eye height (capsule 0.9 + 0.64)
   playerRadius: 0.35, // m
+  autosave: 60, // s, TESTWERT
+  workshopReach: 3.2, // m from the shed centre where E opens the shop, TESTWERT
 } as const;
 
 // Map layout in metres (the Unreal map: smithy at the origin, quarry 44 m away, workshop beside it).
@@ -25,4 +27,6 @@ export const MAP = {
   site: { x: 0, z: 0 },
   quarry: { x: 40, z: 18 },
   start: { x: -9, z: 0 },
+  workshop: { x: -18, z: -16 }, // Unreal L_Valley WORKSHOP (-1800, 1600) cm; web z = -Unreal y
+
 } as const;

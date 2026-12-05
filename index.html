@@ -34,6 +34,40 @@
       .panel p { margin: 6px 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
       .panel .copy { font: inherit; font-size: 17px; font-weight: 800; border: 0; border-radius: 12px; padding: 10px 16px; background: #fff;
                      color: #5b3fd6; cursor: pointer; margin-top: 12px; width: 100%; text-shadow: none; }
+      .panel.wide { width: min(780px, 94vw); max-height: 88vh; overflow-y: auto; }
+      .tabs { display: flex; gap: 8px; margin: 4px 0 14px; }
+      .tabs button { font: inherit; font-size: 17px; font-weight: 800; border: 0; border-radius: 12px; padding: 8px 16px; cursor: pointer;
+                     background: rgba(255, 255, 255, .18); color: #fff; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
+      .tabs button.active { background: #fff; color: #5b3fd6; text-shadow: none; }
+      .purse { display: flex; gap: 18px; font-size: 18px; font-weight: 800; margin-bottom: 12px; }
+      .purse b { color: #ffd166; }
+      .row { display: grid; grid-template-columns: 190px 1fr 140px; gap: 14px; align-items: center; padding: 10px 12px; border-radius: 14px;
+             background: rgba(255, 255, 255, .1); margin-bottom: 8px; }
+      .row.soon { opacity: .55; }
+      .row .name { font-size: 19px; font-weight: 800; }
+      .row small { display: block; font-size: 14px; font-weight: 600; opacity: .85; }
+      .row .effect { font-size: 16px; font-weight: 600; }
+      .row .effect small { display: inline; }
+      .row .arrow { color: #ffd166; font-weight: 800; }
+      .buy { font: inherit; font-size: 16px; font-weight: 800; border: 0; border-radius: 12px; padding: 10px 8px; background: #ffd166; color: #4a2fa8;
+             cursor: pointer; text-shadow: none; box-shadow: 0 3px 0 rgba(60, 30, 120, .45); }
+      .buy:disabled { background: rgba(255, 255, 255, .25); color: rgba(255, 255, 255, .8); cursor: default; box-shadow: none; }
+      .skillhint { font-size: 15px !important; opacity: .85; }
+      .tree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 8px; }
+      .branch { display: flex; flex-direction: column; align-items: stretch; }
+      .branch h3 { font-family: 'Amatic SC', cursive; font-size: 32px; margin: 0 0 6px; text-align: center; }
+      .node { font: inherit; border: 0; border-radius: 14px; padding: 10px; text-align: center; display: flex; flex-direction: column; gap: 3px;
+              background: rgba(255, 255, 255, .12); color: #fff; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
+      .node .nname { font-size: 18px; font-weight: 800; }
+      .node .ntext { font-size: 14px; font-weight: 600; }
+      .node .ncost { font-size: 13px; font-weight: 800; opacity: .9; }
+      .node.can { background: #ffd166; color: #4a2fa8; text-shadow: none; cursor: pointer; box-shadow: 0 3px 0 rgba(60, 30, 120, .45); }
+      .node.owned { background: rgba(145, 173, 120, .85); }
+      .node.locked, .node.poor { opacity: .6; }
+      .link { width: 4px; height: 14px; background: rgba(255, 255, 255, .4); margin: 0 auto; border-radius: 2px; }
+      .toast { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); font-weight: 800; font-size: 24px; padding: 10px 20px;
+               border-radius: 14px; background: rgba(70, 40, 140, .55); backdrop-filter: blur(4px); opacity: 0; transition: opacity .4s; white-space: nowrap; }
+      .toast.show { opacity: 1; }
       .start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff;
                background: linear-gradient(180deg, rgba(120,90,255,.35), rgba(80,200,255,.25)); cursor: pointer; text-align: center; }
       .start h1 { font-family: 'Amatic SC', cursive; font-size: 96px; margin: 0; line-height: 1; text-shadow: 0 4px 0 rgba(60, 30, 120, .45); }
@@ -62,7 +96,7 @@
         <div class="chip"><span class="title" id="building">Schmiede</span><br /><span id="progress">0 / 444</span></div>
         <div class="chip">Gold<br /><span id="gold">0</span></div>
         <div class="chip">Steine<br /><span id="carry">0 / 3</span></div>
-        <div class="chip">Meisterrolle in<br /><span id="milestone">30</span></div>
+        <div class="chip">Meisterrollen <span id="rolls">0</span><br /><span id="milestone">nächste in 30</span></div>
       </div>
       <button class="mp-btn" id="mpBtn" title="Mehrspieler">
         <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.6"/><path d="M2 20c0-4 3.1-6.6 7-6.6s7 2.6 7 6.6z"/><circle cx="17" cy="9" r="2.8"/><path d="M17.5 13.6c2.7.3 4.5 2.4 4.5 5.4h-4.4c0-2-.6-3.8-1.9-5.1.6-.2 1.2-.3 1.8-.3z"/></svg>
@@ -70,6 +104,7 @@
       </button>
       <div class="ring" id="ring"></div>
       <div class="hint" id="hint"></div>
+      <div class="toast" id="toast"></div>
     </div>
     <div class="modal" id="mp">
       <div class="panel">
@@ -81,6 +116,15 @@
         <p id="mpPeers">allein</p>
         <p style="opacity:.85;font-size:15px">Schick den Einladungslink an Freunde, dann bauen sie in deinem Raum mit.</p>
         <button class="copy" id="copy">Einladungslink kopieren</button>
+      </div>
+    </div>
+    <div class="modal" id="shop">
+      <div class="panel wide">
+        <button class="close" id="shopClose" title="Schließen">×</button>
+        <h2>Bauhütte</h2>
+        <div class="tabs"><button data-tab="upgrades" class="active">Werkzeuge &amp; Verbesserungen</button><button data-tab="skills">Skillbaum</button></div>
+        <div class="purse" id="shopPurse"></div>
+        <div id="shopBody"></div>
       </div>
     </div>
     <div class="start loading" id="start">
@@ -96,6 +140,7 @@
         <div class="keys"><kbd>E</kbd> an einer Laterne</div><div class="what">Laterne aufheben oder abstellen</div>
         <div class="keys"><kbd>Linksklick</kbd> halten</div><div class="what">Stein setzen<small>Mit der Maus auf eine Lücke zeigen</small></div>
         <div class="keys">zur Leiter laufen</div><div class="what">Klettern</div>
+        <div class="keys"><kbd>E</kbd> an der Bauhütte</div><div class="what">Werkzeuge, Verbesserungen, Skillbaum<small>Bezahlt mit Gold und Meisterrollen</small></div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

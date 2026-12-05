@@ -76,6 +76,11 @@ wirkt wie die Pyramiden-Vorlage mit Burg-Skin · Technik, die bei Tausenden Stei
 | 04.12. | Beim Abbauen sichtbares Feedback bei jedem Schlag | gilt: Splitter, Funken, Fels zuckt; beim fertigen Stein größer |
 | 04.12. | Abdunklung (Nebel) im oberen Drittel beim Rauszoomen verringern | gilt: Nebel weicht um den zusätzlichen Kameraabstand zurück |
 | 04.12. | Kleine Laternen aufheben und woanders abstellen, um selbst auszuleuchten | gilt: E nimmt/stellt ab, nachts Lichtkreis, im Koop abgeglichen |
+| 05.12. | Laternen und Bänke „ein wenig zu groß“ | gilt: Laterne 0,89 m, Bank 1,80 m (echte Maße) |
+| 05.12. | Startbildschirm: Text in Zeilen, größer, Tasten hervorgehoben | gilt |
+| 05.12. | Raum und Einladungslink nicht dauernd oben rechts, sondern Symbol → Mehrspieler-Fenster (später evtl. ins Menü) | gilt |
+| 05.12. | Ladebildschirm „Spiel wird geladen“, solange die 3D-Grafik lädt | gilt: mit Fortschrittsbalken |
+| 05.12. | Hackenschwung natürlich statt „roboterhaft“ | gilt: beidhändig, Ausholen, kurzes Halten, beschleunigter Schlag mit Handgelenk, Rückprall, Körper lehnt mit |
 
 ## 4. Level
 
@@ -137,7 +142,11 @@ durch echtes Spielen; danach werden Level-Größen und Preise festgelegt.
 
 ## 6. Im Unreal-Prototyp gebaut, im Web noch offen
 
-Shop an der Bauhütte (alle Upgrades oben), Skillbaum, Steinbrecher-Geselle, Schubkarre, Gerüst (Putlog-Prinzip:
+**Seit 05.12. im Web:** Bauhütte mit Shop (Hacke, Tragkraft, Lauftempo, Setz-Tempo) und Skillbaum, Meisterrollen als
+Währung, Spielstand (ein Slot, Autospeichern 60 s). Gold wird im Web mit Nachkommastellen geführt (Anzeige ganzzahlig),
+damit +25 % auch auf 1-Gold-Steinen wirkt (Unreal rundete pro Stein).
+
+**Noch offen:** Steinbrecher-Geselle, Schubkarre, Gerüst (Putlog-Prinzip:
 Pfostenreihe außen, Längsriegel, Querhölzer in die Mauer, Bretter, Geländer, Schrägstreben), Gerüst-Ablage,
 HUD mit Tooltips (vorher → nachher), Level-Abschluss-Übersicht und Weiter-Knopf, Level 2 Turm mit Spiralgerüst
 und Holzböden, Spielstand (ein Slot, Autospeichern), Haupt- und Pausemenü mit Einstellungen (Vorbild Tracks of

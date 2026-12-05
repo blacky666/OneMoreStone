@@ -1,7 +1,7 @@
 # Builds the One More Stone models for the web version in the modelling manner of Bruno Simon's folio-2025:
 # bevelled low-poly shapes, coloured only through UVs into his 128x4 palette texture (public/folio/palette.png).
 # Run: blender --background --factory-startup --python tools/blender/build_models.py
-# Output: public/models/figure.glb (parts with their pivots for animation), pickaxe.glb, stone.glb, rock.glb
+# Output: public/models/figure.glb (parts with their pivots for animation), pickaxe.glb, stone.glb, rock.glb, workshop.glb
 import bmesh
 import bpy
 import math
@@ -290,9 +290,54 @@ def build_rock():
     bpy.ops.object.shade_flat()
     export(os.path.join(OUT, 'rock.glb'), [rock])
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Bauhütte (masons' lodge): open timber shed 4 x 3 m, posts 2.4 m, thatched gable roof, plank back wall with the building
+# plan, a work bench with a stone, mallet and chisel, a few stones stacked outside. Same layout as the Unreal prototype
+# (archiv/unreal/projekt/Tools/Blender/build_props.py workshop()). Open front faces Blender -Y (exported: +Z).
+def build_workshop():
+    reset()
+    parts = []
+    for x in (-1.8, 1.8):
+        for y in (-1.3, 1.3):
+            parts.append(box('post', (0.16, 0.16, 2.4), (x, y, 1.2), 'wood', bevel=0.03))
+    for y in (-1.3, 1.3):
+        parts.append(box('beam', (3.9, 0.14, 0.14), (0, y, 2.4), 'wood', bevel=0.025))
+    for x in (-1.8, 1.8):
+        parts.append(box('tie', (0.14, 2.75, 0.14), (x, 0, 2.4), 'wood', bevel=0.025))
+        # gable posts holding the ridge
+        parts.append(box('king', (0.12, 0.12, 1.0), (x, 0, 2.95), 'wood', bevel=0.02))
+    for side in (-1, 1):
+        roof = box('thatch', (4.6, 2.0, 0.3), (0, side * 0.84, 3.0), 'sand', bevel=0.1, segments=3)
+        roof.rotation_euler = (side * math.radians(-32), 0, 0)
+        parts.append(roof)
+    parts.append(box('ridge', (4.7, 0.34, 0.2), (0, 0, 3.56), 'khaki', bevel=0.08, segments=3))
+    # back wall: vertical boards in two wood tones
+    for i in range(9):
+        x = -1.6 + i * 0.4
+        parts.append(box('board', (0.38, 0.08, 2.3), (x, 1.3, 1.15), 'wood' if i % 2 else 'leather', bevel=0.015))
+    parts.append(box('plan', (0.9, 0.02, 0.6), (0.7, 1.245, 1.65), 'cream', bevel=0.005))
+    for k, (w, z) in enumerate(((0.6, 1.75), (0.4, 1.62), (0.7, 1.5))):
+        parts.append(box('line', (w, 0.01, 0.025), (0.7 - (0.7 - w) / 2, 1.233, z), 'sky', bevel=0))
+    # work bench
+    parts.append(box('benchTop', (2.2, 0.8, 0.1), (-0.1, 0.65, 0.88), 'wood', bevel=0.02))
+    for x in (-1.1, 0.9):
+        for y in (0.33, 0.97):
+            parts.append(box('benchLeg', (0.1, 0.1, 0.83), (x, y, 0.415), 'darkBrown', bevel=0.02))
+    parts.append(box('benchStone', (0.6, 0.3, 0.3), (-0.55, 0.62, 1.08), 'lightStone', bevel=0.03))
+    parts.append(box('malletHead', (0.14, 0.12, 0.12), (0.35, 0.55, 0.99), 'darkBrown', bevel=0.02))
+    mallet = box('malletHandle', (0.3, 0.035, 0.035), (0.55, 0.55, 0.96), 'wood', bevel=0.008)
+    parts.append(mallet)
+    parts.append(box('chisel', (0.22, 0.025, 0.025), (0.45, 0.8, 0.945), 'iron', bevel=0.006))
+    # stones stacked outside, beside the shed
+    for i, (x, y, z) in enumerate(((2.45, -0.3, 0.15), (2.45, 0.35, 0.15), (2.45, 0.02, 0.45))):
+        parts.append(box('pileStone', (0.3, 0.6, 0.3), (x, y, z), 'lightStone', bevel=0.03))
+    obj = join('workshop', parts, (0, 0, 0))
+    export(os.path.join(OUT, 'workshop.glb'), [obj])
+
 
 build_figure()
 build_pickaxe()
 build_stone()
 build_rock()
+build_workshop()
 print('OMS_MODELS_DONE')

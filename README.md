@@ -10,10 +10,15 @@ three.js (WebGPU), Vite, TypeScript. Vorgaben und Daten: `docs/VORGABEN.md`. Der
 
 - Die Schmiede (`public/smithy.json`, erzeugt von `archiv/unreal/projekt/Tools/Blender/build_smithy.py`).
 - Kamera schräg von oben wie in folio-2025. WASD/Pfeile laufen, Mausrad zoomt, mittlere Maustaste ziehen dreht die Ansicht.
-- Am Fels klicken: abbauen (8 Schläge, jeder Schlag mit Splittern und Funken), fertige Steine landen auf dem Haufen
-  neben dem Fels, E hebt sie auf (max. 3, zwei Stapel).
+- Am Fels klicken: abbauen (8 Schläge mit der Holzhacke, beidhändiger Schwung, jeder Schlag mit Splittern und Funken),
+  fertige Steine landen auf dem Haufen neben dem Fels, E hebt sie auf (Start: 3, zwei Stapel).
 - Setzen: mit der Maus auf eine Lücke zeigen und halten, der Stein fliegt an seinen Platz, Funken. Gold, Fortschritt,
   Meisterrollen-Abstände wie im Unreal-Prototyp.
+- Bauhütte (E): Werkzeuge und Verbesserungen für Gold (Hacke Holz → Feuerstein → Eisen → Stahl, Tragkraft, Lauftempo,
+  Setz-Tempo; Geselle, Schubkarren und Gerüst folgen), Skillbaum mit drei Zweigen für Meisterrollen. Jeder Eintrag zeigt
+  vorher → nachher. Meisterrollen gibt es für jeden Bauabschnitt.
+- Spielstand: ein Platz im Browser, speichert alle 60 s und beim Verlassen der Seite (Gastgeber).
+- Ladebildschirm mit Fortschrittsbalken; Startbildschirm mit allen Tasten.
 - Leitern erscheinen, sobald die Mauer Augenhöhe erreicht; zur Leiter laufen klettert.
 - Kleine Laternen: E nimmt sie auf, E stellt sie woanders ab. Nachts leuchten sie ihre Umgebung aus.
 - Koop ohne eigenen Server (wie cozyGame): WebRTC über [Trystero](https://github.com/dmotz/trystero), der Browser des

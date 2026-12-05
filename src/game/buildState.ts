@@ -85,9 +85,11 @@ export class BuildState {
 }
 
 // Gold for one placed stone: max(1, round(base * (1 + factor * min(course, cap)))).
-export function goldForStone(course: number): number {
+// Not rounded (deviation from the Unreal int64 purse, 05.12.): with rounding a +25 % skill gave nothing on 1-gold
+// stones ("upgrades without a noticeable effect" is an anti-goal). The purse keeps fractions, the HUD shows whole gold.
+export function goldForStone(course: number, multiplier = 1): number {
   const counted = Math.min(course, TUNING.courseBonusCap);
-  return Math.max(1, Math.round(TUNING.baseGold * (1 + TUNING.courseFactor * counted)));
+  return TUNING.baseGold * (1 + TUNING.courseFactor * counted) * multiplier;
 }
 
 // Placed-stone counts that award a Meisterrolle: section k = round(first * growth^k); a rest below half a section

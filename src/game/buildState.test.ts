@@ -29,8 +29,12 @@ describe('BuildState', () => {
 describe('economy (same formulas as the Unreal prototype)', () => {
   it('gold grows with the course up to the cap', () => {
     expect(goldForStone(0)).toBe(1);
-    expect(goldForStone(15)).toBe(5);
-    expect(goldForStone(30)).toBe(5);
+    expect(goldForStone(15)).toBe(4.75);
+    expect(goldForStone(30)).toBe(4.75);
+  });
+
+  it('keeps fractions so a +25 % bonus counts on 1-gold stones', () => {
+    expect(goldForStone(0, 1.25)).toBe(1.25);
   });
 
   it('smithy milestones as in the handbook', () => {
