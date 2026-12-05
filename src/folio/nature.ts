@@ -3,7 +3,7 @@
 // Foliage.js, Trees.js, Bushes.js. Values are his. The tree/bush placements are for the One More Stone map.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, atan, attribute, length, max, cameraPosition, color, float, instance, min, mix, mod, modelWorldMatrix, normalWorld, positionLocal,
+  Fn, atan, attribute, instancedBufferAttribute, length, normalLocal, max, cameraPosition, color, float, instance, min, mix, mod, modelWorldMatrix, normalWorld, positionLocal,
   positionWorld, rotateUV, screenSize, screenUV, smoothstep, step, texture, uniform, uniformArray, uv, varying, vec2, vec3, vertexIndex,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -205,6 +205,8 @@ export class Foliage {
       plane.rotateZ(rng() * 9999);
       plane.rotateY(0);
       plane.translate(position.x, position.y, position.z);
+      // our addition: every vertex knows its leaf centre, so a push moves the leaf as a whole
+      plane.setAttribute('leafCenter', new THREE.BufferAttribute(new Float32Array([0, 1, 2, 3].flatMap(() => [position.x, position.y, position.z])), 3));
       const normal = position.clone().normalize();
       const normalArray = new Float32Array(12);
       const pa = plane.attributes.position.array;
@@ -254,13 +256,27 @@ export class Foliage {
     });
     const instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(matrices.length * 16), 16);
     matrices.forEach((m, i) => m.toArray(instanceMatrix.array, i * 16));
+    // Bushes (push): our own instancing from one interleaved buffer (4 matrix columns), so the shader also knows each
+    // leaf's world centre. instance() plus extra attributes would exceed WebGPU's 8 vertex buffers.
+    const matrixBuffer = new THREE.InstancedInterleavedBuffer(instanceMatrix.array as Float32Array, 16);
+    const cols: N[] = [0, 1, 2, 3].map((k) => instancedBufferAttribute(matrixBuffer, 'vec4', 16, k * 4));
     const pushRadius = uniform(push?.radius ?? 0);
     const pushStrength = uniform(push?.strength ?? 0);
     material.positionNode = Fn(() => {
-      (instance(instanceMatrix) as N).toStack();
-      if (!push) return positionLocal;
-      const p = pushAway(positionLocal.xz, pushRadius).mul(pushStrength);
-      return positionLocal.add(vec3(p.x, length(p).mul(-0.3), p.y));
+      if (!push) {
+        (instance(instanceMatrix) as N).toStack();
+        return positionLocal;
+      }
+      const [c0, c1, c2, c3] = cols;
+      const toWorld = (v: N): N => c0.xyz.mul(v.x).add(c1.xyz.mul(v.y)).add(c2.xyz.mul(v.z)).add(c3.xyz);
+      const lc = attribute('leafCenter', 'vec3');
+      const leafWorld = toWorld(lc).toVar();
+      normalLocal.assign(c0.xyz.mul(normalLocal.x).add(c1.xyz.mul(normalLocal.y)).add(c2.xyz.mul(normalLocal.z)).normalize());
+      // Leaves are pushed away whole (no stretching): offset from the leaf centre, stronger towards the top.
+      const scale = length(c0.xyz);
+      const lift = leafWorld.y.sub(c3.y.sub(scale)).div(scale.mul(2)).clamp(0, 1).mul(0.7).add(0.3);
+      const p = pushAway(leafWorld.xz, pushRadius).mul(pushStrength).mul(lift);
+      return toWorld(positionLocal).add(vec3(p.x, length(p).mul(-0.25), p.y));
     })();
     (material as N).receivedShadowPositionNode = positionLocal.add(F.lighting.directionUniform.mul(this.shadowOffset));
     (material as N).maskShadowNode = texture(F.resources.foliageTexture).r.greaterThan(0.5);

@@ -20,7 +20,7 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   Zellmitte, u = (4i + 2) / 128).
 - Prüfen mit Playwright über `window.__oms`: `teleport`, `freeze`, `fill`, `give`, `aimAtGap`, `hold`, `zoom`,
   `closeup`, `swing`, `strike(t)` (Schwung an Stelle t festhalten), `ladders`, `feet`, `pilePos`, `grassPush`, `lanterns`,
-  `propSize`, `team(json?)`, `shop(open, tab?)`, `workshop`, `save`, `music`, `nature` (Busch- und Blumenplätze), `state`.
+  `propSize`, `team(json?)`, `shop(open, tab?)`, `workshop`, `save`, `music`, `nature` (Busch- und Blumenplätze), `cheat(befehl, wert)`, `speed`, `state`.
 - `src/audio/music.ts`: Titelmusik (`public/audio/title.mp3`, vom Nutzer, 163 s, 320 kbit/s) läuft im Loop auf dem
   Startbildschirm und blendet beim Spielstart in 3 s aus (TESTWERT). Browser sperren Ton bis zur ersten Taste oder
   zum ersten Klick. Deshalb kommt zuerst ein Startbild (`public/splash.jpg`, Spielbild per Playwright, `closeup`
@@ -29,7 +29,10 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   `src/ui/shop.ts`: Bauhütten-Fenster. `src/game/save.ts`: Spielstand in localStorage (Gastgeber).
 - Spieler drücken Gras, Büsche und Blumen beiseite (`pushers`/`pushAway` in `src/folio/nature.ts`, eine gemeinsame
   Positionsliste, Radien und Stärken TESTWERT). Büsche: die Blattkugel weicht aus, die Figur steht sichtbar darin.
-- Wegweiser am Bildschirmrand (`src/ui/markers.ts`): Steinbruch, Baustelle, Bauhütte, nur wenn der Ort nicht im Bild ist.
+- Wegweiser am Bildschirmrand (`src/ui/markers.ts`): Berg = Steinbruch, Haus = Baustelle, $ = Bauhütte, nur wenn der
+  Ort nicht im Bild ist.
+- Test-Menü (`src/game/cheats.ts`, `src/ui/cheatMenu.ts`): nur mit `?cheat=steinmetz`; Gast schickt Befehle an den
+  Gastgeber, nur Hände füllen, Tempo und Hinbringen wirken lokal. FPS-Zähler unten links.
 - Hackenschwung: die freie linke Hand schwingt 20 % mit (`FREE_ARM`, Nutzer 05.12.).
 - Bauhütte: `tools/blender/build_models.py` → `public/models/workshop.glb`, Platz aus der Unreal-Karte (`MAP.workshop`).
 
@@ -50,4 +53,5 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 | W4 | Getragene Steine verschwanden je nach Blickwinkel | Frustum-Culling des InstancedMesh mit der Grundgeometrie | `frustumCulled = false` | 04.12. |
 | W5 | Unreal-Grafiken fehlten im Git-Bundle | Sie lagen per Git LFS, ein Bundle enthält nur Pointer | Binärdateien beim Archivieren als echte Dateien mitnehmen | 04.12. |
 | W7 | Feilschen (+25 % Gold) wirkte auf Fundamentsteinen nicht | Gold pro Stein wurde gerundet: 1 × 1,25 → 1 | Kasse mit Nachkommastellen, nur die Anzeige rundet; Effekte von Upgrades immer am kleinsten Fall prüfen | 05.12. |
+| W8 | Büsche wirkten beim Durchlaufen „verzerrt, gemorpht“ | Jede Blattecke einzeln verschoben, die Blätter wurden gestreckt | Blätter als Ganzes verschieben (Versatz aus der Blattmitte); eigene Instanzierung aus einem Puffer, weil WebGPU nur 8 Vertex-Puffer erlaubt | 05.12. |
 | W6 | Pages-Deploy: „No artifacts named github-pages were found“, obwohl der Upload grün war | Vorübergehender Fehler bei GitHub (gleiche Konfiguration lief davor und danach) | Leeren Commit pushen, nicht neu starten | 04.12. |

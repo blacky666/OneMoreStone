@@ -144,13 +144,14 @@ durch echtes Spielen; danach werden Level-Größen und Preise festgelegt.
 
 **Seit 05.12. im Web:** Bauhütte mit Shop (Hacke, Tragkraft, Lauftempo, Setz-Tempo) und Skillbaum, Meisterrollen als
 Währung, Spielstand (ein Slot, Autospeichern 60 s). Gold wird im Web mit Nachkommastellen geführt (Anzeige ganzzahlig),
-damit +25 % auch auf 1-Gold-Steinen wirkt (Unreal rundete pro Stein).
+damit +25 % auch auf 1-Gold-Steinen wirkt (Unreal rundete pro Stein). Test-Menü (Befehle wie im Unreal-F1-Menü) nur mit
+`?cheat=steinmetz` in der URL, über den Schraubenschlüssel oben rechts oder F1.
 
 **Noch offen:** Steinbrecher-Geselle, Schubkarre, Gerüst (Putlog-Prinzip:
 Pfostenreihe außen, Längsriegel, Querhölzer in die Mauer, Bretter, Geländer, Schrägstreben), Gerüst-Ablage,
 HUD mit Tooltips (vorher → nachher), Level-Abschluss-Übersicht und Weiter-Knopf, Level 2 Turm mit Spiralgerüst
-und Holzböden, Spielstand (ein Slot, Autospeichern), Haupt- und Pausemenü mit Einstellungen (Vorbild Tracks of
-Steel), F1-Testmenü, Messprotokoll (Spielzeit, Steine pro Minute je Ausbaustufe, Level).
+und Holzböden, Haupt- und Pausemenü mit Einstellungen (Vorbild Tracks of
+Steel), Messprotokoll (Spielzeit, Steine pro Minute je Ausbaustufe, Level).
 
 ## 7. Verteilung (Nutzer, Phase 2 – vor dem Wechsel aufs Web entschieden)
 

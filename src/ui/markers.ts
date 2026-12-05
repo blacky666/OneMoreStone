@@ -66,10 +66,10 @@ export class Markers {
 
 // Icons, white on the marker disc.
 export const ICONS = {
-  // pickaxe
-  quarry: '<svg viewBox="0 0 24 24"><path d="M14.8 3.2c3-.9 5.9.1 6.9 1.1-2.1-.4-4.4 0-6 .9l-1-1zM13.4 4.6l2 2-9.8 9.8L4.2 15l9.2-10.4zM4.6 16.8l2.6 2.6-2.3 2.3a1.8 1.8 0 0 1-2.6-2.6l2.3-2.3z"/></svg>',
+  // small mountain
+  quarry: '<svg viewBox="0 0 24 24"><path d="M1 21 9 4.5l4.2 8 3.2-4.8L23 21H1z"/><path d="m9 4.5 2.2 4.2-2.2-1-1.9 1.4L9 4.5z" fill="rgba(70,40,140,.5)"/></svg>',
   // house
   site: '<svg viewBox="0 0 24 24"><path d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3L12 3z"/></svg>',
-  // hammer
-  workshop: '<svg viewBox="0 0 24 24"><path d="M3 7.5 9 2l3 3-1.5 1.5L13 9l-2 2-2.5-2.5L7 10 3 7.5zM11.2 12.2l2-2 8.3 8.3a1.4 1.4 0 0 1-2 2l-8.3-8.3z"/></svg>',
+  // dollar sign (the shop)
+  workshop: '<svg viewBox="0 0 24 24"><text x="12" y="19" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="900" font-size="20">$</text></svg>',
 };

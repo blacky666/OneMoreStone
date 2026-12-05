@@ -24,6 +24,18 @@ describe('BuildState', () => {
     expect(s.complete).toBe(true);
     expect(s.count).toBe(444);
   });
+
+  it('buildTo sets the building to a share of its stones from scratch (test menu)', () => {
+    const s = new BuildState(smithy);
+    s.buildTo(0.5);
+    expect(s.count).toBe(222);
+    s.buildTo(0.25);
+    expect(s.count).toBe(111);
+    s.buildTo(1);
+    expect(s.complete).toBe(true);
+    s.buildTo(0);
+    expect(s.count).toBe(0);
+  });
 });
 
 describe('economy (same formulas as the Unreal prototype)', () => {

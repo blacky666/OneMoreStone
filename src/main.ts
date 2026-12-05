@@ -8,6 +8,9 @@ import { TeamProgress } from './game/progress';
 import { readSave, writeSave } from './game/save';
 import { Shop } from './ui/shop';
 import { ICONS, Markers } from './ui/markers';
+import { CheatMenu } from './ui/cheatMenu';
+import { CHEAT_CODE, CHEAT_PARAM, LOCAL_CHEATS, cheatsEnabled, type CheatCommand } from './game/cheats';
+import { UPGRADES } from './game/progress';
 import { Net, roomFromUrl, type Pose } from './net/net';
 import { F } from './folio/core';
 import { MeshDefaultMaterial, paletteMaterial } from './folio/material';
@@ -239,7 +242,9 @@ async function main(): Promise<void> {
 
   // ---- co-op --------------------------------------------------------------------------------------------------------
   const { code, isHost } = roomFromUrl();
-  if (isHost) history.replaceState(null, '', `?room=${code}&host${location.search.match(/[?&]day=[^&]*/)?.[0].replace('?', '&') ?? ''}`);
+  const cheatsOn = cheatsEnabled(location.search);
+  const keep = `${location.search.match(/[?&]day=[^&]*/)?.[0].replace('?', '&') ?? ''}${cheatsOn ? `&${CHEAT_PARAM}=${CHEAT_CODE}` : ''}`;
+  if (isHost) history.replaceState(null, '', `?room=${code}&host${keep}`);
   const net = new Net(code, isHost);
   const others = new Map<string, { fig: FigureParts; pose: Pose; walk: number }>();
 
@@ -288,6 +293,7 @@ async function main(): Promise<void> {
     site.showAll();
     team = TeamProgress.from(d.team);
     quarryPile.set(d.pile);
+    carried = Math.min(carried, team.stat('carry'));
   });
   net.on('team', (d) => {
     if (net.isHost) return;
@@ -446,6 +452,79 @@ async function main(): Promise<void> {
   addEventListener('pagehide', saveNow);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveNow());
 
+  // ---- test menu (?cheat=<code>, icon top right or F1) ---------------------------------------------------------------
+  let gameSpeed = 1;
+  const broadcastState = (): void => {
+    site.showAll();
+    net.send('state', { placed: site.state.placed.map((x) => (x ? '1' : '0')).join(''), team: team.toJSON(), pile: quarryPile.count });
+    shop.render();
+  };
+  const runCheat = (command: CheatCommand, value: number): void => {
+    if (!LOCAL_CHEATS.has(command) && !net.isHost) {
+      net.send('cheat', { command, value });
+      return;
+    }
+    switch (command) {
+      case 'Gold':
+        team.gold += value;
+        break;
+      case 'Rolls':
+        team.rolls += value;
+        break;
+      case 'FillHands':
+        if (heldLantern < 0) carried = team.stat('carry');
+        return;
+      case 'FillPiles':
+        quarryPile.set(Math.min(quarryPile.capacity, quarryPile.count + value));
+        break;
+      case 'Build':
+        site.state.buildTo(value / 100);
+        break;
+      case 'ResetLevel':
+        site.state.buildTo(0);
+        quarryPile.set(0);
+        break;
+      case 'MaxUpgrades':
+        for (const u of UPGRADES) if (AVAILABLE.has(u.id)) team.levels[u.id] = u.values.length - 1;
+        break;
+      case 'ResetProgress':
+        team = new TeamProgress();
+        break;
+      case 'Speed':
+        gameSpeed = value;
+        return;
+      case 'ToQuarry':
+        player.feet.set(quarry.x - 2.5, 0, quarry.z + 1.5);
+        player.face(quarry);
+        F.view.snap(player.feet);
+        return;
+      case 'ToSite':
+        player.feet.set(MAP.site.x + 6, 0, MAP.site.z + 6);
+        F.view.snap(player.feet);
+        return;
+      case 'ToWorkshop':
+        player.feet.set(workshopFront.x, 0, workshopFront.z);
+        F.view.snap(player.feet);
+        return;
+    }
+    carried = Math.min(carried, team.stat('carry'));
+    broadcastState();
+    saveNow();
+  };
+  net.on('cheat', (d) => net.isHost && runCheat(d.command as CheatCommand, d.value));
+  const cheatMenu = new CheatMenu(runCheat);
+  if (cheatsOn) {
+    document.body.classList.add('cheats-on');
+    document.getElementById('cheatBtn')!.addEventListener('click', () => cheatMenu.toggle());
+    for (const type of ['pointerdown', 'mousedown'] as const) document.getElementById('cheatBtn')!.addEventListener(type, (e) => e.stopPropagation());
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'F1') {
+        e.preventDefault();
+        cheatMenu.toggle();
+      } else if (e.code === 'Escape') cheatMenu.close();
+    });
+  }
+
   const nearRock = (): boolean => Math.hypot(player.feet.x - quarry.x, player.feet.z - quarry.z) < 1.5 + TUNING.reach;
 
   // Debug / screenshot hooks (Playwright checks).
@@ -525,20 +604,33 @@ async function main(): Promise<void> {
     pilePos: () => ({ x: quarryPile.position.x, z: quarryPile.position.z }),
     nature: () => ({ bushes: world.bushSpots.slice(0, 40), flowers: world.flowerSpots.slice(0, 20) }),
     music: () => ({ playing: music.playing, muted: music.muted }),
+    cheat: (command: CheatCommand, value = 0) => runCheat(command, value),
+    speed: () => gameSpeed,
     state: () => ({ pile: quarryPile.count, theta: F.view.spherical.theta, placed: site.state.count, gold: team.gold, rolls: team.rolls, carried, peers: others.size, isHost, code, day: F.day.progress }),
   };
 
   // ---- loop ---------------------------------------------------------------------------------------------------------
   let poseTimer = 0;
   const clock = new THREE.Clock();
+  const fpsEl = document.getElementById('fps')!;
+  let fpsFrames = 0;
+  let fpsTime = 0;
   const playerScreen = new THREE.Vector2();
   const velocity = new THREE.Vector3();
   const lastFeet = player.feet.clone();
   F.renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const realDt = clock.getDelta();
+    const dt = Math.min(realDt, 0.05) * gameSpeed;
+    fpsFrames++;
+    fpsTime += realDt;
+    if (fpsTime >= 0.5) {
+      fpsEl.textContent = `${Math.round(fpsFrames / fpsTime)} FPS`;
+      fpsFrames = 0;
+      fpsTime = 0;
+    }
     player.moveSpeed = team.stat('move');
     player.climbSpeed = team.stat('climb');
-    player.blocked = shop.isOpen;
+    player.blocked = shop.isOpen || cheatMenu.isOpen;
     autosaveTimer -= dt;
     if (autosaveTimer <= 0) {
       autosaveTimer = TUNING.autosave;
@@ -682,7 +774,7 @@ async function main(): Promise<void> {
       F.view.camera.lookAt(closeup[1]);
       F.view.camera.updateMatrixWorld();
     }
-    markers.update(F.view.camera, document.body.classList.contains('started') && !shop.isOpen);
+    markers.update(F.view.camera, document.body.classList.contains('started') && !shop.isOpen && !cheatMenu.isOpen);
     world.pipeline.render();
     // the first frames compile the shaders; only then is the game really ready
     if (++framesDrawn === 3) {

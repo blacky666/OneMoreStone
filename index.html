@@ -17,7 +17,17 @@
       .cross { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff; opacity: .85; }
       .ring { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; }
       .experience { cursor: crosshair; }
-      .hint { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-weight: 800; font-size: 17px; white-space: nowrap; }
+      .hint { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-weight: 800; font-size: 17px; white-space: nowrap;
+              background: rgba(70, 40, 140, .32); border-radius: 14px; padding: 8px 16px; backdrop-filter: blur(4px); }
+      .hint:empty { display: none; }
+      .fps { position: absolute; left: 12px; bottom: 10px; font-size: 12px; font-weight: 800; opacity: .7; }
+      .mp-btn.cheat-btn { right: 76px; display: none; }
+      body.cheats-on .mp-btn.cheat-btn { display: flex; align-items: center; justify-content: center; }
+      #cheats h3 { margin: 10px 0 4px; font-size: 17px; font-weight: 800; color: #ffd166; }
+      .cheat-row { display: flex; flex-wrap: wrap; gap: 6px; }
+      .cheat { font: inherit; font-size: 15px; font-weight: 800; border: 0; border-radius: 10px; padding: 7px 12px; cursor: pointer; background: #fff;
+               color: #5b3fd6; text-shadow: none; }
+      .cheat:hover { background: #ffd166; }
       .mp-btn { position: absolute; top: 16px; right: 20px; pointer-events: auto; width: 48px; height: 48px; border: 0; border-radius: 14px;
                 background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); cursor: pointer; display: grid; place-items: center; padding: 0; }
       .mp-btn:hover { background: rgba(70, 40, 140, .5); }
@@ -130,6 +140,9 @@
         <div class="chip">Steine<br /><span id="carry">0 / 3</span></div>
         <div class="chip">Meisterrollen <span id="rolls">0</span><br /><span id="milestone">nächste in 30</span></div>
       </div>
+      <button class="mp-btn cheat-btn" id="cheatBtn" title="Test-Menü (F1)">
+        <svg viewBox="0 0 24 24"><path d="M21.7 18.6 13.4 10.3a5.5 5.5 0 0 0-7-7.1l3.3 3.3-2.8 2.8L3.6 6a5.5 5.5 0 0 0 7.1 7l8.3 8.3a1.9 1.9 0 0 0 2.7-2.7z"/></svg>
+      </button>
       <button class="mp-btn" id="mpBtn" title="Mehrspieler">
         <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.6"/><path d="M2 20c0-4 3.1-6.6 7-6.6s7 2.6 7 6.6z"/><circle cx="17" cy="9" r="2.8"/><path d="M17.5 13.6c2.7.3 4.5 2.4 4.5 5.4h-4.4c0-2-.6-3.8-1.9-5.1.6-.2 1.2-.3 1.8-.3z"/></svg>
         <span class="badge" id="mpBadge"></span>
@@ -137,6 +150,7 @@
       <div class="ring" id="ring"></div>
       <div class="hint" id="hint"></div>
       <div class="toast" id="toast"></div>
+      <div class="fps" id="fps"></div>
     </div>
     <div class="modal" id="mp">
       <div class="panel">
@@ -157,6 +171,14 @@
         <div class="tabs"><button data-tab="upgrades" class="active">Werkzeuge &amp; Verbesserungen</button><button data-tab="skills">Skillbaum</button></div>
         <div class="purse" id="shopPurse"></div>
         <div id="shopBody"></div>
+      </div>
+    </div>
+    <div class="modal" id="cheats">
+      <div class="panel wide">
+        <button class="close" id="cheatsClose" title="Schließen">×</button>
+        <h2>Test-Menü</h2>
+        <p>Nur für Tests – F1 oder Esc schließt</p>
+        <div id="cheatsBody"></div>
       </div>
     </div>
     <div class="start loading" id="start">

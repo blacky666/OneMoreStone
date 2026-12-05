@@ -74,6 +74,17 @@ export class BuildState {
     this.advance();
   }
 
+  // Test menu: start over and place the first placeable slot until the share of all stones is reached.
+  buildTo(share: number): void {
+    this.load([]);
+    const n = Math.round(Math.min(1, Math.max(0, share)) * this.total);
+    for (let k = 0; k < n; k++) {
+      const next = this.placed.findIndex((_, i) => this.isPlaceable(i));
+      if (next < 0) break;
+      this.place(next);
+    }
+  }
+
   private advance(): void {
     const segs = this.building.segments.length;
     while (this.activeSegment < segs) {
