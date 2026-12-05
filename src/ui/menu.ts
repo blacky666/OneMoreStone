@@ -23,6 +23,7 @@ const KEYS: [string, string][] = [
   ['Zoomen', 'Mausrad'],
   ['Abbauen, Stein setzen', 'Linksklick'],
   ['Aufheben, Bauhütte, Laterne', 'E'],
+  ['Maus frei für die Symbole', 'Alt halten'],
   ['Pause', 'Esc'],
 ];
 

@@ -66,6 +66,12 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 - Steinbrecher-Geselle (`src/game/helper.ts`, in `src/main.ts` `updateHelper`): erscheint nach dem Kauf, Platz und
   Schlagtakt TESTWERT. Läuft in jedem Browser mit dem gemeinsamen Upgrade-Stand; der Steinhaufen selbst wird im Koop
   bisher nur beim Beitreten abgeglichen (offen).
+- Alt halten (Nutzer 05.12.): gibt die gefangene Maus frei, um Mehrspieler-Symbol, Cheats und Musikleiste zu bedienen;
+  loslassen fängt sie wieder (außer ein Fenster ist offen), ohne Pausemenü. Bei Alt+Tab bleibt sie frei, ein Klick
+  fängt sie wieder. Dass Chrome nach dem Loslassen ohne Klick wieder fangen darf, gilt nur, weil das Spiel selbst
+  freigegeben hat (exitPointerLock) – im Testbrowser simuliert, nicht mit echtem Fang geprüft.
+- Titelbild `public/splash.jpg` = `startscreen_title03_2560_dn35_00001_.png` (Nutzer 05.12.), zugleich die künftige
+  Stilvorgabe für die Gebäude (Blockstein, Holzfachwerk, Schindeldach; noch nicht umgesetzt).
 - Zoom-Neigung (`View.zoomTilt` in `src/folio/core.ts`, unsere Ergänzung zu folio): voll herausgezoomt bleibt folios
   Winkel (gemessen 34,2° über der Figur), voll hineingezoomt 10° flacher (24,2°, Nutzer 05.12.: „lass uns mal 10 grad
   weniger“ – Probewert), dazwischen linear über `zoom.smoothedRatio`. Hineingezoomt zielt die Kamera bis zu 4 m vor die

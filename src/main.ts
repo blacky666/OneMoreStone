@@ -560,12 +560,31 @@ async function main(): Promise<void> {
         mouseTurned = true;
       })
     : null;
-  // the browser released the mouse (Esc): pause menu, unless a window took it
+  // Holding Alt frees the mouse to use the icons (multiplayer, cheats, music bar); letting go captures it again
+  // (user 05.12.). preventDefault keeps the browser from focusing its menu on a lone Alt.
+  let altFree = false;
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Alt') return;
+    e.preventDefault();
+    if (!altFree && pointerLock?.locked && started && !paused) {
+      altFree = true;
+      pointerLock.unlock();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key !== 'Alt') return;
+    e.preventDefault();
+    if (!altFree) return;
+    altFree = false;
+    if (started && !paused && !windowOpen()) pointerLock?.lock();
+  });
+  window.addEventListener('blur', () => (altFree = false)); // Alt+Tab: a click brings the capture back
+  // the browser released the mouse (Esc): pause menu, unless a window or Alt took it
   document.addEventListener('pointerlockchange', () => {
-    if (pointerLock && !pointerLock.locked && started && !paused && !windowOpen()) openPause();
+    if (pointerLock && !pointerLock.locked && started && !paused && !altFree && !windowOpen()) openPause();
   });
   canvas.addEventListener('click', () => {
-    if (pointerLock && started && !pointerLock.locked && !windowOpen()) pointerLock.lock();
+    if (pointerLock && started && !pointerLock.locked && !altFree && !windowOpen()) pointerLock.lock();
   });
   canvas.addEventListener('pointermove', (e) => cursor.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
   canvas.addEventListener('pointerdown', (e) => {
