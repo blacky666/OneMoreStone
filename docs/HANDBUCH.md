@@ -31,7 +31,7 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   Positionsliste, Radien und Stärken TESTWERT). Büsche: die Blattkugel weicht aus, die Figur steht sichtbar darin.
 - Wegweiser am Bildschirmrand (`src/ui/markers.ts`): Berg = Steinbruch, Haus = Baustelle, $ = Bauhütte, nur wenn der
   Ort nicht im Bild ist.
-- Test-Menü (`src/game/cheats.ts`, `src/ui/cheatMenu.ts`): nur mit `?cheat=steinmetz`; Gast schickt Befehle an den
+- Test-Menü (`src/game/cheats.ts`, `src/ui/cheatMenu.ts`): nur mit `?cheat=<Code>` (Code lokal in `work-files/CHEATS.md`, im Repo nur der SHA-256-Hash); Gast schickt Befehle an den
   Gastgeber, nur Hände füllen, Tempo und Hinbringen wirken lokal. FPS-Zähler unten links.
 - Hackenschwung: die freie linke Hand schwingt 20 % mit (`FREE_ARM`, Nutzer 05.12.).
 - Bauhütte: `tools/blender/build_models.py` → `public/models/workshop.glb`, Platz aus der Unreal-Karte (`MAP.workshop`).

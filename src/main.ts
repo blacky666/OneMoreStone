@@ -9,7 +9,7 @@ import { readSave, writeSave } from './game/save';
 import { Shop } from './ui/shop';
 import { ICONS, Markers } from './ui/markers';
 import { CheatMenu } from './ui/cheatMenu';
-import { CHEAT_CODE, CHEAT_PARAM, LOCAL_CHEATS, cheatsEnabled, type CheatCommand } from './game/cheats';
+import { CHEAT_PARAM, LOCAL_CHEATS, cheatsEnabled, type CheatCommand } from './game/cheats';
 import { UPGRADES } from './game/progress';
 import { Net, roomFromUrl, type Pose } from './net/net';
 import { F } from './folio/core';
@@ -242,8 +242,9 @@ async function main(): Promise<void> {
 
   // ---- co-op --------------------------------------------------------------------------------------------------------
   const { code, isHost } = roomFromUrl();
-  const cheatsOn = cheatsEnabled(location.search);
-  const keep = `${location.search.match(/[?&]day=[^&]*/)?.[0].replace('?', '&') ?? ''}${cheatsOn ? `&${CHEAT_PARAM}=${CHEAT_CODE}` : ''}`;
+  const cheatsOn = await cheatsEnabled(location.search);
+  const cheatCode = new URLSearchParams(location.search).get(CHEAT_PARAM);
+  const keep = `${location.search.match(/[?&]day=[^&]*/)?.[0].replace('?', '&') ?? ''}${cheatsOn && cheatCode ? `&${CHEAT_PARAM}=${encodeURIComponent(cheatCode)}` : ''}`;
   if (isHost) history.replaceState(null, '', `?room=${code}&host${keep}`);
   const net = new Net(code, isHost);
   const others = new Map<string, { fig: FigureParts; pose: Pose; walk: number }>();

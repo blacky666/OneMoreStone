@@ -1,11 +1,16 @@
 // Test menu (port of SOMSCheatMenu / OMSCheats from the Unreal prototype). Only with ?cheat=<code> in the URL; then
 // an icon top right (next to the multiplayer icon) and F1 open it. The host runs the commands; a guest sends them to
 // the host, except the ones that only touch the own figure (hands, speed, teleport).
-export const CHEAT_CODE = 'steinmetz';
+// Only the SHA-256 of the code is in the repo; the code itself is kept outside (user 05.12.).
+export const CHEAT_HASH = '5d26b38d2e5d8a7d1ca893b512910bf8dccdb0e58e15e0c824fbecdf4d12c018';
 export const CHEAT_PARAM = 'cheat';
 
-export function cheatsEnabled(search: string): boolean {
-  return new URLSearchParams(search).get(CHEAT_PARAM) === CHEAT_CODE;
+export async function cheatsEnabled(search: string, hash = CHEAT_HASH): Promise<boolean> {
+  const code = new URLSearchParams(search).get(CHEAT_PARAM);
+  if (!code || !globalThis.crypto?.subtle) return false;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
+  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return hex === hash;
 }
 
 export type CheatCommand = 'Gold' | 'Rolls' | 'FillHands' | 'FillPiles' | 'Build' | 'ResetLevel' | 'MaxUpgrades' | 'ResetProgress' | 'Speed' | 'ToQuarry' | 'ToSite' | 'ToWorkshop';
