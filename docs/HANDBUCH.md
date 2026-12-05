@@ -52,9 +52,10 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 - Maus-Zielen (05.12.): nach dem Loslassen der Taste bleibt die gezeigte Richtung, solange eine Bewegungstaste gehalten
   wird (`AimMemory`); erst ohne Taste gilt wieder die Kamera.
 - Strafe-Steuerung (05.12., Test, Standard; alte Steuerung = Git-Tag `steuerung-v1` bzw. `?steuerung=alt`):
-  `src/game/strafe.ts`, Zahlen in `STRAFE`. Die Figur schaut immer zum Mauszeiger (Bodenpunkt darunter, ohne Klick;
-  dreht mit 22/s), W läuft zum Zeiger, A/D seitwärts, S rückwärts, ohne Drehen (vor 5,2 m/s, seitwärts 85 %, rückwärts 65 %, diagonal begrenzt; Lauftempo-Upgrades als Faktor).
-  Kamera bleibt folios feste Ansicht mit Scroll-Zoom und Drehen per mittlerer Maustaste, normaler Mauszeiger.
+  `src/game/strafe.ts`, Zahlen in `STRAFE`. Die Mausbewegung dreht folios feste Kamera und die Figur mit
+  (0,0028 rad/px, wie mit gefangener Maus, aber der Zeiger bleibt frei und sichtbar). Die Figur schaut immer in
+  Kamerarichtung (folgt mit 22/s), W läuft vom Bildschirm weg, A/D seitwärts, S rückwärts, ohne Drehen (vor 5,2 m/s, seitwärts 85 %, rückwärts 65 %, diagonal begrenzt; Lauftempo-Upgrades als Faktor).
+  Kamera bleibt folios feste Ansicht mit Scroll-Zoom.
   Nutzer 05.12.: Schulterkamera verworfen (Hintergrund unvollständig), Pointer Lock + Mitte-Symbol verworfen (verwirrend).
   Fehler dabei: die Figur ließ sich danach mit der Maus gar nicht mehr drehen – vor jedem Umbau prüfen, was jede
   Eingabe danach noch bewirkt.
