@@ -5,6 +5,7 @@
 import * as THREE from 'three/webgpu';
 import seedrandom from 'seedrandom';
 import { MAP } from '../config';
+import { BRIDGE_LENGTH, RIM, bridgePlacement, ponds, river } from './waterBodies';
 
 const PX = 512;
 const WORLD = 192;
@@ -22,7 +23,7 @@ const site = MAP.site;
 const quarry = MAP.quarry;
 const start = MAP.start;
 const workshop = MAP.workshop;
-const pond = MAP.pond;
+const pond = MAP.ponds[0];
 
 export interface TerrainMap {
   texture: THREE.Texture;
@@ -112,24 +113,37 @@ export function paintTerrain(): TerrainMap {
   l.arc(toPx(quarry.x), toPx(quarry.z), len(4.5), 0, Math.PI * 2);
   l.fill();
 
-  // Pond (B = depth, his terrain.png): a sandy rim, then the depth grows towards the middle.
-  l.save();
-  l.translate(toPx(pond.x), toPx(pond.z));
-  l.rotate(pond.angle);
-  l.scale(1, pond.rz / pond.rx);
-  l.fillStyle = '#000000';
-  l.beginPath();
-  l.arc(0, 0, len(pond.rx + 1.8), 0, Math.PI * 2);
-  l.fill();
-  const depth = l.createRadialGradient(0, 0, 0, 0, 0, len(pond.rx));
-  depth.addColorStop(0, '#0000ff');
-  depth.addColorStop(0.55, '#0000cc');
-  depth.addColorStop(1, '#000000');
-  l.fillStyle = depth;
-  l.beginPath();
-  l.arc(0, 0, len(pond.rx), 0, Math.PI * 2);
-  l.fill();
-  l.restore();
+  // Ponds and the river (B = depth, his terrain.png): a sandy rim, then the depth grows towards the middle.
+  for (const p of ponds()) {
+    l.save();
+    l.translate(toPx(p.x), toPx(p.z));
+    l.rotate(p.angle);
+    l.scale(1, p.rz / p.rx);
+    l.fillStyle = '#000000';
+    l.beginPath();
+    l.arc(0, 0, len(p.rx + RIM), 0, Math.PI * 2);
+    l.fill();
+    const depth = l.createRadialGradient(0, 0, 0, 0, 0, len(p.rx));
+    depth.addColorStop(0, '#0000ff');
+    depth.addColorStop(0.55, '#0000cc');
+    depth.addColorStop(1, '#000000');
+    l.fillStyle = depth;
+    l.beginPath();
+    l.arc(0, 0, len(p.rx), 0, Math.PI * 2);
+    l.fill();
+    l.restore();
+  }
+  const course = river();
+  l.lineCap = 'round';
+  l.lineJoin = 'round';
+  // nested strokes: the same profile across the river as the ponds have from the rim to the middle
+  for (const [w, c] of [[course.width + 2 * RIM, '#000000'], [course.width, '#000000'], [course.width * 0.8, '#000088'], [course.width * 0.55, '#0000cc'], [course.width * 0.25, '#0000ff']] as const) {
+    l.strokeStyle = c;
+    l.lineWidth = len(w);
+    l.beginPath();
+    course.points.forEach((pt, i) => (i ? l.lineTo(toPx(pt.x), toPx(pt.z)) : l.moveTo(toPx(pt.x), toPx(pt.z))));
+    l.stroke();
+  }
 
   const data = l.getImageData(0, 0, PX, PX).data;
   const sample = (x: number, z: number, ch: number): number => {
@@ -167,14 +181,16 @@ const clearOfWork = (x: number, z: number, rad: number): boolean =>
   Math.hypot(x - workshop.x, z - workshop.z) > 6 + rad && clearOfProps(x, z, rad);
 
 // Scenery from his kit (user 05.12. "mehr Objekte aus der Vorlage"): his pole lights (scenery height 3.56 m, scale 1)
-// and his basalt rocks from scenery.glb (scale 1). Spots TESTWERT.
+// and his bridge from scenery.glb (scale 1) where the river crosses the path. Spots TESTWERT. His basalt rocks are out:
+// modelled for his fixed camera only, their back faces are missing (user 05.12.).
 export interface ModelPlacement extends Placement {
   model: string; // node name in his GLB
+  y?: number; // keep the model origin at this height instead of standing its lowest point on the ground
 }
 const POLE_CLEAR = 1; // m kept free of trees around a pole light, TESTWERT
-const ROCK_CLEAR = 4; // m around a basalt rock (his rocks are 3.8 to 7.5 m long), TESTWERT
+const BRIDGE_ORIGIN_Y = -0.1; // his bridge node elevation in scenery.glb (his ground is 0)
 
-export function sceneryPlacements(): { poleLights: ModelPlacement[]; rocks: ModelPlacement[] } {
+export function sceneryPlacements(): { poleLights: ModelPlacement[]; bridge: ModelPlacement } {
   const dir = new THREE.Vector2(quarry.x - site.x, quarry.z - site.z).normalize();
   const side = new THREE.Vector2(-dir.y, dir.x);
   const ca = Math.cos(pond.angle), sa = Math.sin(pond.angle);
@@ -187,19 +203,15 @@ export function sceneryPlacements(): { poleLights: ModelPlacement[]; rocks: Mode
     pole(quarry.x - dir.x * 8 + side.x * 3.2, quarry.z - dir.y * 8 + side.y * 3.2), // where the path reaches the quarry
     pole(mid.x + perp.x * 2.5, mid.y + perp.y * 2.5), // halfway to the workshop
   ];
-  // beside the quarry on the side away from the default camera, so they do not hide the work
-  const rocks: ModelPlacement[] = [
-    { x: quarry.x - side.x * 8 - dir.x * 3, z: quarry.z - side.y * 8 - dir.y * 3, yaw: 0.4, scale: 1, model: 'basaltRocksPhysicalStatic.001' },
-    { x: quarry.x + dir.x * 7 - side.x * 6, z: quarry.z + dir.y * 7 - side.y * 6, yaw: 2.1, scale: 1, model: 'basaltRocksPhysicalStatic.003' },
-    { x: pond.x + sa * (pond.rz + 4), z: pond.z - ca * (pond.rz + 4), yaw: 1.2, scale: 1, model: 'basaltRocksPhysicalStatic.004' }, // behind the pond
-  ];
-  return { poleLights, rocks };
+  const b = bridgePlacement();
+  const bridge: ModelPlacement = { x: b.x, z: b.z, yaw: b.yaw, scale: 1, model: 'bridgePhysicalFixed', y: BRIDGE_ORIGIN_Y };
+  return { poleLights, bridge };
 }
 
 let scenery: ReturnType<typeof sceneryPlacements> | null = null;
 export function clearOfProps(x: number, z: number, rad: number): boolean {
-  const { poleLights, rocks } = (scenery ??= sceneryPlacements());
-  return poleLights.every((p) => Math.hypot(x - p.x, z - p.z) > POLE_CLEAR + rad) && rocks.every((p) => Math.hypot(x - p.x, z - p.z) > ROCK_CLEAR + rad);
+  const { poleLights } = (scenery ??= sceneryPlacements());
+  return poleLights.every((p) => Math.hypot(x - p.x, z - p.z) > POLE_CLEAR + rad);
 }
 
 export function treePlacements(m: TerrainMap, kind: string, count: number, minD: number, maxD: number): Placement[] {
@@ -250,9 +262,10 @@ export function flowerClusters(m: TerrainMap): THREE.Vector3[] {
 export function pebblePlacements(m: TerrainMap): Placement[] {
   const r = seedrandom.alea('oms-pebbles');
   const out: Placement[] = [];
+  const bridge = bridgePlacement(); // no pebbles poking through the bridge deck
   for (let i = 0; i < 2000 && out.length < 70; i++) {
     const x = site.x + 12 + (r() - 0.5) * 60, z = site.z + 6 + (r() - 0.5) * 45;
-    if (m.pavedAt(x, z) > 0.5 && Math.hypot(x - site.x, z - site.z) > 6.5 && Math.hypot(x - workshop.x, z - workshop.z) > 4) out.push({ x, z, yaw: r() * Math.PI * 2, scale: 0.07 + r() * 0.09 });
+    if (m.pavedAt(x, z) > 0.5 && Math.hypot(x - site.x, z - site.z) > 6.5 && Math.hypot(x - workshop.x, z - workshop.z) > 4 && Math.hypot(x - bridge.x, z - bridge.z) > BRIDGE_LENGTH / 2 + 0.5) out.push({ x, z, yaw: r() * Math.PI * 2, scale: 0.07 + r() * 0.09 });
   }
   return out;
 }
@@ -279,6 +292,8 @@ export function propPlacements(): { lanterns: Placement[]; benches: Placement[];
     { x: site.x + Math.cos(4.4) * 10.5, z: site.z + Math.sin(4.4) * 10.5, yaw: Math.PI - 4.4 - Math.PI / 2, scale: BENCH_SCALE },
   ];
   const fences: Placement[] = [];
-  for (let t = 15; t < 34; t += 2.2) fences.push({ x: site.x + dir.x * t - side.x * 3.4, z: site.z + dir.y * t - side.y * 3.4, yaw: yawAlong + Math.PI / 2, scale: 1 });
+  const bridge = bridgePlacement();
+  const bridgeT = Math.hypot(bridge.x - site.x, bridge.z - site.z);
+  for (let t = 15; t < 34; t += 2.2) if (Math.abs(t - bridgeT) > BRIDGE_LENGTH / 2 + 1) fences.push({ x: site.x + dir.x * t - side.x * 3.4, z: site.z + dir.y * t - side.y * 3.4, yaw: yawAlong + Math.PI / 2, scale: 1 });
   return { lanterns, benches, fences };
 }

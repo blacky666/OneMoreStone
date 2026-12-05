@@ -28,6 +28,20 @@ export const MAP = {
   quarry: { x: 40, z: 18 },
   start: { x: -9, z: 0 },
   workshop: { x: -18, z: -16 }, // Unreal L_Valley WORKSHOP (-1800, 1600) cm; web z = -Unreal y
-  pond: { x: -8, z: -26, rx: 8, rz: 5.5, angle: 0.5 }, // user 05.12. "Wasser"; spot and size TESTWERT
+  // Water (user 05.12.: "mehrere kleine Teiche, einen Fluss und die Brücke"). Spots and sizes TESTWERT.
+  ponds: [
+    { x: -8, z: -26, rx: 8, rz: 5.5, angle: 0.5 },
+    { x: -32, z: 14, rx: 4, rz: 3, angle: 0.3 },
+    { x: -4, z: 30, rx: 3.5, rz: 2.5, angle: -0.6 },
+    { x: 58, z: -12, rx: 4.5, rz: 3, angle: 1.0 },
+    { x: -40, z: -32, rx: 3, rz: 2.2, angle: 0.8 },
+  ],
+  river: {
+    width: 4, // m of water between the sandy rims
+    bridgeAt: 24, // m from the smithy along the path to the quarry: the river crosses the path there
+    // the course away from the bridge, upstream and downstream (m)
+    upstream: [{ x: 34, z: -20 }, { x: 50, z: -50 }, { x: 70, z: -96 }],
+    downstream: [{ x: 14, z: 35 }, { x: 18, z: 60 }, { x: 6, z: 96 }],
+  },
 
 } as const;

@@ -21,7 +21,7 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   Zellmitte, u = (4i + 2) / 128).
 - Prüfen mit Playwright über `window.__oms`: `teleport`, `freeze`, `fill`, `give`, `aimAtGap`, `hold`, `zoom`,
   `closeup`, `swing`, `strike(t)` (Schwung an Stelle t festhalten), `ladders`, `feet`, `pilePos`, `grassPush`, `lanterns`,
-  `propSize`, `team(json?)`, `shop(open, tab?)`, `workshop`, `save`, `music`, `musicEnd(sek)` (ans Stückende springen), `nature` (Busch- und Blumenplätze), `cheat(befehl, wert)`, `speed`, `state`.
+  `propSize`, `team(json?)`, `shop(open, tab?)`, `workshop`, `save`, `music`, `musicEnd(sek)` (ans Stückende springen), `turn(rad)` (Kamera drehen), `ground(x, z)` (Wassertiefe und Brückenhöhe), `nature` (Busch- und Blumenplätze), `cheat(befehl, wert)`, `speed`, `state`.
 - `src/audio/music.ts`: Titelmusik (`public/audio/title.mp3`, vom Nutzer, 163 s, 320 kbit/s) läuft im Loop auf dem
   Startbildschirm und blendet beim Spielstart in 3 s aus (TESTWERT). Browser sperren Ton bis zur ersten Taste oder
   zum ersten Klick. Deshalb kommt zuerst ein Startbild (`public/splash.jpg`, Spielbild per Playwright, `closeup`
@@ -42,11 +42,15 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   dreht sich die Figur zur Bodenstelle unter dem Zeiger (läuft nicht), WASD dann relativ dazu (W dorthin, S zurück,
   A/D seitwärts; `aimAxes`, `Player.aim`). Zeiger näher als 0,6 m (TESTWERT): Richtung bleibt.
 - Kulisse aus seinem Bausatz (`src/folio/poleLights.ts`, `sceneryPlacements` in `terrainMap.ts`): 3 Laternenmasten
-  (Glas nur nachts wie sein 'night'-Intervall 0,25–0,7, je 5 Glühwürmchen, 5 s Einblenden) und 3 Basaltfelsen aus
-  `scenery.glb` (Maßstab 1, Kollision aus seinen Hüllen). Plätze TESTWERT; Bäume halten Abstand (`clearOfProps`).
-- Wasser (Port von Water.js/WaterSurface.js, `src/folio/water.ts`): Teich `MAP.pond` (Platz und Größe TESTWERT) als
-  Tiefe im Kanal B der Karte, Boden sinkt bis −1,5 m, Oberfläche −0,3 m mit Kräuselwellen und Uferlinie, weiße Linie
+  (Glas nur nachts wie sein 'night'-Intervall 0,25–0,7, je 5 Glühwürmchen, 5 s Einblenden) und seine Brücke aus
+  `scenery.glb` dort, wo der Fluss den Weg zum Steinbruch kreuzt (`src/folio/bridge.ts`: Gehfläche = Oberkante seines
+  Deck-Quaders, Geländer = Kreisreihen). Seine Basaltfelsen sind wieder raus (Rückseiten fehlen, s. W13).
+- Wasser (Port von Water.js/WaterSurface.js, `src/folio/water.ts`, Daten `src/folio/waterBodies.ts`): 5 Teiche
+  `MAP.ponds` und ein Fluss `MAP.river` (Plätze und Größen TESTWERT) als Tiefe im Kanal B der Karte. Statt seiner einen
+  mitwandernden Ebene je Teich/Flussabschnitt eine Fläche, damit Bilder ohne Wasser die Kopie+Unschärfe sparen; Boden sinkt bis −1,5 m, Oberfläche −0,3 m mit Kräuselwellen und Uferlinie, weiße Linie
   im Material (`hasWater`). Die Figur folgt dem Ufer hinab und bleibt 5 cm über dem Wasser stehen (`src/game/shore.ts`).
+- Maus-Zielen (05.12.): nach dem Loslassen der Taste bleibt die gezeigte Richtung, solange eine Bewegungstaste gehalten
+  wird (`AimMemory`); erst ohne Taste gilt wieder die Kamera.
 - Steinbrecher-Geselle (`src/game/helper.ts`, in `src/main.ts` `updateHelper`): erscheint nach dem Kauf, Platz und
   Schlagtakt TESTWERT. Läuft in jedem Browser mit dem gemeinsamen Upgrade-Stand; der Steinhaufen selbst wird im Koop
   bisher nur beim Beitreten abgeglichen (offen).
@@ -72,6 +76,8 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 | W7 | Feilschen (+25 % Gold) wirkte auf Fundamentsteinen nicht | Gold pro Stein wurde gerundet: 1 × 1,25 → 1 | Kasse mit Nachkommastellen, nur die Anzeige rundet; Effekte von Upgrades immer am kleinsten Fall prüfen | 05.12. |
 | W8 | Büsche wirkten beim Durchlaufen „verzerrt, gemorpht“ | Jede Blattecke einzeln verschoben, die Blätter wurden gestreckt | Blätter als Ganzes verschieben (Versatz aus der Blattmitte); eigene Instanzierung aus einem Puffer, weil WebGPU nur 8 Vertex-Puffer erlaubt | 05.12. |
 | W9 | Bauhütte von der offenen Längsseite nicht betretbar, nur seitlich | Kollisionskreise von Rückwand und Werkbank mit falschem Vorzeichen (Blender y → glTF −z doppelt gedreht): die Wand stand unsichtbar vorne | Kreise in `src/game/workshop.ts` mit Test (Front frei, Rückwand zu); Kollision immer im Spiel ablaufen | 05.12. |
+| W14 | Brücke: Figur fiel durch / Brücke 2 m versetzt | Seine Physik-Quader sind leere Knoten (Halbmaße = scale × 0,5, Objects.js), keine Meshes; Modell-Ursprung liegt nicht in der Brückenmitte | Quader aus den Knoten lesen, Brücke am Deck-Quader zentrieren | 05.12. |
+| W13 | Basaltfelsen auf einer Seite offen (Nutzer sehr verärgert) | Seine Modelle sind für die feste Kamera gebaut, Rückseiten fehlen; ich hatte nur aus der Standardansicht geprüft | Felsen entfernt; **jedes folio-Modell aus 4 Kamerarichtungen prüfen** (Hook `turn`) | 05.12. |
 | W12 | Basaltfelsen fehlten im Spiel, obwohl platziert | GLTFLoader entfernt Punkte aus Knotennamen (`basaltRocksPhysicalStatic.001` → `…001`), die Suche nach dem Originalnamen fand nichts | Namen mit `PropertyBinding.sanitizeNodeName` vergleichen | 05.12. |
 | W11 | Laub flog nie auf und lag über dem Teich in der Luft | Port nahm an, `velocity.y = …` sei bei ihm ein reiner JS-Befehl ohne Wirkung; in three.js ist das eine Swizzle-Zuweisung, die Shader-Code erzeugt | Seine Zeilen 1:1 übernommen (Auftrieb, Schwerkraft, Boden/Wasser-Klemme); Annahmen über „wirkungslosen“ Code im Vorbild in der Bibliothek nachprüfen | 05.12. |
 | W10 | Bäume und Büsche verloren beim Drehen der Kamera alle Blätter, nach 180° zurück waren sie wieder da | Blattebenen sind bei folio fest zum Standard-Kamerawinkel gedreht (seine Kamera dreht nie); bei gedrehter Kamera zeigen ihre Rückseiten zur Kamera und werden nicht gezeichnet | Blätter in `Foliage.update` nach der aktuellen Kamerarichtung ausrichten (`src/folio/facing.ts`); bei jeder eigenen Abweichung (Kameradrehung) prüfen, welche seiner Annahmen sie bricht | 05.12. |

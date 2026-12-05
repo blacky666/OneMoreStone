@@ -150,7 +150,8 @@ damit +25 % auch auf 1-Gold-Steinen wirkt (Unreal rundete pro Stein). Test-Menü
 Steinbrecher-Geselle (05.12.): orange Tunika, steht an der vom Haufen abgewandten Seite des Felses, schlägt im
 Takt (1,2 s, TESTWERT), alle 12/9/6 s fliegt ein Stein auf den Haufen; bei vollem Haufen wartet er.
 
-Wasser (05.12., Nutzer „Wasser“): Teich nahe der Bauhütte wie folio-2025 (Oberfläche, Kräuselwellen, Ufer).
+Wasser (05.12., Nutzer „Wasser“, „mehrere kleine Teiche, einen Fluss und die Brücke“): 5 Teiche, ein Fluss quer zum
+Weg Schmiede–Steinbruch mit folios Brücke, Wasser wie folio-2025 (Oberfläche, Kräuselwellen, Ufer).
 
 **Noch offen:** Schubkarre, Gerüst (Putlog-Prinzip:
 Pfostenreihe außen, Längsriegel, Querhölzer in die Mauer, Bretter, Geländer, Schrägstreben), Gerüst-Ablage,

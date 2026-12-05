@@ -10,6 +10,7 @@ import { WaterSurface } from './water';
 import { LANTERN_MAX, lanternLights, lanternNight, paletteMaterial, updateObject } from './material';
 import { Bushes, Floor, Foliage, Grass, Trees, setPushers } from './nature';
 import { POLE_RADIUS, PoleLights } from './poleLights';
+import { BridgeWalk } from './bridge';
 import { LANTERN_SCALE, sceneryPlacements, bushPlacements, flowerClusters, paintTerrain, pebblePlacements, propPlacements, treePlacements, type Placement } from './terrainMap';
 
 const BASE = './folio/';
@@ -25,7 +26,8 @@ export interface World {
   floor: Floor;
   grass: Grass;
   foliages: Foliage[];
-  depthAt: (x: number, z: number) => number; // pond depth 0..1 (shore height for the figure)
+  depthAt: (x: number, z: number) => number; // water depth 0..1 (shore height for the figure)
+  bridgeAt: (x: number, z: number) => number | null; // walking height on the bridge, null off it
   trunks: { x: number; z: number; r: number }[];
   lanterns: THREE.Object3D[]; // movable by the player (user 04.12.)
   benches: THREE.Object3D[];
@@ -99,7 +101,7 @@ export async function createWorld(): Promise<World> {
   F.terrain = new Terrain(map.texture);
 
   const floor = new Floor();
-  const waterSurface = new WaterSurface();
+  new WaterSurface();
   const grass = new Grass();
   const bushesList = (): Placement[] => bushPlacements(map, [...oakSpots, ...cherrySpots, ...birchSpots]);
   const oakSpots = treePlacements(map, 'oak', 26, 10, 55);
@@ -139,7 +141,7 @@ export async function createWorld(): Promise<World> {
 
   // Props from his kit, placed on our map. Collider helper meshes (no material) are hidden.
   const props = propPlacements();
-  const place = async (url: string, rootPrefix: string, list: Placement[]): Promise<THREE.Object3D[]> => {
+  const place = async (url: string, rootPrefix: string, list: (Placement & { y?: number })[]): Promise<THREE.Object3D[]> => {
     const scene = await gltf(url);
     const exact = THREE.PropertyBinding.sanitizeNodeName(rootPrefix); // GLTFLoader drops the dots of node names
     const proto = scene.children.find((c) => c.name === exact) ?? scene.children.find((c) => c.name.startsWith(rootPrefix));
@@ -159,7 +161,7 @@ export async function createWorld(): Promise<World> {
     for (const p of list) {
       const o = proto.clone();
       o.scale.multiplyScalar(p.scale);
-      o.position.set(p.x, -box.min.y * proto.scale.y * p.scale, p.z);
+      o.position.set(p.x, p.y ?? -box.min.y * proto.scale.y * p.scale, p.z);
       o.rotation.y = p.yaw;
       o.traverse((c: any) => {
         if (c.isMesh) {
@@ -173,26 +175,15 @@ export async function createWorld(): Promise<World> {
     return made;
   };
   const scenery = sceneryPlacements();
-  const [lanterns, benches, , poles, ...rocks] = await Promise.all([
+  const [lanterns, benches, , poles, [bridge]] = await Promise.all([
     place('lanterns/lanterns.glb', 'lantern', props.lanterns),
     place('benches/benches.glb', 'bench', props.benches),
     place('fences/fences.glb', 'fence', props.fences),
     place('poleLights/poleLights.glb', 'poleLight', scenery.poleLights),
-    ...scenery.rocks.map((r) => place('scenery/scenery.glb', r.model, [r])),
+    place('scenery/scenery.glb', scenery.bridge.model, [scenery.bridge]),
   ]);
   const poleLights = new PoleLights(poles);
-  // his rocks collide with their hull meshes (hidden): one circle per hull, as wide as its narrow side
-  const rockCircles: { x: number; z: number; r: number }[] = [];
-  for (const rock of rocks.flat()) {
-    rock.updateMatrixWorld(true);
-    rock.traverse((c: any) => {
-      if (!c.isMesh || c.visible) return;
-      const b = new THREE.Box3().setFromObject(c);
-      const size = b.getSize(new THREE.Vector3());
-      const centre = b.getCenter(new THREE.Vector3());
-      rockCircles.push({ x: centre.x, z: centre.z, r: Math.min(size.x, size.z) / 2 });
-    });
-  }
+  const bridgeWalk = new BridgeWalk(bridge, scenery.bridge);
 
   const pipeline = makePipeline();
   window.addEventListener('resize', () => {
@@ -209,7 +200,7 @@ export async function createWorld(): Promise<World> {
       ...trees.map((t) => ({ x: t.x, z: t.z, r: 0.3 * t.scale })),
       // benches and fences: a row of circles along their length (about 2.2 m)
       ...scenery.poleLights.map((p) => ({ x: p.x, z: p.z, r: POLE_RADIUS })),
-      ...rockCircles,
+      ...bridgeWalk.railCircles,
       ...[...props.benches, ...props.fences].flatMap((p) => [-0.8, 0, 0.8].map((d) => ({ x: p.x + Math.cos(p.yaw) * d * p.scale, z: p.z - Math.sin(p.yaw) * d * p.scale, r: 0.35 * p.scale }))),
     ],
     lanterns,
@@ -218,6 +209,7 @@ export async function createWorld(): Promise<World> {
     flowerSpots,
     gltf,
     depthAt: map.depthAt,
+    bridgeAt: (x, z) => bridgeWalk.heightAt(x, z),
     update(dt, focus, playerScreen, velocity, pushers = [focus]) {
       F.day.update();
       F.wind.strength.value = clamp(remap(weatherWind(), 0, 1, 0.1, 1), 0.1, 1);
@@ -226,7 +218,6 @@ export async function createWorld(): Promise<World> {
       F.fog.update();
       F.wind.update(dt);
       floor.update();
-      waterSurface.update();
       poleLights.update(dt);
       setPushers(pushers);
       grass.update();

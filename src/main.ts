@@ -170,6 +170,7 @@ async function main(): Promise<void> {
   const myFig = makeFigure();
   const player = new Player(myFig, () => F.view.spherical.theta);
   player.depthAt = world.depthAt;
+  player.bridgeAt = world.bridgeAt;
   player.feet.set(MAP.start.x, 0, MAP.start.z);
   player.yaw = Math.PI / 2; // towards the smithy (+x)
   player.update(0, [], circles, []);
@@ -626,6 +627,8 @@ async function main(): Promise<void> {
       const p = new THREE.Vector3(x, y, z).project(F.view.camera);
       cursor.set(p.x, p.y);
     },
+    ground: (x: number, z: number) => ({ depth: world.depthAt(x, z), bridge: world.bridgeAt(x, z) }), // test hook
+    turn: (rad: number) => (F.view.spherical.theta += rad), // test hook: turn the camera
     zoom: (ratio: number) => {
       F.view.zoom.baseRatio = ratio;
       F.view.zoom.smoothedRatio = ratio;

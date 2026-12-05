@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { TUNING } from '../config';
-import { canWade, groundAtDepth } from './shore';
+import { surfaceAt, walkable } from './shore';
 import type { Box, Ladder } from '../world/site';
 
 const STEP = 0.45; // m, highest step the figure walks up (UE default MaxStepHeight)
@@ -39,6 +39,20 @@ export function aimAxes(feet: THREE.Vector3, aim: THREE.Vector3, yaw: number): {
   const d = new THREE.Vector3(aim.x - feet.x, 0, aim.z - feet.z);
   const fwd = d.length() < AIM_MIN ? new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)) : d.normalize();
   return { fwd, right: new THREE.Vector3(-fwd.z, 0, fwd.x) };
+}
+
+// User 05.12.: walking and aiming, then letting go of the button, the figure keeps walking that way (it used to fall
+// back to camera-relative WASD at once). The aimed axes stay until no move key is held any more.
+type Axes = { fwd: THREE.Vector3; right: THREE.Vector3 };
+export class AimMemory {
+  private kept: Axes | null = null;
+
+  // aimed: the axes of the held button (null when released); moveKeys: a move key is held
+  frame(aimed: Axes | null, moveKeys: boolean): Axes | null {
+    if (!moveKeys) this.kept = null;
+    else if (aimed) this.kept = { fwd: aimed.fwd.clone(), right: aimed.right.clone() };
+    return aimed ?? this.kept;
+  }
 }
 
 export const FREE_ARM = 0.2;
@@ -97,8 +111,10 @@ export class Player {
   climbing = false;
   frozen = false;
   blocked = false; // a window is open: no walking
-  depthAt: ((x: number, z: number) => number) | null = null; // painted water depth 0..1 (shore, pond)
-  aim: THREE.Vector3 | null = null; // left button held: ground point under the cursor; the figure looks there, WASD relative to it
+  depthAt: ((x: number, z: number) => number) | null = null; // painted water depth 0..1 (shore, ponds, river)
+  bridgeAt: ((x: number, z: number) => number | null) | null = null; // walking height on the bridge
+  aim: THREE.Vector3 | null = null;
+  private aimMemory = new AimMemory(); // left button held: ground point under the cursor; the figure looks there, WASD relative to it
   moveSpeed: number = TUNING.moveSpeed;
   climbSpeed: number = TUNING.climbSpeed;
   private walk = 0;
@@ -163,7 +179,9 @@ export class Player {
     // camera looks along -(sin θ, cos θ); right = (cos θ, -sin θ)
     let fwd = new THREE.Vector3(-Math.sin(theta), 0, -Math.cos(theta));
     let right = new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta));
-    if (this.aim) ({ fwd, right } = aimAxes(this.feet, this.aim, this.yaw));
+    const moveKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => this.keys.has(k));
+    const axes = this.aimMemory.frame(this.aim ? aimAxes(this.feet, this.aim, this.yaw) : null, moveKeys);
+    if (axes) ({ fwd, right } = axes);
     const wish = new THREE.Vector3();
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) wish.add(fwd);
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) wish.sub(fwd);
@@ -252,7 +270,8 @@ export class Player {
   }
 
   private groundBelow(boxes: Box[]): number {
-    let g = this.depthAt ? groundAtDepth(this.depthAt(this.feet.x, this.feet.z)) : 0;
+    const { x, z } = this.feet;
+    let g = this.depthAt ? surfaceAt(this.depthAt(x, z), this.bridgeAt?.(x, z) ?? null, this.feet.y) : 0;
     for (const b of boxes) {
       if (b.max.y <= this.feet.y + 0.05 && this.overlapsXZ(b, this.feet.x, this.feet.z, TUNING.playerRadius * 0.6)) g = Math.max(g, b.max.y);
     }
@@ -276,7 +295,8 @@ export class Player {
       for (const c of circles) {
         if (Math.hypot(next.x - c.x, next.z - c.z) < c.r + r && this.feet.y < 2) blocked = true;
       }
-      if (this.depthAt && this.feet.y < 0.5 && !canWade(this.depthAt(next.x, next.z))) blocked = true; // no walking into the water
+      // no walking into the water, except over the bridge
+      if (this.depthAt && !walkable(this.depthAt(next.x, next.z), this.bridgeAt?.(next.x, next.z) ?? null, this.feet.y)) blocked = true;
       if (!blocked) {
         this.feet[axis] = next[axis];
         this.feet.y = stepTo;
