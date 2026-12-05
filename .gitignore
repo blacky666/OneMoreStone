@@ -2,3 +2,6 @@ node_modules/
 dist/
 .superpowers/
 .playwright-mcp/
+
+# Local working files (sound drafts etc.), not versioned
+work-files/
