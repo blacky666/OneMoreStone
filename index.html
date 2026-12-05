@@ -80,14 +80,22 @@
       .loading-box .label { font-weight: 800; font-size: 24px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
       .loading-box .bar { width: 260px; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .25); overflow: hidden; }
       .loading-box .bar div { height: 100%; width: 0; border-radius: 6px; background: #ffd166; transition: width .25s; min-width: 6%; }
-      .controls { display: grid; grid-template-columns: auto auto; gap: 12px 22px; align-items: center; text-align: left; margin-top: 8px;
-                  background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); border-radius: 20px; padding: 22px 30px; }
-      .controls .keys { text-align: right; white-space: nowrap; }
-      .controls .what { font-weight: 600; font-size: 20px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
-      .controls .what small { display: block; font-size: 16px; opacity: .85; }
-      kbd { display: inline-block; min-width: 30px; padding: 4px 10px; margin: 0 2px; border-radius: 9px; background: #fff; color: #4a2fa8;
-            font: 800 17px Nunito, sans-serif; text-align: center; box-shadow: 0 3px 0 rgba(60, 30, 120, .45); }
-      .controls .or { font-weight: 600; font-size: 15px; opacity: .85; margin: 0 4px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
+      .controls { position: absolute; left: 20px; bottom: 20px; display: grid; grid-template-columns: auto auto; gap: 9px 16px; align-items: center;
+                  text-align: left; background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); border-radius: 15px; padding: 16px 22px; }
+      .controls .keys { text-align: right; white-space: nowrap; font-size: 13px; }
+      .controls .what { font-weight: 600; font-size: 15px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
+      .controls .what small { display: block; font-size: 12px; opacity: .85; }
+      kbd { display: inline-block; min-width: 22px; padding: 3px 7px; margin: 0 1px; border-radius: 7px; background: #fff; color: #4a2fa8;
+            font: 800 13px Nunito, sans-serif; text-align: center; box-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
+      .controls .or { font-weight: 600; font-size: 11px; opacity: .85; margin: 0 3px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
+      body:not(.started) .hint { display: none; }
+      .mute-btn { position: fixed; right: 20px; bottom: 20px; z-index: 20; width: 48px; height: 48px; border: 0; border-radius: 14px; cursor: pointer;
+                  background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; }
+      .mute-btn:hover { background: rgba(70, 40, 140, .5); }
+      .mute-btn svg { width: 28px; height: 28px; fill: #fff; filter: drop-shadow(0 2px 0 rgba(60, 30, 120, .45)); }
+      .mute-btn .off { display: none; }
+      .mute-btn.muted .on { display: none; }
+      .mute-btn.muted .off { display: inline; }
     </style>
   </head>
   <body>
@@ -143,6 +151,9 @@
         <div class="keys"><kbd>E</kbd> an der Bauhütte</div><div class="what">Werkzeuge, Verbesserungen, Skillbaum<small>Bezahlt mit Gold und Meisterrollen</small></div>
       </div>
     </div>
+    <button class="mute-btn" id="muteBtn" title="Ton aus">
+      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path class="on" d="M16.5 12a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/><path class="off" d="M16.6 9.4 18 8l2 2 2-2 1.4 1.4-2 2 2 2L22 14.8l-2-2-2 2-1.4-1.4 2-2z"/></svg>
+    </button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

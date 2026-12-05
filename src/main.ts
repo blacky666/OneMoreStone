@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { TitleMusic } from './audio/music';
 import { MAP, TUNING } from './config';
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Effects, Pile } from './game/effects';
@@ -21,6 +22,9 @@ THREE.DefaultLoadingManager.onProgress = (_url, loaded, total) => {
   loadShown = Math.max(loadShown, Math.min(0.95, loaded / total));
   loadBar.style.width = `${loadShown * 100}%`;
 };
+
+// Title music plays on the start screen already while the game loads.
+const music = new TitleMusic(document.getElementById('muteBtn')!);
 
 async function main(): Promise<void> {
   const world = await createWorld();
@@ -295,7 +299,10 @@ async function main(): Promise<void> {
   // ---- input --------------------------------------------------------------------------------------------------------
   const start = document.getElementById('start')!;
   start.addEventListener('click', () => {
-    if (!start.classList.contains('loading')) start.style.display = 'none';
+    if (start.classList.contains('loading')) return;
+    start.style.display = 'none';
+    document.body.classList.add('started');
+    music.stop();
   });
   let framesDrawn = 0;
   const canvas = F.renderer.domElement;
@@ -487,6 +494,7 @@ async function main(): Promise<void> {
     },
     grassPush: (s: number) => (world.grass.pushStrength.value = s),
     pilePos: () => ({ x: quarryPile.position.x, z: quarryPile.position.z }),
+    music: () => ({ playing: music.playing, muted: music.muted }),
     state: () => ({ pile: quarryPile.count, theta: F.view.spherical.theta, placed: site.state.count, gold: team.gold, rolls: team.rolls, carried, peers: others.size, isHost, code, day: F.day.progress }),
   };
 
