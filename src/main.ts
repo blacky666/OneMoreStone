@@ -23,6 +23,14 @@ THREE.DefaultLoadingManager.onProgress = (_url, loaded, total) => {
   loadBar.style.width = `${loadShown * 100}%`;
 };
 
+// Credits window (start screen).
+const creditsEl = document.getElementById('credits')!;
+const setCredits = (open: boolean): void => void creditsEl.classList.toggle('open', open);
+document.getElementById('creditsBtn')!.addEventListener('click', () => setCredits(true));
+document.getElementById('creditsClose')!.addEventListener('click', () => setCredits(false));
+creditsEl.addEventListener('click', (e) => e.target === creditsEl && setCredits(false));
+addEventListener('keydown', (e) => e.code === 'Escape' && setCredits(false));
+
 // Title music plays on the start screen already while the game loads.
 const music = new TitleMusic(document.getElementById('muteBtn')!);
 

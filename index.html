@@ -96,6 +96,16 @@
       .mute-btn .off { display: none; }
       .mute-btn.muted .on { display: none; }
       .mute-btn.muted .off { display: inline; }
+      .credits-btn { position: fixed; right: 80px; bottom: 20px; z-index: 20; height: 48px; padding: 0 16px; border: 0; border-radius: 14px; cursor: pointer;
+                     background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); color: #fff; font: 800 17px Nunito, sans-serif;
+                     text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
+      .credits-btn:hover { background: rgba(70, 40, 140, .5); }
+      body.started .credits-btn { display: none; }
+      #credits { z-index: 30; }
+      #credits .panel { text-align: left; }
+      #credits h3 { margin: 14px 0 2px; font-size: 18px; font-weight: 800; color: #ffd166; }
+      #credits p { font-size: 15px; margin: 2px 0; }
+      #credits a { color: #fff; }
     </style>
   </head>
   <body>
@@ -149,6 +159,26 @@
         <div class="keys"><kbd>Linksklick</kbd> halten</div><div class="what">Stein setzen<small>Mit der Maus auf eine Lücke zeigen</small></div>
         <div class="keys">zur Leiter laufen</div><div class="what">Klettern</div>
         <div class="keys"><kbd>E</kbd> an der Bauhütte</div><div class="what">Werkzeuge, Verbesserungen, Skillbaum<small>Bezahlt mit Gold und Meisterrollen</small></div>
+      </div>
+    </div>
+    <button class="credits-btn" id="creditsBtn">Credits</button>
+    <div class="modal" id="credits">
+      <div class="panel wide">
+        <button class="close" id="creditsClose" title="Schließen">×</button>
+        <h2>Credits</h2>
+        <p>One More Stone ist ein freies Spiel ohne Werbung und ohne Bezahl-Extras.</p>
+        <h3>Musik</h3>
+        <p>Music generated with YuE2 (HKUST / M-A-P), CC BY-NC 4.0</p>
+        <h3>Grafik</h3>
+        <p>Optik, Rendering und Grafik-Einstellungen aus <a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noopener">folio-2025</a>
+          von Bruno Simon (<a href="https://bruno-simon.com/" target="_blank" rel="noopener">bruno-simon.com</a>), MIT-Lizenz, Copyright (c) 2025 Bruno Simon.
+          Davon übernommen: Material, Licht, Tageszyklus, Nebel, Wind, Boden, Gras, Laub, Bäume, Büsche, Laternen, Bänke, Zäune, Kamera.</p>
+        <h3>Programmbibliotheken</h3>
+        <p><a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a> (MIT) ·
+          <a href="https://github.com/dmotz/trystero" target="_blank" rel="noopener">Trystero</a> (MIT, Mehrspieler) ·
+          <a href="https://github.com/davidbau/seedrandom" target="_blank" rel="noopener">seedrandom</a> (MIT)</p>
+        <h3>Schriften</h3>
+        <p>Amatic SC und Nunito über <a href="https://fonts.google.com/" target="_blank" rel="noopener">Google Fonts</a>, SIL Open Font License</p>
       </div>
     </div>
     <button class="mute-btn" id="muteBtn" title="Ton aus">

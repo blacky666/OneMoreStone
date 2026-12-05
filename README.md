@@ -58,6 +58,12 @@ blender --background --factory-startup --python tools/blender/build_models.py
 
 Alle Spielzahlen außer der Tragkraft 3 sind Testwerte aus dem Unreal-Prototyp (`src/config.ts`, `docs/VORGABEN.md`).
 
+## Musik
+
+Titelmusik (`public/audio/title.mp3`): Music generated with YuE2 (HKUST / M-A-P), CC BY-NC 4.0. Die Lizenz erlaubt
+keine kommerzielle Nutzung; das Spiel bleibt frei, ohne Werbung und ohne Bezahl-Extras. Alle Namensnennungen stehen
+im Spiel unter „Credits“ (Startbildschirm unten rechts).
+
 ## Lizenz der übernommenen Teile
 
 MIT License – Copyright (c) 2025 Bruno Simon. Permission is hereby granted, free of charge, to any person obtaining a
