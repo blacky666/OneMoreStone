@@ -1,7 +1,5 @@
 // Player settings (the "Einstellungen" of main and pause menu), after the Unreal version's UOMSUserSettings: only the
 // values that do something in the browser version. Stored in localStorage; hand-edited values are clamped.
-export type MenuMusic = 'menu' | 'title';
-
 export interface Settings {
   // Grafik
   renderScale: number; // render resolution, share of the screen's pixel ratio
@@ -9,13 +7,11 @@ export interface Settings {
   // Audio (0..1)
   volumeMaster: number;
   volumeMusic: number;
-  menuMusic: MenuMusic; // what plays in the main menu (user 05.12.: the menu loop is new, maybe the title song stays)
   // Steuerung
   mouseSensitivity: number; // factor on the strafe turning (STRAFE.sensitivity)
 }
 
 export const RENDER_SCALES = [0.5, 0.75, 1];
-export const MENU_MUSIC: MenuMusic[] = ['menu', 'title'];
 export const SENSITIVITY = { min: 0.1, max: 4 }; // Unreal: MinSensitivity / MaxSensitivity
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -23,7 +19,6 @@ export const DEFAULT_SETTINGS: Settings = {
   showFps: true, // the browser version always showed it so far
   volumeMaster: 1,
   volumeMusic: 1,
-  menuMusic: 'menu',
   mouseSensitivity: 1,
 };
 
@@ -44,7 +39,6 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): 
     showFps: typeof raw.showFps === 'boolean' ? raw.showFps : d.showFps,
     volumeMaster: clamp(raw.volumeMaster, 0, 1, d.volumeMaster),
     volumeMusic: clamp(raw.volumeMusic, 0, 1, d.volumeMusic),
-    menuMusic: MENU_MUSIC.includes(raw.menuMusic as MenuMusic) ? (raw.menuMusic as MenuMusic) : d.menuMusic,
     mouseSensitivity: clamp(raw.mouseSensitivity, SENSITIVITY.min, SENSITIVITY.max, d.mouseSensitivity),
   };
 }

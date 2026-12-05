@@ -6,6 +6,7 @@ import { Effects, Pile } from './game/effects';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
 import { PointerLock, turnByMouse } from './game/strafe';
 import { loadSettings, type Settings } from './game/settings';
+import { greetPose } from './game/greet';
 import { SettingsWindow, currentMenuPage, showMenuPage } from './ui/menu';
 import { joinCode } from './net/room';
 import { Player, setWrist, showCarry, STRIKE_END, strikeArms, strikePose, type FigureParts, type Obstacle } from './game/player';
@@ -46,7 +47,6 @@ const byId = (id: string): HTMLElement => document.getElementById(id)!;
 const settings: Settings = loadSettings();
 const music = new TitleMusic({ mute: byId('muteBtn'), bar: byId('musicBar'), label: byId('musicTrack'), prev: byId('musicPrev'), play: byId('musicPlay'), next: byId('musicNext') });
 music.setVolume(settings.volumeMaster, settings.volumeMusic);
-music.menuMusic = settings.menuMusic;
 
 // Splash: a still image shown first. Its click is the page interaction browsers need before they play audio, so the
 // title music starts here while the game keeps loading behind the start screen.
@@ -418,14 +418,49 @@ async function main(): Promise<void> {
     F.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * st.renderScale);
     document.getElementById('fps')!.style.display = st.showFps ? '' : 'none';
     music.setVolume(st.volumeMaster, st.volumeMusic);
-    music.setMenuMusic(st.menuMusic);
   };
   applySettings(settings);
   const settingsWin = new SettingsWindow(settings, applySettings);
   // "Neues Spiel" only when there is a save of this browser to throw away (the host's)
   const refreshMenu = (): void => void (document.getElementById('menuNew')!.hidden = !(net.isHost && readSave()));
+  // Title menu (user 05.12.): the figure stands in the meadow by the pond's pole light (spot 2 of the pictures the user
+  // chose from), the camera looks at it from the front, zoomed in; the smithy and the blueprint are out of sight.
+  // "Spielen" brings back the figure's place, look direction, camera and zoom.
+  const TITLE_SPOT = { x: 5.15, z: -20.73, yaw: -2.471 };
+  let back: { feet: THREE.Vector3; yaw: number; lookYaw: number; theta: number; zoom: number } | null = null;
+  let menuTime = 0; // s in the menu, drives the greeting
+  // In the menu the camera aims to the left of the figure, so it stands in the free right part of the screen beside
+  // the menu column (TESTWERT m).
+  const MENU_SHIFT = 2.2;
+  const viewFocus = (): THREE.Vector3 => {
+    if (started) return player.feet;
+    const th = F.view.spherical.theta;
+    return player.feet.clone().add(new THREE.Vector3(-Math.cos(th), 0, Math.sin(th)).multiplyScalar(MENU_SHIFT));
+  };
+  const menuView = (on: boolean): void => {
+    if (on && !back) {
+      back = { feet: player.feet.clone(), yaw: player.yaw, lookYaw: player.lookYaw, theta: F.view.spherical.theta, zoom: F.view.zoom.baseRatio };
+      player.feet.set(TITLE_SPOT.x, player.feet.y, TITLE_SPOT.z);
+      player.yaw = TITLE_SPOT.yaw;
+      player.lookYaw = TITLE_SPOT.yaw + Math.PI; // the figure looks along yaw
+      F.view.spherical.theta = TITLE_SPOT.yaw; // from the front
+      F.view.zoom.baseRatio = F.view.zoom.smoothedRatio = 1;
+      menuTime = 0;
+    } else if (!on && back) {
+      player.feet.copy(back.feet);
+      player.yaw = back.yaw;
+      player.lookYaw = back.lookYaw;
+      F.view.spherical.theta = back.theta;
+      F.view.zoom.baseRatio = F.view.zoom.smoothedRatio = back.zoom;
+      back = null;
+    } else return;
+    F.view.snap(on ? viewFocus() : player.feet);
+    F.view.updateOptimalArea();
+  };
+  menuView(true);
   const enterGame = (): void => {
     if (start.classList.contains('loading')) return;
+    menuView(false);
     document.body.classList.add('started');
     started = true;
     pointerLock?.lock(); // the click on "Spielen" is the user gesture the browser needs
@@ -482,12 +517,14 @@ async function main(): Promise<void> {
     pauseEl.classList.add('open');
     document.body.classList.add('paused');
     document.getElementById('pauseNote')!.textContent = others.size > 0 ? 'Mehrspieler: das Spiel läuft weiter.' : '';
+    music.toMenu(); // the track fades out and pauses, the menu loop plays quietly (user 05.12.)
   };
   const resume = (): void => {
     paused = false;
     pauseEl.classList.remove('open');
     document.body.classList.remove('paused');
     pointerLock?.lock();
+    music.toGame();
   };
   on('pauseContinue', resume);
   on('pauseSettings', () => {
@@ -501,9 +538,9 @@ async function main(): Promise<void> {
     document.body.classList.remove('paused', 'started');
     started = false;
     playBtn.textContent = 'Weiterspielen';
+    menuView(true);
     refreshMenu();
     showMenuPage('menuMain');
-    music.toMenu();
   });
   for (const t of ['pointerdown', 'mousedown', 'wheel'] as const) pauseEl.addEventListener(t, (e) => e.stopPropagation());
   window.addEventListener('keydown', (e) => {
@@ -808,7 +845,7 @@ async function main(): Promise<void> {
     grassPush: (s: number) => (world.grass.pushStrength.value = s),
     pilePos: () => ({ x: quarryPile.position.x, z: quarryPile.position.z }),
     nature: () => ({ bushes: world.bushSpots.slice(0, 40), flowers: world.flowerSpots.slice(0, 20) }),
-    music: () => ({ playing: music.playing, muted: music.muted, paused: music.paused, track: music.track }),
+    music: () => ({ mode: music.mode, position: music.position, playing: music.playing, muted: music.muted, paused: music.paused, track: music.track }),
     musicEnd: (left = 1) => music.seekToEnd(left),
     cheat: (command: CheatCommand, value = 0) => runCheat(command, value),
     speed: () => gameSpeed,
@@ -846,6 +883,19 @@ async function main(): Promise<void> {
     if (toastTimer <= 0) toast.classList.remove('show');
     const shown: typeof site.boxes = site.boxes.filter((_, i) => site.isShown(i));
     player.update(dt, shown, team.stat('helper') > 0 ? circlesWithHelper : circles, site.ladders);
+    if (!started) {
+      // title menu: the figure waves or hops every few seconds (user 05.12.)
+      menuTime += realDt;
+      const g = greetPose(menuTime);
+      const f = player.fig;
+      f.root.position.y += g.lift;
+      if (g.waveArm) f.armL.rotation.set(g.waveArm.x, 0, -g.waveArm.z); // free hand, mirrored
+      else if (g.lift > 0) {
+        f.armL.rotation.set(-0.5, 0, 0);
+        f.armR.rotation.set(-0.5, 0, 0);
+      }
+      f.root.updateMatrixWorld(true);
+    }
     updateHelper(dt);
     if (heldLantern >= 0) {
       holdLanternAt(heldLantern, player.feet, player.yaw);
@@ -856,7 +906,7 @@ async function main(): Promise<void> {
     playerScreen.set(sp.x * 0.5 + 0.5, -sp.y * 0.5 + 0.5);
     velocity.subVectors(player.feet, lastFeet).divideScalar(Math.max(dt, 1e-3));
     lastFeet.copy(player.feet);
-    world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
+    world.update(dt, viewFocus(), playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
 
     if (pointerLock) {
       if (windowOpen()) pointerLock.unlock(); // windows need the normal mouse pointer

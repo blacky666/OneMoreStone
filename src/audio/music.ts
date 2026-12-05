@@ -1,15 +1,17 @@
-// Music. Main menu: the menu loop (public/audio/menu.mp3, 64 s, seamless; user 05.12.) or the title song, as chosen in
-// the settings. In the game: the 15 background tracks play in order (playlist.ts), the bar next to the mute button
-// shows "1 / 15 – name" with back / play-pause / next. Going back to the main menu pauses the background track.
+// Music (user 05.12.): the start menu plays the title song; starting the game fades it out and the 15 background tracks
+// play in order (playlist.ts), the bar next to the mute button shows "1 / 15 – name" with back / play-pause / next.
+// Opening the menu in the game (pause, main menu) fades the current track out and pauses it, the menu loop
+// (public/audio/menu.mp3, 64 s, seamless) plays quietly; back in the game the track resumes where it stopped.
 // Browsers block audio until the player interacts with the page, so a blocked start is retried on the first click or
 // key press. Mute and the last track are remembered in localStorage.
 import { BGM, trackLabel, wrapTrack } from './playlist';
-import type { MenuMusic } from '../game/settings';
 
 const MUTE_KEY = 'onemorestone-muted';
 const TRACK_KEY = 'onemorestone-track';
 const FADE_OUT = 3; // seconds, TESTWERT
 const VOLUME = 0.6; // TESTWERT
+const MENU_FADE = 1; // seconds the track fades out when the menu opens, TESTWERT
+const LOOP_VOLUME = 0.4; // menu loop "leise im Hintergrund" (user 05.12.): share of the music volume, TESTWERT
 // The menu loop's mp3 starts with the encoder delay (ffprobe start_time 0.023021 s); the music itself is 64.000 s.
 // Web Audio loops a decoded buffer sample-exact, an <audio loop> leaves a gap.
 const LOOP_DELAY = 0.023021;
@@ -24,7 +26,7 @@ export interface MusicUi {
   next: HTMLElement;
 }
 
-type Mode = 'menu' | 'game';
+type Mode = 'title' | 'game' | 'menu';
 
 export class TitleMusic {
   private title = new Audio(`${import.meta.env.BASE_URL}audio/title.mp3`);
@@ -33,11 +35,12 @@ export class TitleMusic {
   private loopGain: GainNode | null = null;
   private loopSource: AudioBufferSourceNode | null = null;
   private loopBuffer: Promise<AudioBuffer | null> | null = null;
-  private mode: Mode = 'menu';
+  private current: Mode = 'title';
   private started = false; // the page was clicked (splash)
   private volume = VOLUME;
-  private fade = 1; // fade-out factor of the menu music
-  menuMusic: MenuMusic = 'menu';
+  private titleFade = 1;
+  private bgmFade = 1;
+  private fadeToken = 0; // a new fade or mode change cancels the running fade
   track = wrapTrack(Number(localStorage.getItem(TRACK_KEY)) || 0);
   muted = localStorage.getItem(MUTE_KEY) === '1';
   paused = false; // background track paused with the play/pause button
@@ -69,15 +72,24 @@ export class TitleMusic {
     this.render();
   }
 
-  // the menu music (main menu) or the current background track (game) is audible
-  get playing(): boolean {
-    if (this.mode === 'game') return !this.bgm.paused;
-    return this.menuMusic === 'title' ? !this.title.paused : !!this.loopSource && this.ctx?.state === 'running';
+  get mode(): Mode {
+    return this.current;
   }
 
-  // First page interaction (splash click): the menu music starts.
+  // the music of the current mode is audible
+  get playing(): boolean {
+    if (this.current === 'title') return !this.title.paused;
+    if (this.current === 'game') return !this.bgm.paused;
+    return !!this.loopSource && this.ctx?.state === 'running';
+  }
+
+  // First page interaction (splash click): the title song starts; the audio context for the menu loop is opened now,
+  // inside the click, because the menu later opens on Esc where the browser gives no click.
   play(): void {
     this.started = true;
+    this.ctx ??= new AudioContext();
+    void this.ctx.resume().catch(() => {});
+    this.loadLoop();
     this.tryPlay();
   }
 
@@ -87,85 +99,100 @@ export class TitleMusic {
     this.applyVolume();
   }
 
-  setMenuMusic(m: MenuMusic): void {
-    if (m === this.menuMusic) return;
-    this.stopMenuMusic();
-    this.menuMusic = m;
-    this.tryPlay();
+  // Into the game: from the start menu the title song fades out, from the menu the loop stops and the track resumes.
+  toGame(): void {
+    if (this.current === 'game') return;
+    const from = this.current;
+    this.current = 'game';
+    this.stopLoop();
+    this.bgmFade = 1;
+    if (from === 'title' && this.started && !this.muted && !this.title.paused) {
+      this.fade(FADE_OUT, (k) => (this.titleFade = k), () => {
+        this.title.pause();
+        this.titleFade = 1;
+        this.tryPlay();
+      });
+    } else {
+      this.fadeToken++;
+      this.title.pause();
+      this.tryPlay();
+    }
+    this.applyVolume();
+    this.render();
   }
 
-  // Game started or continued: fade the menu music out, then the background track plays.
-  toGame(): void {
-    if (this.mode === 'game') return;
-    this.mode = 'game';
+  // Menu opened in the game: the track fades out and pauses, the loop plays quietly.
+  toMenu(): void {
+    if (this.current !== 'game') return;
+    this.current = 'menu';
+    this.fadeToken++;
+    this.title.pause();
+    this.titleFade = 1;
+    this.fade(MENU_FADE, (k) => (this.bgmFade = k), () => {
+      this.bgm.pause();
+      this.bgmFade = 1;
+    });
+    this.tryPlay();
+    this.render();
+  }
+
+  private fade(seconds: number, set: (k: number) => void, done: () => void): void {
+    const token = ++this.fadeToken;
     const t0 = performance.now();
     const step = (): void => {
-      if (this.mode !== 'game') return;
-      const k = Math.min(1, (performance.now() - t0) / 1000 / FADE_OUT);
-      this.fade = 1 - k;
+      if (token !== this.fadeToken) return;
+      const k = Math.min(1, (performance.now() - t0) / 1000 / seconds);
+      set(1 - k);
       this.applyVolume();
       if (k < 1) requestAnimationFrame(step);
       else {
-        this.stopMenuMusic();
-        this.fade = 1;
-        this.render();
-        this.tryPlay();
+        done();
+        this.applyVolume();
       }
     };
-    if (!this.started || this.muted) this.fade = 0;
     requestAnimationFrame(step);
   }
 
-  // Back to the main menu: the background track pauses, the menu music plays.
-  toMenu(): void {
-    if (this.mode === 'menu') return;
-    this.mode = 'menu';
-    this.bgm.pause();
-    this.fade = 1;
-    this.applyVolume();
-    this.render();
-    this.tryPlay();
-  }
-
   private applyVolume(): void {
-    this.bgm.volume = this.volume;
-    this.title.volume = this.volume * this.fade;
-    if (this.loopGain) this.loopGain.gain.value = this.volume * this.fade;
+    this.bgm.volume = this.volume * this.bgmFade;
+    this.title.volume = this.volume * this.titleFade;
+    if (this.loopGain) this.loopGain.gain.value = this.volume * LOOP_VOLUME;
   }
 
-  private stopMenuMusic(): void {
-    this.title.pause();
+  private stopLoop(): void {
     this.loopSource?.stop();
     this.loopSource = null;
   }
 
   private tryPlay(): void {
     if (this.muted || !this.started) return;
-    if (this.mode === 'game') {
+    if (this.current === 'title') {
+      if (this.title.paused) this.title.play().catch(() => {});
+    } else if (this.current === 'game') {
       if (this.paused) return;
       if (!this.bgm.src) this.load();
       if (this.bgm.paused) this.bgm.play().catch(() => {});
-      return;
-    }
-    if (this.menuMusic === 'title') {
-      if (this.title.paused) this.title.play().catch(() => {});
-      return;
-    }
-    void this.startLoop();
+    } else void this.startLoop();
+  }
+
+  private loadLoop(): void {
+    this.loopBuffer ??= fetch(`${import.meta.env.BASE_URL}audio/menu.mp3`)
+      .then((r) => r.arrayBuffer())
+      .then((b) => this.ctx!.decodeAudioData(b))
+      .catch(() => null);
   }
 
   private async startLoop(): Promise<void> {
     if (this.loopSource) return;
     this.ctx ??= new AudioContext();
     if (this.ctx.state === 'suspended') await this.ctx.resume().catch(() => {});
-    this.loopBuffer ??= fetch(`${import.meta.env.BASE_URL}audio/menu.mp3`)
-      .then((r) => r.arrayBuffer())
-      .then((b) => this.ctx!.decodeAudioData(b))
-      .catch(() => null);
+    this.loadLoop();
     const buffer = await this.loopBuffer;
-    if (!buffer || this.loopSource || this.mode !== 'menu' || this.menuMusic !== 'menu' || this.muted) return;
-    this.loopGain ??= this.ctx.createGain();
-    this.loopGain.connect(this.ctx.destination);
+    if (!buffer || this.loopSource || this.current !== 'menu' || this.muted) return;
+    if (!this.loopGain) {
+      this.loopGain = this.ctx.createGain();
+      this.loopGain.connect(this.ctx.destination);
+    }
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
@@ -189,12 +216,17 @@ export class TitleMusic {
     localStorage.setItem(TRACK_KEY, String(this.track));
     this.load();
     this.render();
-    if (this.mode === 'game') this.tryPlay();
+    if (this.current === 'game') this.tryPlay();
   }
 
   // test hook: jump to `left` seconds before the end of the current background track
   seekToEnd(left: number): void {
     if (this.bgm.duration) this.bgm.currentTime = Math.max(0, this.bgm.duration - left);
+  }
+
+  // test hook: playback position of the background track
+  get position(): number {
+    return this.bgm.currentTime;
   }
 
   setPaused(p: boolean): void {
@@ -208,7 +240,8 @@ export class TitleMusic {
     this.muted = m;
     localStorage.setItem(MUTE_KEY, m ? '1' : '0');
     if (m) {
-      this.stopMenuMusic();
+      this.title.pause();
+      this.stopLoop();
       this.bgm.pause();
     } else this.tryPlay();
     this.render();
@@ -217,7 +250,7 @@ export class TitleMusic {
   private render(): void {
     this.ui.mute.classList.toggle('muted', this.muted);
     this.ui.mute.title = this.muted ? 'Ton an' : 'Ton aus';
-    this.ui.bar.classList.toggle('show', this.mode === 'game');
+    this.ui.bar.classList.toggle('show', this.current === 'game');
     this.ui.label.textContent = trackLabel(this.track);
     this.ui.bar.classList.toggle('paused', this.paused);
     this.ui.play.title = this.paused ? 'Weiter' : 'Pause';

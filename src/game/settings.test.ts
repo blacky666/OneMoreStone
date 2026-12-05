@@ -16,12 +16,11 @@ describe('settings', () => {
     saveSettings({ ...DEFAULT_SETTINGS, volumeMusic: 0.4, mouseSensitivity: 2 }, s);
     expect(loadSettings(s).volumeMusic).toBeCloseTo(0.4);
     expect(loadSettings(s).mouseSensitivity).toBeCloseTo(2);
-    s.setItem('onemorestone-settings', JSON.stringify({ volumeMaster: 7, mouseSensitivity: 0, renderScale: 0.3, menuMusic: 'x' }));
+    s.setItem('onemorestone-settings', JSON.stringify({ volumeMaster: 7, mouseSensitivity: 0, renderScale: 0.3 }));
     const l: Settings = loadSettings(s);
     expect(l.volumeMaster).toBe(1);
     expect(l.mouseSensitivity).toBeCloseTo(0.1);
     expect(l.renderScale).toBe(DEFAULT_SETTINGS.renderScale); // not one of the choices
-    expect(l.menuMusic).toBe(DEFAULT_SETTINGS.menuMusic);
   });
 
   it('ignores a broken save', () => {

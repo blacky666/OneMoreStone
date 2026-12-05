@@ -1,7 +1,7 @@
 // Main menu, pause menu and settings window, after the Unreal version (SOMSMainMenu, SOMSPauseMenu,
 // SOMSSettingsPanel): pages in a column at the left over the running scene, the pause menu over a veil, one settings
 // window with the tabs Grafik / Audio / Steuerung. In the browser changes apply at once and are saved (no "Übernehmen").
-import { DEFAULT_SETTINGS, MENU_MUSIC, RENDER_SCALES, SENSITIVITY, cycle, saveSettings, type Settings } from '../game/settings';
+import { DEFAULT_SETTINGS, RENDER_SCALES, SENSITIVITY, cycle, saveSettings, type Settings } from '../game/settings';
 
 const byId = (id: string): HTMLElement => document.getElementById(id)!;
 
@@ -68,7 +68,7 @@ export class SettingsWindow {
   private defaults(): void {
     const d = DEFAULT_SETTINGS;
     if (this.tab === 'graphics') this.change({ renderScale: d.renderScale, showFps: d.showFps });
-    else if (this.tab === 'audio') this.change({ volumeMaster: d.volumeMaster, volumeMusic: d.volumeMusic, menuMusic: d.menuMusic });
+    else if (this.tab === 'audio') this.change({ volumeMaster: d.volumeMaster, volumeMusic: d.volumeMusic });
     else this.change({ mouseSensitivity: d.mouseSensitivity });
   }
 
@@ -132,8 +132,6 @@ export class SettingsWindow {
       section('Lautstärke');
       row('Gesamt', slider(s.volumeMaster, 0, 1, 0.05, pct, (v) => this.change({ volumeMaster: v })));
       row('Musik', slider(s.volumeMusic, 0, 1, 0.05, pct, (v) => this.change({ volumeMusic: v })));
-      section('Musik');
-      row('Im Hauptmenü', stepper(s.menuMusic === 'menu' ? 'Menü-Schleife' : 'Titelsong', (d) => this.change({ menuMusic: cycle(MENU_MUSIC, s.menuMusic, d) })));
     } else {
       section('Maus');
       row('Mausempfindlichkeit', slider(s.mouseSensitivity, SENSITIVITY.min, SENSITIVITY.max, 0.1, (v) => `${v.toFixed(1)}×`, (v) => this.change({ mouseSensitivity: v })));
