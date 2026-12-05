@@ -173,6 +173,7 @@ async function main(): Promise<void> {
   // Strafe control is the test default (user 05.12.); ?steuerung=alt gives the previous one (git tag steuerung-v1).
   const strafeOn = new URLSearchParams(location.search).get('steuerung') !== 'alt';
   player.strafe = strafeOn;
+  player.lookYaw = F.view.spherical.theta;
   player.depthAt = world.depthAt;
   player.bridgeAt = world.bridgeAt;
   player.feet.set(MAP.start.x, 0, MAP.start.z);
@@ -416,8 +417,10 @@ async function main(): Promise<void> {
   let mouseTurned = false;
   const windowOpen = (): boolean => shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open');
   const pointerLock = strafeOn
-    ? new PointerLock(canvas, (dx) => {
+    ? new PointerLock(canvas, (dx, middle) => {
+        // mouse movement turns camera and figure; with the middle button held only the camera (user 05.12.)
         F.view.spherical.theta = turnByMouse(F.view.spherical.theta, dx);
+        if (!middle) player.lookYaw = turnByMouse(player.lookYaw, dx);
         mouseTurned = true;
       })
     : null;
@@ -617,6 +620,7 @@ async function main(): Promise<void> {
     teleport: (x: number, y: number, z: number, yaw = player.yaw) => {
       player.feet.set(x, y, z);
       player.yaw = yaw;
+      player.lookYaw = yaw + Math.PI; // strafe: keep looking that way
       F.view.snap(player.feet);
     },
     fill: (fraction: number) => {
@@ -647,7 +651,12 @@ async function main(): Promise<void> {
     },
     camera: () => F.view.camera, // test hook
     ground: (x: number, z: number) => ({ depth: world.depthAt(x, z), bridge: world.bridgeAt(x, z) }), // test hook
-    turn: (rad: number) => (F.view.spherical.theta += rad), // test hook: turn the camera
+    turn: (rad: number) => (F.view.spherical.theta += rad), // test hook: turn the camera only (as the middle button)
+    look: (rad: number) => {
+      // test hook: mouse turning (camera and figure)
+      F.view.spherical.theta += rad;
+      player.lookYaw += rad;
+    },
     yaw: () => player.yaw,
     zoom: (ratio: number) => {
       F.view.zoom.baseRatio = ratio;

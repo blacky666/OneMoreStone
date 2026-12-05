@@ -1,7 +1,8 @@
 // Strafe control (user 05.12., test; the previous control is git tag steuerung-v1, still reachable with ?steuerung=alt):
 // the mouse is captured (pointer lock) from the click on the start screen on; its movement turns folio's fixed camera
-// (with his scroll zoom) and the figure with it. The figure always looks along the view, W walks away from the camera,
-// A/D sideways, S backwards; walking never turns the figure. Esc releases the mouse (browser rule), a click into the
+// (with his scroll zoom) and the figure with it. The figure looks along its look yaw, W walks that way, A/D sideways,
+// S backwards; walking never turns the figure. Dragging with the middle button turns only the camera around the figure
+// (user 05.12.), the figure keeps its direction. Esc releases the mouse (browser rule), a click into the
 // game captures it again; open windows release it.
 import * as THREE from 'three/webgpu';
 
@@ -36,9 +37,9 @@ export function turnToward(from: number, to: number, dt: number): number {
 export class PointerLock {
   locked = false;
 
-  constructor(private canvas: HTMLCanvasElement, onMove: (dx: number) => void) {
+  constructor(private canvas: HTMLCanvasElement, onMove: (dx: number, middle: boolean) => void) {
     document.addEventListener('pointerlockchange', () => (this.locked = document.pointerLockElement === canvas));
-    document.addEventListener('mousemove', (e) => this.locked && onMove(e.movementX));
+    document.addEventListener('mousemove', (e) => this.locked && onMove(e.movementX, (e.buttons & 4) !== 0));
   }
 
   lock(): void {

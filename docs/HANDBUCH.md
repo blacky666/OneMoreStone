@@ -56,7 +56,8 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   (Pointer Lock); ihre Bewegung dreht folios feste Kamera (mit Scroll-Zoom) und die Figur (0,0028 rad/px). Die Figur
   schaut immer in Kamerarichtung, W läuft vom Bildschirm weg, A/D seitwärts, S rückwärts, ohne Drehen (vor 5,2 m/s,
   seitwärts 85 %, rückwärts 65 %, diagonal begrenzt; Lauftempo-Upgrades als Faktor). Esc gibt die Maus frei, Klick ins
-  Spiel fängt sie wieder, Fenster geben sie frei. Steinsetzen zielt gefangen auf einen Punkt 1,2 m vor der Brust (TESTWERT).
+  Spiel fängt sie wieder, Fenster geben sie frei. Mittlere Maustaste dreht NUR die Kamera um die Figur (Nutzer 05.12.),
+  die Figur behält ihre Richtung (`player.lookYaw`), W läuft weiter dorthin, wohin sie schaut. Steinsetzen zielt gefangen auf einen Punkt 1,2 m vor der Brust (TESTWERT).
   Verworfen: Drehen per Mausbewegung ohne Fang (Zeiger stößt an den Rand), Figur schaut zum freien Zeiger.
   Nutzer 05.12.: Schulterkamera verworfen (Hintergrund unvollständig), Pointer Lock + Mitte-Symbol verworfen (verwirrend).
   Fehler dabei: die Figur ließ sich danach mit der Maus gar nicht mehr drehen – vor jedem Umbau prüfen, was jede

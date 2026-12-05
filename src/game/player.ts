@@ -123,7 +123,8 @@ export class Player {
   posedStrike: number | null = null; // screenshot hook: hold the strike at this t
   onImpact: (() => void) | null = null; // the pick hits at the end of the strike
   carried = 0;
-  strafe = false; // strafe control (strafe.ts): the figure always looks along the view, WASD relative to it
+  strafe = false; // strafe control (strafe.ts): the figure looks along lookYaw, WASD relative to it
+  lookYaw = 0; // strafe: the figure's look direction in the camera convention, forward = -(sin, 0, cos); the mouse turns it
 
   constructor(readonly fig: FigureParts, private cameraTheta: () => number) {
     window.addEventListener('keydown', (e) => this.keys.add(e.code));
@@ -177,7 +178,7 @@ export class Player {
   }
 
   update(dt: number, boxes: Box[], circles: Obstacle[], ladders: Ladder[]): void {
-    const theta = this.cameraTheta();
+    const theta = this.strafe ? this.lookYaw : this.cameraTheta(); // strafe: the camera may be turned on its own (middle button)
     // camera looks along -(sin θ, cos θ); right = (cos θ, -sin θ)
     let fwd = new THREE.Vector3(-Math.sin(theta), 0, -Math.cos(theta));
     let right = new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta));
@@ -200,7 +201,7 @@ export class Player {
     // with mouse aiming the figure always turns to the cursor (also standing, walking back or sideways)
     const turnTo = this.aim && !this.frozen && !this.blocked ? fwd : moving ? wish : null;
     if (this.strafe) {
-      if (!this.frozen) this.yaw = turnToward(this.yaw, Math.atan2(fwd.x, fwd.z), dt); // fwd = camera forward
+      if (!this.frozen) this.yaw = turnToward(this.yaw, Math.atan2(fwd.x, fwd.z), dt); // fwd = look forward
     } else if (turnTo) {
       const target = Math.atan2(turnTo.x, turnTo.z);
       let d = target - this.yaw;
