@@ -177,6 +177,10 @@ export class Lighting {
   shadowColor: N;
   coreShadowEdgeLow: N = uniform(float(-0.25));
   coreShadowEdgeHigh: N = uniform(float(1));
+  // Our addition (user 05.12., test): the sun turns with the camera by the angle the view is turned away from his
+  // default, so light and camera keep his relation from every side. ?sun=fest keeps the fixed sun for comparison.
+  followView = new URLSearchParams(location.search).get('sun') !== 'fest';
+  static readonly VIEW_THETA = Math.PI * 0.25; // his default camera theta (View.spherical.theta)
 
   constructor() {
     const area = F.view.optimalArea;
@@ -206,7 +210,8 @@ export class Lighting {
   update(): void {
     const progressOffset = 9 / 16;
     const p = F.day.progress;
-    this.spherical.theta = this.theta + Math.sin(-(p + progressOffset) * Math.PI * 2) * this.thetaAmplitude;
+    const turned = this.followView ? F.view.spherical.theta - Lighting.VIEW_THETA : 0;
+    this.spherical.theta = this.theta + Math.sin(-(p + progressOffset) * Math.PI * 2) * this.thetaAmplitude + turned;
     this.spherical.phi = this.phi + Math.cos(-(p + progressOffset) * Math.PI * 2) * 0.5 * this.phiAmplitude;
     this.direction.setFromSpherical(this.spherical).normalize();
     const at = F.view.optimalArea.position;

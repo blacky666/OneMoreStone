@@ -14,7 +14,9 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   biegt sich von bis zu 4 Spielern weg (Radius und Stärke TESTWERT), Nebel weicht beim Rauszoomen zurück
   (`Fog.zoomCompensation`), Laternen tragbar mit Lichtkreisen in der Nacht (`lanternLights` in
   `src/folio/material.ts`, bis 16, Radius/Farbe/Stärke TESTWERT), Splitter und Funken beim Hackenschlag
-  (`Effects.hit`, ausgelöst bei `Player.onImpact`).
+  (`Effects.hit`, ausgelöst bei `Player.onImpact`). Sonne dreht mit der Kamera mit (Nutzer 05.12., Test): Licht steht von jeder
+  Blickrichtung so zur Kamera wie bei ihm, sonst sieht man bei gedrehter Kamera nur Schattenseiten ohne Details;
+  `?sun=fest` zeigt zum Vergleich die feste Sonne.
 - Vorbild live: https://bruno-simon.com/ (Link mit Quelle im README).
 - `tools/blender/build_models.py`: Figur, Hacke, Stein, Fels; eingefärbt nur über seine Palette (UV auf die
   Zellmitte, u = (4i + 2) / 128).

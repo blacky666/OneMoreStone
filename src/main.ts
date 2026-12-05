@@ -245,7 +245,7 @@ async function main(): Promise<void> {
   const { code, isHost } = roomFromUrl();
   const cheatsOn = await cheatsEnabled(location.search);
   const cheatCode = new URLSearchParams(location.search).get(CHEAT_PARAM);
-  const keep = `${location.search.match(/[?&]day=[^&]*/)?.[0].replace('?', '&') ?? ''}${cheatsOn && cheatCode ? `&${CHEAT_PARAM}=${encodeURIComponent(cheatCode)}` : ''}`;
+  const keep = `${['day', 'sun'].map((k) => location.search.match(new RegExp(`[?&]${k}=[^&]*`))?.[0].replace('?', '&') ?? '').join('')}${cheatsOn && cheatCode ? `&${CHEAT_PARAM}=${encodeURIComponent(cheatCode)}` : ''}`;
   if (isHost) history.replaceState(null, '', `?room=${code}&host${keep}`);
   const net = new Net(code, isHost);
   const others = new Map<string, { fig: FigureParts; pose: Pose; walk: number }>();
