@@ -427,12 +427,13 @@ async function main(): Promise<void> {
   // chose from), in the middle of the screen, the camera looks at it from the front; smithy and blueprint out of sight.
   // "Spielen" brings back the figure's place, look direction, camera and zoom.
   const TITLE_SPOT = { x: 5.15, z: -20.73, yaw: -2.471 };
-  let back: { feet: THREE.Vector3; yaw: number; lookYaw: number; theta: number; zoom: number } | null = null;
+  let back: { feet: THREE.Vector3; yaw: number; lookYaw: number; theta: number; zoom: number; ahead: number } | null = null;
   let menuTime = 0; // s in the menu, drives the greeting
   const TITLE_ZOOM = 0.75; // zoom ratio of the title view (1 = fully in; user 05.12.: "ein wenig rauszoomen"), TESTWERT
   const menuView = (on: boolean): void => {
     if (on && !back) {
-      back = { feet: player.feet.clone(), yaw: player.yaw, lookYaw: player.lookYaw, theta: F.view.spherical.theta, zoom: F.view.zoom.baseRatio };
+      back = { feet: player.feet.clone(), yaw: player.yaw, lookYaw: player.lookYaw, theta: F.view.spherical.theta, zoom: F.view.zoom.baseRatio, ahead: F.view.zoomAhead };
+      F.view.zoomAhead = 0; // the title view keeps the figure in the middle
       player.feet.set(TITLE_SPOT.x, player.feet.y, TITLE_SPOT.z);
       player.yaw = TITLE_SPOT.yaw;
       player.lookYaw = TITLE_SPOT.yaw + Math.PI; // the figure looks along yaw
@@ -445,6 +446,7 @@ async function main(): Promise<void> {
       player.lookYaw = back.lookYaw;
       F.view.spherical.theta = back.theta;
       F.view.zoom.baseRatio = F.view.zoom.smoothedRatio = back.zoom;
+      F.view.zoomAhead = back.ahead;
       back = null;
     } else return;
     F.view.snap(player.feet);
@@ -791,6 +793,7 @@ async function main(): Promise<void> {
     camera: () => F.view.camera, // test hook
     ground: (x: number, z: number) => ({ depth: world.depthAt(x, z), bridge: world.bridgeAt(x, z) }), // test hook
     turn: (rad: number) => (F.view.spherical.theta += rad), // test hook: turn the camera only (as the middle button)
+    viewAhead: (m: number) => (F.view.zoomAhead = m), // test hook: look-ahead at full zoom
     look: (rad: number) => {
       // test hook: mouse turning (camera and figure)
       F.view.spherical.theta += rad;
@@ -838,7 +841,7 @@ async function main(): Promise<void> {
     grassPush: (s: number) => (world.grass.pushStrength.value = s),
     pilePos: () => ({ x: quarryPile.position.x, z: quarryPile.position.z }),
     nature: () => ({ bushes: world.bushSpots.slice(0, 40), flowers: world.flowerSpots.slice(0, 20) }),
-    music: () => ({ mode: music.mode, position: music.position, playing: music.playing, muted: music.muted, paused: music.paused, track: music.track }),
+    music: () => ({ mode: music.mode, position: music.position, levels: music.levels, playing: music.playing, muted: music.muted, paused: music.paused, track: music.track }),
     musicEnd: (left = 1) => music.seekToEnd(left),
     cheat: (command: CheatCommand, value = 0) => runCheat(command, value),
     speed: () => gameSpeed,

@@ -11,6 +11,7 @@ const TRACK_KEY = 'onemorestone-track';
 const FADE_OUT = 3; // seconds, TESTWERT
 const VOLUME = 0.6; // TESTWERT
 const MENU_FADE = 1; // seconds the track fades out when the menu opens, TESTWERT
+const RESUME_FADE = 2.5; // seconds the track fades back in and the loop out on "Weiter" (user 05.12.: was too hard), TESTWERT
 const LOOP_VOLUME = 0.4; // menu loop "leise im Hintergrund" (user 05.12.): share of the music volume, TESTWERT
 // The menu loop's mp3 starts with the encoder delay (ffprobe start_time 0.023021 s); the music itself is 64.000 s.
 // Web Audio loops a decoded buffer sample-exact, an <audio loop> leaves a gap.
@@ -40,6 +41,7 @@ export class TitleMusic {
   private volume = VOLUME;
   private titleFade = 1;
   private bgmFade = 1;
+  private loopFade = 1;
   private fadeToken = 0; // a new fade or mode change cancels the running fade
   track = wrapTrack(Number(localStorage.getItem(TRACK_KEY)) || 0);
   muted = localStorage.getItem(MUTE_KEY) === '1';
@@ -104,6 +106,21 @@ export class TitleMusic {
     if (this.current === 'game') return;
     const from = this.current;
     this.current = 'game';
+    if (from === 'menu') {
+      // the track fades back in where it stopped while the loop fades out
+      this.bgmFade = 0;
+      this.applyVolume();
+      this.tryPlay();
+      this.fade(RESUME_FADE, (k) => {
+        this.bgmFade = 1 - k;
+        this.loopFade = k;
+      }, () => {
+        this.stopLoop();
+        this.loopFade = 1;
+      });
+      this.render();
+      return;
+    }
     this.stopLoop();
     this.bgmFade = 1;
     if (from === 'title' && this.started && !this.muted && !this.title.paused) {
@@ -126,9 +143,11 @@ export class TitleMusic {
     if (this.current !== 'game') return;
     this.current = 'menu';
     this.fadeToken++;
+    this.loopFade = 1;
     this.title.pause();
     this.titleFade = 1;
-    this.fade(MENU_FADE, (k) => (this.bgmFade = k), () => {
+    const level = this.bgmFade; // from where a running fade-in got to
+    this.fade(MENU_FADE, (k) => (this.bgmFade = level * k), () => {
       this.bgm.pause();
       this.bgmFade = 1;
     });
@@ -156,7 +175,7 @@ export class TitleMusic {
   private applyVolume(): void {
     this.bgm.volume = this.volume * this.bgmFade;
     this.title.volume = this.volume * this.titleFade;
-    if (this.loopGain) this.loopGain.gain.value = this.volume * LOOP_VOLUME;
+    if (this.loopGain) this.loopGain.gain.value = this.volume * LOOP_VOLUME * this.loopFade;
   }
 
   private stopLoop(): void {
@@ -222,6 +241,11 @@ export class TitleMusic {
   // test hook: jump to `left` seconds before the end of the current background track
   seekToEnd(left: number): void {
     if (this.bgm.duration) this.bgm.currentTime = Math.max(0, this.bgm.duration - left);
+  }
+
+  // test hook: current volumes of the background track and the menu loop
+  get levels(): { track: number; loop: number } {
+    return { track: this.bgm.volume, loop: this.loopGain?.gain.value ?? 0 };
   }
 
   // test hook: playback position of the background track

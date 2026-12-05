@@ -68,7 +68,10 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   bisher nur beim Beitreten abgeglichen (offen).
 - Zoom-Neigung (`View.zoomTilt` in `src/folio/core.ts`, unsere Ergänzung zu folio): voll herausgezoomt bleibt folios
   Winkel (gemessen 34,2° über der Figur), voll hineingezoomt 10° flacher (24,2°, Nutzer 05.12.: „lass uns mal 10 grad
-  weniger“ – Probewert), dazwischen linear über `zoom.smoothedRatio`.
+  weniger“ – Probewert), dazwischen linear über `zoom.smoothedRatio`. Hineingezoomt zielt die Kamera bis zu 4 m vor die
+  Figur (`View.zoomAhead`, TESTWERT), damit sie in der unteren Bildhälfte sitzt (Nutzer 05.12.: war zu weit oben).
+  Gemessen voll hineingezoomt (Anteil der Bildhöhe von oben): ohne Vorausblick Kopf 0,23 / Füße 0,50, mit 4 m 0,48 / 0,83.
+  Im Titelbild ist der Vorausblick aus (Figur mittig).
 - Menü (`src/ui/menu.ts`, Einstellungen `src/game/settings.ts`, Vorbild Unreal-OMS SOMSMainMenu/SOMSPauseMenu/
   SOMSSettingsPanel): Hauptmenü als Spalte links über der laufenden Szene (Spielen/Weiterspielen, Neues Spiel – nur mit
   Spielstand –, Spiel hosten, Beitreten per Code oder Link, Einstellungen, Credits; kein „Beenden“, ein Browser-Tab lässt
@@ -78,7 +81,8 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   muss dort bleiben) und unter Einstellungen → Steuerung.
 - Musik (Nutzer 05.12.): Startmenü = Titelsong; im Spiel die 15 Stücke; Menü im Spiel (Pause/Hauptmenü) = Stück blendet
   aus (1 s, TESTWERT) und pausiert, die Menü-Schleife `public/audio/menu.mp3` läuft leise (40 % der Musiklautstärke,
-  TESTWERT); zurück im Spiel läuft das Stück an derselben Stelle weiter. Die Schleife läuft über Web Audio mit
+  TESTWERT); bei „Weiter“ blendet das Stück an derselben Stelle in 2,5 s wieder ein und die Schleife aus (TESTWERT,
+  Nutzer 05.12.: sofortiger Einsatz war zu hart). Die Schleife läuft über Web Audio mit
   Schleifenpunkten (das mp3 hat 0,023021 s Encoder-Vorlauf, Musik 64,000 s) – `<audio loop>` ließe eine Lücke. Der
   AudioContext wird schon beim Splash-Klick geöffnet, weil die Pause per Esc ohne Klick aufgeht.
 - Titelbild (Nutzer 05.12., Stelle 2 aus drei Vorschlägen): im Menü steht die Figur in der Wiese beim Laternenpfahl am

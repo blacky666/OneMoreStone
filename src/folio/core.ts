@@ -325,6 +325,9 @@ export class View {
   // Our addition (user 05.12.): zooming in tilts the camera flatter to see further ahead; fully zoomed out keeps his angle,
   // fully zoomed in is this much flatter (user: "lass uns mal 10 grad weniger", a value to try).
   zoomTilt = (10 * Math.PI) / 180;
+  // Zoomed in, the camera aims this far ahead of the figure (m at full zoom, scaled by the zoom ratio), so the figure sits
+  // in the lower half of the picture (user 05.12.: fully zoomed in it was too high).
+  zoomAhead = 4; // TESTWERT, measured: head at 0.48 and feet at 0.83 of the picture height (0 m: 0.23 / 0.50)
   ratioOverflow = 0;
   camera: THREE.PerspectiveCamera;
   focus = { position: new THREE.Vector3(), smoothed: new THREE.Vector3() };
@@ -424,9 +427,13 @@ export class View {
     this.spherical.radius.current = lerp(this.spherical.radius.edges.min, radiusMax, 1 - this.zoom.smoothedRatio);
     const phi = this.spherical.phi + this.zoomTilt * this.zoom.smoothedRatio; // ratio 0 = fully out, 1 = fully in
     this.spherical.offset.setFromSphericalCoords(this.spherical.radius.current, phi, this.spherical.theta);
-    this.camera.position.copy(this.focus.smoothed).add(this.spherical.offset);
+    const ahead = this.zoomAhead * this.zoom.smoothedRatio;
+    const look = this.focus.smoothed.clone();
+    look.x -= Math.sin(this.spherical.theta) * ahead;
+    look.z -= Math.cos(this.spherical.theta) * ahead;
+    this.camera.position.copy(look).add(this.spherical.offset);
     this.camera.rotation.set(0, 0, 0);
-    this.camera.lookAt(this.focus.smoothed);
+    this.camera.lookAt(look);
     this.camera.updateMatrixWorld();
     this.optimalArea.position.copy(this.optimalArea.basePosition).add(new THREE.Vector3(this.focus.smoothed.x, 0, this.focus.smoothed.z));
   }
