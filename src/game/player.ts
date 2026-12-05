@@ -31,12 +31,13 @@ const wristQ = new THREE.Quaternion();
 const ease = (x: number): number => x * x * (3 - 2 * x); // smoothstep
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 // The pick is in the right hand; the free left arm only swings along a little (user 05.12.: 20 %).
-// Mouse steering (user 05.12., test; like folio-2025's pointer "nipple"): holding the left button where it does no
-// work walks the figure towards the ground point under the cursor. Stops within STEER_STOP m of it.
-export const STEER_STOP = 0.5; // m, TESTWERT
-export function steerWish(feet: THREE.Vector3, target: THREE.Vector3): THREE.Vector3 | null {
-  const d = new THREE.Vector3(target.x - feet.x, 0, target.z - feet.z);
-  return d.length() < STEER_STOP ? null : d.normalize();
+// Mouse aiming (user 05.12., test): the figure looks at the ground point under the cursor; WASD move relative to that
+// direction (W towards the cursor, S back, A/D sideways). With the cursor on the figure the current facing is kept.
+export const AIM_MIN = 0.6; // m, TESTWERT
+export function aimAxes(feet: THREE.Vector3, aim: THREE.Vector3, yaw: number): { fwd: THREE.Vector3; right: THREE.Vector3 } {
+  const d = new THREE.Vector3(aim.x - feet.x, 0, aim.z - feet.z);
+  const fwd = d.length() < AIM_MIN ? new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)) : d.normalize();
+  return { fwd, right: new THREE.Vector3(-fwd.z, 0, fwd.x) };
 }
 
 export const FREE_ARM = 0.2;
@@ -95,7 +96,7 @@ export class Player {
   climbing = false;
   frozen = false;
   blocked = false; // a window is open: no walking
-  steer: THREE.Vector3 | null = null; // ground point to walk to while the left button steers (keys win)
+  aim: THREE.Vector3 | null = null; // ground point under the cursor: the figure looks there, WASD move relative to it
   moveSpeed: number = TUNING.moveSpeed;
   climbSpeed: number = TUNING.climbSpeed;
   private walk = 0;
@@ -158,18 +159,20 @@ export class Player {
   update(dt: number, boxes: Box[], circles: Obstacle[], ladders: Ladder[]): void {
     const theta = this.cameraTheta();
     // camera looks along -(sin θ, cos θ); right = (cos θ, -sin θ)
-    const fwd = new THREE.Vector3(-Math.sin(theta), 0, -Math.cos(theta));
-    const right = new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta));
+    let fwd = new THREE.Vector3(-Math.sin(theta), 0, -Math.cos(theta));
+    let right = new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta));
+    if (this.aim) ({ fwd, right } = aimAxes(this.feet, this.aim, this.yaw));
     const wish = new THREE.Vector3();
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) wish.add(fwd);
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) wish.sub(fwd);
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) wish.add(right);
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) wish.sub(right);
-    if (wish.lengthSq() === 0 && this.steer) wish.copy(steerWish(this.feet, this.steer) ?? wish);
     const moving = wish.lengthSq() > 0 && !this.frozen && !this.blocked;
-    if (moving) {
-      wish.normalize();
-      const target = Math.atan2(wish.x, wish.z);
+    if (moving) wish.normalize();
+    // with mouse aiming the figure always turns to the cursor (also standing, walking back or sideways)
+    const turnTo = this.aim && !this.frozen && !this.blocked ? fwd : moving ? wish : null;
+    if (turnTo) {
+      const target = Math.atan2(turnTo.x, turnTo.z);
       let d = target - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.yaw += d * Math.min(1, dt * 12);

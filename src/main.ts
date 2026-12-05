@@ -236,10 +236,8 @@ async function main(): Promise<void> {
   let holdSlot = -1;
   let holdTime = 0;
   let mouseDown = false;
-  // What the current left-button press does, decided when it starts: work (mine, place) or steer the figure.
-  let pressMode: 'work' | 'steer' | null = null;
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const steerPoint = new THREE.Vector3();
+  const aimPoint = new THREE.Vector3();
   const marks = milestones(site.state.total);
   const cursor = new THREE.Vector2(0, 0);
   const raycaster = new THREE.Raycaster();
@@ -664,15 +662,12 @@ async function main(): Promise<void> {
     swingTimer -= dt;
     let hint = '';
     const target = carried > 0 ? site.findTargetFromCursor(raycaster.ray.origin, raycaster.ray.direction, player.chest) : -1;
-    const canMine = heldLantern < 0 && nearRock() && carried === 0 && quarryPile.count + pendingPile < quarryPile.capacity;
-    if (!mouseDown) pressMode = null;
-    else if (pressMode === null) pressMode = target >= 0 || canMine ? 'work' : 'steer';
-    const workDown = mouseDown && pressMode === 'work';
+    // mouse aiming: the figure looks at the ground point under the cursor (on its own height)
     groundPlane.constant = -player.feet.y;
-    player.steer = pressMode === 'steer' && raycaster.ray.intersectPlane(groundPlane, steerPoint) ? steerPoint : null;
+    player.aim = started && raycaster.ray.intersectPlane(groundPlane, aimPoint) ? aimPoint : null;
     if (target >= 0) {
       hint = 'Halten: Stein setzen';
-      if (workDown) {
+      if (mouseDown) {
         player.face(site.centers[target]);
         if (holdSlot !== target) {
           holdSlot = target;
@@ -707,7 +702,7 @@ async function main(): Promise<void> {
         hint = `Haufen voll${pickHint || ' – Steine am Haufen aufheben'}`;
       } else {
         hint = `Klicken: abbauen (${hits}/${team.stat('hits')})${pickHint}`;
-        if (workDown && swingTimer <= 0) {
+        if (mouseDown && swingTimer <= 0) {
           swingTimer = TUNING.swingCooldown;
           player.face(quarry);
           player.swingPick();
