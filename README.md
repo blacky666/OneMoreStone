@@ -17,7 +17,7 @@ three.js (WebGPU), Vite, TypeScript. Vorgaben und Daten: `docs/VORGABEN.md`. Der
 - Leitern erscheinen, sobald die Mauer Augenhöhe erreicht; zur Leiter laufen klettert.
 - Kleine Laternen: E nimmt sie auf, E stellt sie woanders ab. Nachts leuchten sie ihre Umgebung aus.
 - Koop ohne eigenen Server (wie cozyGame): WebRTC über [Trystero](https://github.com/dmotz/trystero), der Browser des
-  Gastgebers entscheidet. Raumcode bzw. Einladungslink oben rechts. Jeder Mitspieler hat eine eigene Kittelfarbe.
+  Gastgebers entscheidet. Raumcode und Einladungslink im Mehrspieler-Fenster (Symbol oben rechts, Zahl = Spieler im Raum). Jeder Mitspieler hat eine eigene Kittelfarbe.
 - Tageszyklus wie bei folio-2025 (4 Minuten, an die Uhrzeit gekoppelt); `?day=0.05` hält eine Tageszeit fest.
 
 ## Grafik: folio-2025 von Bruno Simon

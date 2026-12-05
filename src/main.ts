@@ -276,11 +276,27 @@ async function main(): Promise<void> {
     milestone: document.getElementById('milestone')!,
     hint: document.getElementById('hint')!,
     ring: document.getElementById('ring')!,
-    room: document.getElementById('room')!,
   };
   const link = `${location.origin}${location.pathname}?room=${code}`;
-  ui.room.innerHTML = `Raum <b>${code}</b> ${isHost ? '(Gastgeber)' : '(Gast)'}<br><span id="peers">allein</span><br><button id="copy">Einladungslink kopieren</button>`;
-  document.getElementById('copy')!.addEventListener('click', () => navigator.clipboard?.writeText(link));
+  // Multiplayer window: icon top right opens it (user 05.12.: room info was too prominent).
+  const mp = document.getElementById('mp')!;
+  const mpBadge = document.getElementById('mpBadge')!;
+  const mpPeers = document.getElementById('mpPeers')!;
+  document.getElementById('mpCode')!.textContent = code;
+  document.getElementById('mpRole')!.textContent = isHost ? 'Du bist Gastgeber' : 'Du bist Gast';
+  const setMp = (open: boolean) => mp.classList.toggle('open', open);
+  document.getElementById('mpBtn')!.addEventListener('click', () => setMp(!mp.classList.contains('open')));
+  document.getElementById('mpClose')!.addEventListener('click', () => setMp(false));
+  mp.addEventListener('click', (e) => e.target === mp && setMp(false));
+  // keep clicks, drags and wheel inside the window away from the game camera
+  for (const t of ['pointerdown', 'mousedown', 'wheel'] as const) mp.addEventListener(t, (e) => e.stopPropagation());
+  window.addEventListener('keydown', (e) => e.code === 'Escape' && setMp(false));
+  const copyBtn = document.getElementById('copy')!;
+  copyBtn.addEventListener('click', () => {
+    navigator.clipboard?.writeText(link);
+    copyBtn.textContent = 'Link kopiert';
+    setTimeout(() => (copyBtn.textContent = 'Einladungslink kopieren'), 1500);
+  });
 
   const nearRock = (): boolean => Math.hypot(player.feet.x - quarry.x, player.feet.z - quarry.z) < 1.5 + TUNING.reach;
 
@@ -465,8 +481,9 @@ async function main(): Promise<void> {
     ui.ring.style.mask = 'radial-gradient(circle, transparent 15px, #000 16px)';
     ui.ring.style.left = `${(cursor.x * 0.5 + 0.5) * innerWidth}px`;
     ui.ring.style.top = `${(-cursor.y * 0.5 + 0.5) * innerHeight}px`;
-    const peers = document.getElementById('peers');
-    if (peers) peers.textContent = others.size === 0 ? 'allein' : `${others.size + 1} Spieler`;
+    mpPeers.textContent = others.size === 0 ? 'Noch allein im Raum' : `${others.size + 1} Spieler im Raum`;
+    mpBadge.textContent = `${others.size + 1}`;
+    mpBadge.style.display = others.size > 0 ? 'block' : 'none';
 
     if (closeup) {
       F.view.camera.position.copy(closeup[0]);

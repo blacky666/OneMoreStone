@@ -17,12 +17,35 @@
       .ring { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; }
       .experience { cursor: crosshair; }
       .hint { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-weight: 800; font-size: 17px; white-space: nowrap; }
-      .room { position: absolute; top: 16px; right: 20px; text-align: right; pointer-events: auto; }
-      .room button { font: inherit; font-weight: 800; border: 0; border-radius: 10px; padding: 6px 12px; background: #fff; color: #5b3fd6; cursor: pointer; margin-top: 6px; }
-      .start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #fff;
+      .mp-btn { position: absolute; top: 16px; right: 20px; pointer-events: auto; width: 48px; height: 48px; border: 0; border-radius: 14px;
+                background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); cursor: pointer; display: grid; place-items: center; padding: 0; }
+      .mp-btn:hover { background: rgba(70, 40, 140, .5); }
+      .mp-btn svg { width: 28px; height: 28px; fill: #fff; filter: drop-shadow(0 2px 0 rgba(60, 30, 120, .45)); }
+      .mp-btn .badge { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; border-radius: 10px; background: #ffd166;
+                       color: #4a2fa8; font-size: 13px; font-weight: 800; line-height: 20px; text-shadow: none; display: none; }
+      .modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(40, 20, 90, .35);
+               pointer-events: auto; color: #fff; }
+      .modal.open { display: flex; }
+      .panel { position: relative; width: min(420px, 90vw); background: rgba(70, 40, 140, .78); backdrop-filter: blur(8px); border-radius: 20px;
+               padding: 22px 26px 24px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); box-shadow: 0 10px 40px rgba(30, 10, 80, .35); }
+      .panel h2 { font-family: 'Amatic SC', cursive; font-size: 44px; margin: 0 0 8px; line-height: 1; }
+      .panel .close { position: absolute; top: 12px; right: 14px; border: 0; background: none; color: #fff; font-size: 28px; cursor: pointer; line-height: 1; }
+      .panel .code { font-size: 34px; font-weight: 800; letter-spacing: 4px; }
+      .panel p { margin: 6px 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
+      .panel .copy { font: inherit; font-size: 17px; font-weight: 800; border: 0; border-radius: 12px; padding: 10px 16px; background: #fff;
+                     color: #5b3fd6; cursor: pointer; margin-top: 12px; width: 100%; text-shadow: none; }
+      .start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff;
                background: linear-gradient(180deg, rgba(120,90,255,.35), rgba(80,200,255,.25)); cursor: pointer; text-align: center; }
-      .start h1 { font-family: 'Amatic SC', cursive; font-size: 84px; margin: 0; text-shadow: 0 4px 0 rgba(60, 30, 120, .45); }
-      .start p { margin: 0; font-weight: 800; font-size: 19px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
+      .start h1 { font-family: 'Amatic SC', cursive; font-size: 96px; margin: 0; line-height: 1; text-shadow: 0 4px 0 rgba(60, 30, 120, .45); }
+      .start .play { font-weight: 800; font-size: 24px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
+      .controls { display: grid; grid-template-columns: auto auto; gap: 12px 22px; align-items: center; text-align: left; margin-top: 8px;
+                  background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); border-radius: 20px; padding: 22px 30px; }
+      .controls .keys { text-align: right; white-space: nowrap; }
+      .controls .what { font-weight: 600; font-size: 20px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
+      .controls .what small { display: block; font-size: 16px; opacity: .85; }
+      kbd { display: inline-block; min-width: 30px; padding: 4px 10px; margin: 0 2px; border-radius: 9px; background: #fff; color: #4a2fa8;
+            font: 800 17px Nunito, sans-serif; text-align: center; box-shadow: 0 3px 0 rgba(60, 30, 120, .45); }
+      .controls .or { font-weight: 600; font-size: 15px; opacity: .85; margin: 0 4px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
     </style>
   </head>
   <body>
@@ -33,14 +56,38 @@
         <div class="chip">Steine<br /><span id="carry">0 / 3</span></div>
         <div class="chip">Meisterrolle in<br /><span id="milestone">30</span></div>
       </div>
-      <div class="room chip" id="room"></div>
+      <button class="mp-btn" id="mpBtn" title="Mehrspieler">
+        <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.6"/><path d="M2 20c0-4 3.1-6.6 7-6.6s7 2.6 7 6.6z"/><circle cx="17" cy="9" r="2.8"/><path d="M17.5 13.6c2.7.3 4.5 2.4 4.5 5.4h-4.4c0-2-.6-3.8-1.9-5.1.6-.2 1.2-.3 1.8-.3z"/></svg>
+        <span class="badge" id="mpBadge"></span>
+      </button>
       <div class="ring" id="ring"></div>
       <div class="hint" id="hint"></div>
     </div>
+    <div class="modal" id="mp">
+      <div class="panel">
+        <button class="close" id="mpClose" title="Schließen">×</button>
+        <h2>Mehrspieler</h2>
+        <p>Raum</p>
+        <div class="code" id="mpCode"></div>
+        <p id="mpRole"></p>
+        <p id="mpPeers">allein</p>
+        <p style="opacity:.85;font-size:15px">Schick den Einladungslink an Freunde, dann bauen sie in deinem Raum mit.</p>
+        <button class="copy" id="copy">Einladungslink kopieren</button>
+      </div>
+    </div>
     <div class="start" id="start">
       <h1>One More Stone</h1>
-      <p>Klicken zum Spielen</p>
-      <p style="font-weight:600;font-size:15px">WASD / Pfeile laufen · Mausrad zoomen · mittlere Maustaste ziehen: Ansicht drehen · am Fels klicken: abbauen (Steine landen auf dem Haufen) · E: Steine aufheben · E an einer Laterne: aufheben / abstellen · auf eine Lücke zeigen und halten: Stein setzen · zur Leiter laufen: klettern</p>
+      <div class="play">Klicken zum Spielen</div>
+      <div class="controls">
+        <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span class="or">oder</span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div><div class="what">Laufen</div>
+        <div class="keys"><kbd>Mausrad</kbd></div><div class="what">Zoomen</div>
+        <div class="keys"><kbd>Mittlere Maustaste</kbd> ziehen</div><div class="what">Ansicht drehen</div>
+        <div class="keys"><kbd>Linksklick</kbd> am Fels</div><div class="what">Abbauen<small>Die Steine landen auf dem Haufen</small></div>
+        <div class="keys"><kbd>E</kbd> am Haufen</div><div class="what">Steine aufheben</div>
+        <div class="keys"><kbd>E</kbd> an einer Laterne</div><div class="what">Laterne aufheben oder abstellen</div>
+        <div class="keys"><kbd>Linksklick</kbd> halten</div><div class="what">Stein setzen<small>Mit der Maus auf eine Lücke zeigen</small></div>
+        <div class="keys">zur Leiter laufen</div><div class="what">Klettern</div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
