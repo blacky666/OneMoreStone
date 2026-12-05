@@ -8,7 +8,7 @@ import { DayCycles, F, Fog, Lighting, Terrain, View, Wind, clamp, createRenderer
 import { Flowers, Leaves, WindLines, weatherWind } from './extras';
 import { LANTERN_MAX, lanternLights, lanternNight, paletteMaterial, updateObject } from './material';
 import { Bushes, Floor, Foliage, Grass, Trees } from './nature';
-import { bushPlacements, flowerClusters, paintTerrain, pebblePlacements, propPlacements, treePlacements, type Placement } from './terrainMap';
+import { LANTERN_SCALE, bushPlacements, flowerClusters, paintTerrain, pebblePlacements, propPlacements, treePlacements, type Placement } from './terrainMap';
 
 const BASE = './folio/';
 
@@ -25,6 +25,7 @@ export interface World {
   foliages: Foliage[];
   trunks: { x: number; z: number; r: number }[];
   lanterns: THREE.Object3D[]; // movable by the player (user 04.12.)
+  benches: THREE.Object3D[];
   gltf: (url: string) => Promise<THREE.Group>;
   update: (dt: number, focus: THREE.Vector3, playerScreen: THREE.Vector2, velocity: THREE.Vector3, pushers?: THREE.Vector3[]) => void;
 }
@@ -144,7 +145,8 @@ export async function createWorld(): Promise<World> {
     });
     for (const p of list) {
       const o = proto.clone();
-      o.position.set(p.x, -box.min.y * proto.scale.y, p.z);
+      o.scale.multiplyScalar(p.scale);
+      o.position.set(p.x, -box.min.y * proto.scale.y * p.scale, p.z);
       o.rotation.y = p.yaw;
       o.traverse((c: any) => {
         if (c.isMesh) {
@@ -157,7 +159,7 @@ export async function createWorld(): Promise<World> {
     }
     return made;
   };
-  const [lanterns] = await Promise.all([
+  const [lanterns, benches] = await Promise.all([
     place('lanterns/lanterns.glb', 'lantern', props.lanterns),
     place('benches/benches.glb', 'bench', props.benches),
     place('fences/fences.glb', 'fence', props.fences),
@@ -177,9 +179,10 @@ export async function createWorld(): Promise<World> {
     trunks: [
       ...trees.map((t) => ({ x: t.x, z: t.z, r: 0.3 * t.scale })),
       // benches and fences: a row of circles along their length (about 2.2 m)
-      ...[...props.benches, ...props.fences].flatMap((p) => [-0.8, 0, 0.8].map((d) => ({ x: p.x + Math.cos(p.yaw) * d, z: p.z - Math.sin(p.yaw) * d, r: 0.35 }))),
+      ...[...props.benches, ...props.fences].flatMap((p) => [-0.8, 0, 0.8].map((d) => ({ x: p.x + Math.cos(p.yaw) * d * p.scale, z: p.z - Math.sin(p.yaw) * d * p.scale, r: 0.35 * p.scale }))),
     ],
     lanterns,
+    benches,
     gltf,
     update(dt, focus, playerScreen, velocity, pushers = [focus]) {
       F.day.update();
@@ -205,7 +208,7 @@ export async function createWorld(): Promise<World> {
         const l = lanterns[i];
         if (l) {
           const wp = l.getWorldPosition(new THREE.Vector3());
-          arr[i].set(wp.x, wp.y + 0.5, wp.z, 1);
+          arr[i].set(wp.x, wp.y + 0.5 * LANTERN_SCALE, wp.z, 1);
         } else arr[i].set(0, -100, 0, 0);
       }
     },

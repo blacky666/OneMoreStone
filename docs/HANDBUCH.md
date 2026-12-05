@@ -26,6 +26,7 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 | Datum | Was | Wert | Quelle |
 |---|---|---|---|
 | 2026-12-04 | Dauerabbau 30 s Maus gehalten (Holzhacke, 8 Schläge) | 6 Steine auf dem Haufen | Playwright `__oms.state()` |
+| 2026-12-05 | Größen neben der 1,8-m-Figur: Laterne vorher 1,23 m hoch, Bank 2,43 m lang / 1,56 m hoch; nachher 0,89 m bzw. 1,80 m / 1,16 m | Faktor 0,72 / 0,74 (TESTWERT nach echten Maßen: Laterne West Elm XL 89 cm, Bank Kompan 180 cm) | `__oms.propSize()` |
 
 ## Lektionen / Fallen
 

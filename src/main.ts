@@ -107,7 +107,7 @@ async function main(): Promise<void> {
 
   // ---- lanterns: the small ones can be picked up (E) and set down elsewhere to light the site (user 04.12.) -----------
   const lanternGround = world.lanterns.map((l) => l.position.y);
-  const lanternCircles: Obstacle[] = world.lanterns.map((l) => ({ x: l.position.x, z: l.position.z, r: 0.45 }));
+  const lanternCircles: Obstacle[] = world.lanterns.map((l) => ({ x: l.position.x, z: l.position.z, r: 0.45 * l.scale.x }));
   circles.push(...lanternCircles);
   let heldLantern = -1;
   const setLantern = (i: number, x: number, z: number, yaw: number): void => {
@@ -115,7 +115,7 @@ async function main(): Promise<void> {
     if (!l) return;
     l.position.set(x, lanternGround[i], z);
     l.rotation.y = yaw;
-    Object.assign(lanternCircles[i], { x, z, r: 0.45 });
+    Object.assign(lanternCircles[i], { x, z, r: 0.45 * l.scale.x });
   };
   const holdLanternAt = (i: number, root: THREE.Vector3, yaw: number): void => {
     const l = world.lanterns[i];
@@ -330,6 +330,17 @@ async function main(): Promise<void> {
     give: (n: number) => (carried = Math.min(TUNING.carryCapacity, carried + n)),
     hold: (down: boolean) => (mouseDown = down),
     lanterns: () => world.lanterns.map((l) => ({ x: l.position.x, z: l.position.z })),
+    propSize: () => {
+      const size = (o: THREE.Object3D): number[] => {
+        const b = new THREE.Box3();
+        o.traverse((c) => {
+          if ((c as THREE.Mesh).isMesh && c.visible) b.expandByObject(c);
+        });
+        const v = b.getSize(new THREE.Vector3());
+        return [v.x, v.y, v.z].map((n) => Math.round(n * 100) / 100);
+      };
+      return { lantern: size(world.lanterns[0]), bench: size(world.benches[0]), figure: size(myFig.root) };
+    },
     grassPush: (s: number) => (world.grass.pushStrength.value = s),
     pilePos: () => ({ x: quarryPile.position.x, z: quarryPile.position.z }),
     state: () => ({ pile: quarryPile.count, theta: F.view.spherical.theta, placed: site.state.count, gold, carried, peers: others.size, isHost, code, day: F.day.progress }),

@@ -186,16 +186,22 @@ export function pebblePlacements(m: TerrainMap): Placement[] {
 }
 
 // Lanterns around the plaza and along the road, benches at the plaza edge, fences beside the road.
+// Prop sizes (user 05.12.: lanterns and benches "a little too big"). His models measured 1.23 m (lantern height) and
+// 2.43 m (bench length) next to our 1.8 m figure. TESTWERT from real sizes: tallest floor lantern 89 cm (West Elm
+// Portside XL), park bench 180 cm long (Kompan NRO213).
+export const LANTERN_SCALE = 0.89 / 1.23;
+export const BENCH_SCALE = 1.8 / 2.43;
+
 export function propPlacements(): { lanterns: Placement[]; benches: Placement[]; fences: Placement[] } {
   const dir = new THREE.Vector2(quarry.x - site.x, quarry.z - site.z).normalize();
   const side = new THREE.Vector2(-dir.y, dir.x);
   const yawAlong = Math.atan2(dir.x, dir.y);
   const lanterns: Placement[] = [];
-  for (const a of [0.9, 2.4, 3.9, 5.4]) lanterns.push({ x: site.x + Math.cos(a) * 9.2, z: site.z + Math.sin(a) * 9.2, yaw: 0, scale: 1 });
-  for (const t of [18, 30]) lanterns.push({ x: site.x + dir.x * t + side.x * 3.2, z: site.z + dir.y * t + side.y * 3.2, yaw: 0, scale: 1 });
+  for (const a of [0.9, 2.4, 3.9, 5.4]) lanterns.push({ x: site.x + Math.cos(a) * 9.2, z: site.z + Math.sin(a) * 9.2, yaw: 0, scale: LANTERN_SCALE });
+  for (const t of [18, 30]) lanterns.push({ x: site.x + dir.x * t + side.x * 3.2, z: site.z + dir.y * t + side.y * 3.2, yaw: 0, scale: LANTERN_SCALE });
   const benches: Placement[] = [
-    { x: site.x + Math.cos(1.6) * 10.5, z: site.z + Math.sin(1.6) * 10.5, yaw: Math.PI - 1.6 - Math.PI / 2, scale: 1 },
-    { x: site.x + Math.cos(4.4) * 10.5, z: site.z + Math.sin(4.4) * 10.5, yaw: Math.PI - 4.4 - Math.PI / 2, scale: 1 },
+    { x: site.x + Math.cos(1.6) * 10.5, z: site.z + Math.sin(1.6) * 10.5, yaw: Math.PI - 1.6 - Math.PI / 2, scale: BENCH_SCALE },
+    { x: site.x + Math.cos(4.4) * 10.5, z: site.z + Math.sin(4.4) * 10.5, yaw: Math.PI - 4.4 - Math.PI / 2, scale: BENCH_SCALE },
   ];
   const fences: Placement[] = [];
   for (let t = 15; t < 34; t += 2.2) fences.push({ x: site.x + dir.x * t - side.x * 3.4, z: site.z + dir.y * t - side.y * 3.4, yaw: yawAlong + Math.PI / 2, scale: 1 });
