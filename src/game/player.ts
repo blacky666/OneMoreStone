@@ -31,6 +31,14 @@ const wristQ = new THREE.Quaternion();
 const ease = (x: number): number => x * x * (3 - 2 * x); // smoothstep
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 // The pick is in the right hand; the free left arm only swings along a little (user 05.12.: 20 %).
+// Mouse steering (user 05.12., test; like folio-2025's pointer "nipple"): holding the left button where it does no
+// work walks the figure towards the ground point under the cursor. Stops within STEER_STOP m of it.
+export const STEER_STOP = 0.5; // m, TESTWERT
+export function steerWish(feet: THREE.Vector3, target: THREE.Vector3): THREE.Vector3 | null {
+  const d = new THREE.Vector3(target.x - feet.x, 0, target.z - feet.z);
+  return d.length() < STEER_STOP ? null : d.normalize();
+}
+
 export const FREE_ARM = 0.2;
 export function strikeArms(p: { arm: number; grip: number }): { pick: { x: number; z: number }; free: { x: number; z: number } } {
   return { pick: { x: p.arm, z: 0.22 * p.grip }, free: { x: p.arm * FREE_ARM, z: -0.08 * p.grip } };
@@ -87,6 +95,7 @@ export class Player {
   climbing = false;
   frozen = false;
   blocked = false; // a window is open: no walking
+  steer: THREE.Vector3 | null = null; // ground point to walk to while the left button steers (keys win)
   moveSpeed: number = TUNING.moveSpeed;
   climbSpeed: number = TUNING.climbSpeed;
   private walk = 0;
@@ -156,6 +165,7 @@ export class Player {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) wish.sub(fwd);
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) wish.add(right);
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) wish.sub(right);
+    if (wish.lengthSq() === 0 && this.steer) wish.copy(steerWish(this.feet, this.steer) ?? wish);
     const moving = wish.lengthSq() > 0 && !this.frozen && !this.blocked;
     if (moving) {
       wish.normalize();

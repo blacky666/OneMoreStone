@@ -35,6 +35,9 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 - Test-Menü (`src/game/cheats.ts`, `src/ui/cheatMenu.ts`): nur mit `?cheat=<Code>` (Code lokal in `work-files/CHEATS.md`, im Repo nur der SHA-256-Hash); Gast schickt Befehle an den
   Gastgeber, nur Hände füllen, Tempo und Hinbringen wirken lokal. FPS-Zähler unten links.
 - Vor dem Klick auf „Klicken zum Spielen“ kein Laufen, Abbauen, E oder F1 (`started` in `src/main.ts`).
+- Lenken mit der Maus (Nutzer 05.12., Test, wie sein Zeiger-„Nipple“): linke Taste halten, wo sie nichts abbaut oder
+  setzt → die Figur läuft zur Bodenstelle unter dem Zeiger (`steerWish`, Stopp 0,5 m TESTWERT). Was ein Druck tut,
+  wird beim Drücken entschieden (`pressMode` in `src/main.ts`); Tasten haben Vorrang.
 - Hackenschwung: die freie linke Hand schwingt 20 % mit (`FREE_ARM`, Nutzer 05.12.).
 - Bauhütte: `tools/blender/build_models.py` → `public/models/workshop.glb`, Platz aus der Unreal-Karte (`MAP.workshop`).
 

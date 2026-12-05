@@ -80,7 +80,8 @@
                border-radius: 14px; background: rgba(70, 40, 140, .55); backdrop-filter: blur(4px); opacity: 0; transition: opacity .4s; white-space: nowrap; }
       .toast.show { opacity: 1; }
       .start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff;
-               background: linear-gradient(180deg, rgba(120,90,255,.35), rgba(80,200,255,.25)); cursor: pointer; text-align: center; }
+               background: linear-gradient(180deg, rgba(120,90,255,.35), rgba(80,200,255,.25)); cursor: pointer; text-align: center;
+               padding-bottom: 34vh; box-sizing: border-box; } /* title above the controls list (bottom left) */
       .start h1 { font-family: 'Amatic SC', cursive; font-size: 96px; margin: 0; line-height: 1; text-shadow: 0 4px 0 rgba(60, 30, 120, .45); }
       .start .play { font-weight: 800; font-size: 24px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
       .start.loading { cursor: progress; }
@@ -187,6 +188,7 @@
       <div class="play">Klicken zum Spielen</div>
       <div class="controls">
         <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><div class="what">Laufen</div>
+        <div class="keys"><kbd>Linksklick</kbd> halten</div><div class="what">Zum Mauszeiger laufen</div>
         <div class="keys"><kbd>Mausrad</kbd></div><div class="what">Zoomen</div>
         <div class="keys"><kbd>Mittlere Maustaste</kbd> ziehen</div><div class="what">Ansicht drehen</div>
         <div class="keys"><kbd>Linksklick</kbd> am Fels</div><div class="what">Abbauen<small>Die Steine landen auf dem Haufen</small></div>
