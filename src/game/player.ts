@@ -178,11 +178,14 @@ export class Player {
   }
 
   update(dt: number, boxes: Box[], circles: Obstacle[], ladders: Ladder[]): void {
-    const theta = this.strafe ? this.lookYaw : this.cameraTheta(); // strafe: the camera may be turned on its own (middle button)
+    const moveKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => this.keys.has(k));
+    // strafe: the middle button turns only the camera, the standing figure keeps its look; walking again takes the
+    // camera direction (user 05.12.: W is always up on the screen, otherwise the control is turned around)
+    if (this.strafe && moveKeys && !this.frozen && !this.blocked) this.lookYaw = this.cameraTheta();
+    const theta = this.strafe ? this.lookYaw : this.cameraTheta();
     // camera looks along -(sin θ, cos θ); right = (cos θ, -sin θ)
     let fwd = new THREE.Vector3(-Math.sin(theta), 0, -Math.cos(theta));
     let right = new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta));
-    const moveKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => this.keys.has(k));
     const axes = this.strafe ? null : this.aimMemory.frame(this.aim ? aimAxes(this.feet, this.aim, this.yaw) : null, moveKeys);
     if (axes) ({ fwd, right } = axes);
     const key = (a: string, b: string): number => (this.keys.has(a) || this.keys.has(b) ? 1 : 0);
