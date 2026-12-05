@@ -11,7 +11,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import seedrandom from 'seedrandom';
 import { F, clamp, lerp, remap, smooth } from './core';
-import { MeshDefaultMaterial } from './material';
+import { MeshDefaultMaterial, water } from './material';
 import { pushAway } from './nature';
 
 type N = any;
@@ -92,7 +92,7 @@ export class Leaves {
     }
     const normalBuffer: N = instancedArray(normalArray, 'vec3').toAttribute();
 
-    const material = new MeshDefaultMaterial({ side: THREE.DoubleSide, colorNode, normalNode: normalWorld, transparent: true });
+    const material = new MeshDefaultMaterial({ side: THREE.DoubleSide, colorNode, normalNode: normalWorld, transparent: true, hasWater: false });
     material.positionNode = Fn(() => {
       materialNormal.assign(modelViewMatrix.mul(vec4(normalBuffer, 0)));
       const leavePosition = positionBuffer.toAttribute();
@@ -136,9 +136,9 @@ export class Leaves {
       velocity.x.addAssign(F.wind.direction.x.mul(windStrength));
       velocity.z.addAssign(F.wind.direction.y.mul(windStrength));
 
-      // Upward fly: in his code this is a plain JS assignment (`velocity.y = ...`) that emits no shader code, so the
-      // leaves never rise. Kept out to behave exactly like his.
-      void upwardMultiplier;
+      // Upward fly (`velocity.y = ...` is a swizzle assignment in TSL: it does emit shader code)
+      const upwardDim = position.y.remapClamp(0, 6, 1, 0);
+      velocity.y = velocity.xz.length().min(2).mul(upwardMultiplier).mul(upwardDim);
 
       // Damping
       const groundDamping = terrainData.b.remapClamp(0.4, 0, waterDamping, defaultDamping);
@@ -146,10 +146,13 @@ export class Leaves {
       const damping = max(groundDamping, inTheAirDamping).mul(this.delta);
       velocity.mulAssign(float(1).sub(damping));
 
-      // Gravity: also a JS-only assignment in his code (no effect). Apply, floor
-      void gravity;
+      // Gravity
+      velocity.y = velocity.y.sub(gravity.mul(weight));
       position.addAssign(velocity.mul(this.delta));
-      position.y.assign(max(position.y, 0.02));
+
+      // Clamp to floor / water
+      const floorY = terrainData.b.remapClamp(0.02, 0.13, 0, water.surfaceElevationUniform).add(0.02);
+      position.y.assign(max(position.y, floorY));
 
       // Loop around the focus
       const halfSize = size.mul(0.5);
@@ -210,7 +213,7 @@ class WindLine {
 
   constructor() {
     const material = new MeshDefaultMaterial({
-      colorNode: color(0xffffff), normalNode: vec3(0, 1, 0), hasCoreShadows: false, hasDropShadows: false, hasLightBounce: false, hasFog: false, transparent: true,
+      colorNode: color(0xffffff), normalNode: vec3(0, 1, 0), hasCoreShadows: false, hasDropShadows: false, hasLightBounce: false, hasFog: false, transparent: true, hasWater: false,
     });
     const tangentNode = vec3(0, 1, -1);
     material.vertexNode = Fn(() => {
@@ -306,7 +309,7 @@ export class Flowers {
     }
     const geometry = mergeGeometries(planes);
     geometry.deleteAttribute('uv');
-    const material = new MeshDefaultMaterial({ side: THREE.DoubleSide, colorNode: uniform(color('#ffffff')) });
+    const material = new MeshDefaultMaterial({ side: THREE.DoubleSide, colorNode: uniform(color('#ffffff')), hasWater: false });
     (material as N).receivedShadowPositionNode = positionLocal.add(F.lighting.directionUniform.mul(uniform(0.25)));
     const instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(matrices.length * 16), 16);
     matrices.forEach((m, i) => m.toArray(instanceMatrix.array, i * 16));

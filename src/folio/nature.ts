@@ -62,7 +62,7 @@ export class Floor {
       return mix(baseColor, slabColor, slab);
     })();
 
-    const material = new MeshDefaultMaterial({ colorNode, normalNode: vec3(0, 1, 0), shadowNode: terrainData.g, hasLightBounce: false });
+    const material = new MeshDefaultMaterial({ colorNode, normalNode: vec3(0, 1, 0), shadowNode: terrainData.g, hasLightBounce: false, hasWater: false });
     material.positionNode = Fn(() => {
       const uvDim = min(min(uv().x, uv().y).mul(20), 1);
       const p = positionLocal;
@@ -137,6 +137,7 @@ export class Grass {
       colorNode: F.terrain.colorNode(terrainData),
       normalNode: vec3(0, 1, 0),
       hasLightBounce: false,
+      hasWater: false,
       shadowNode: tipnessShadowMix,
     });
     material.positionNode = Fn(() => {
@@ -245,7 +246,7 @@ export class Foliage {
       const mixStrength = normalWorld.dot(F.lighting.directionUniform).smoothstep(0, 1);
       return mix(colorANode, colorBNode, mixStrength);
     })();
-    const material = new MeshDefaultMaterial({ colorNode, alphaNode });
+    const material = new MeshDefaultMaterial({ colorNode, alphaNode, hasWater: false });
 
     // Transforms: random roll, facing the camera (re-aimed in update() when the view turns, see facing.ts).
     const towardCamera = F.view.spherical.offset.clone().normalize();

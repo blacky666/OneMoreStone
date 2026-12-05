@@ -29,7 +29,16 @@ export interface DefaultMaterialParameters {
   hasDropShadows?: boolean;
   hasLightBounce?: boolean;
   hasFog?: boolean;
+  hasWater?: boolean;
 }
+
+// Water.js: surface elevation and the thickness of the white line where things cross it.
+export const water = {
+  surfaceElevation: -0.3,
+  depthElevation: -1.5,
+  surfaceElevationUniform: uniform(-0.3),
+  surfaceThicknessUniform: uniform(0.013),
+};
 
 export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial {
   constructor(parameters: DefaultMaterialParameters = {}) {
@@ -42,6 +51,7 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial {
     const hasDropShadows = parameters.hasDropShadows ?? true;
     const hasLightBounce = parameters.hasLightBounce ?? true;
     const hasFog = parameters.hasFog ?? true;
+    const hasWater = parameters.hasWater ?? true;
     const colorNode: N = parameters.colorNode ?? color(0xffffff);
     const normalNode: N = parameters.normalNode ?? normalWorld;
     const alphaNode: N = parameters.alphaNode ?? float(1);
@@ -77,6 +87,13 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial {
         const terrainData = F.terrain.terrainNode(positionWorld.xz);
         const bounceColor = F.terrain.colorNode(terrainData);
         outputColor.assign(mix(outputColor, bounceColor, bounceOrientation.mul(bounceDistance).mul(L.lightBounceMultiplier)));
+      }
+
+      // Water: white line where the surface cuts through
+      if (hasWater) {
+        const nearWaterSurface = positionWorld.y.sub(water.surfaceElevationUniform).abs().greaterThan(water.surfaceThicknessUniform);
+        outputColor.assign(nearWaterSurface.select(outputColor, color('#ffffff')));
+        baseColor.assign(nearWaterSurface.select(baseColor, color('#ffffff')));
       }
 
       // Light

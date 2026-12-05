@@ -41,6 +41,9 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 - Blickrichtung mit der Maus (Nutzer 05.12., Test): WASD laufen relativ zur Kamera. Mit gehaltener linker Maustaste
   dreht sich die Figur zur Bodenstelle unter dem Zeiger (läuft nicht), WASD dann relativ dazu (W dorthin, S zurück,
   A/D seitwärts; `aimAxes`, `Player.aim`). Zeiger näher als 0,6 m (TESTWERT): Richtung bleibt.
+- Wasser (Port von Water.js/WaterSurface.js, `src/folio/water.ts`): Teich `MAP.pond` (Platz und Größe TESTWERT) als
+  Tiefe im Kanal B der Karte, Boden sinkt bis −1,5 m, Oberfläche −0,3 m mit Kräuselwellen und Uferlinie, weiße Linie
+  im Material (`hasWater`). Die Figur folgt dem Ufer hinab und bleibt 5 cm über dem Wasser stehen (`src/game/shore.ts`).
 - Steinbrecher-Geselle (`src/game/helper.ts`, in `src/main.ts` `updateHelper`): erscheint nach dem Kauf, Platz und
   Schlagtakt TESTWERT. Läuft in jedem Browser mit dem gemeinsamen Upgrade-Stand; der Steinhaufen selbst wird im Koop
   bisher nur beim Beitreten abgeglichen (offen).
@@ -66,5 +69,6 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 | W7 | Feilschen (+25 % Gold) wirkte auf Fundamentsteinen nicht | Gold pro Stein wurde gerundet: 1 × 1,25 → 1 | Kasse mit Nachkommastellen, nur die Anzeige rundet; Effekte von Upgrades immer am kleinsten Fall prüfen | 05.12. |
 | W8 | Büsche wirkten beim Durchlaufen „verzerrt, gemorpht“ | Jede Blattecke einzeln verschoben, die Blätter wurden gestreckt | Blätter als Ganzes verschieben (Versatz aus der Blattmitte); eigene Instanzierung aus einem Puffer, weil WebGPU nur 8 Vertex-Puffer erlaubt | 05.12. |
 | W9 | Bauhütte von der offenen Längsseite nicht betretbar, nur seitlich | Kollisionskreise von Rückwand und Werkbank mit falschem Vorzeichen (Blender y → glTF −z doppelt gedreht): die Wand stand unsichtbar vorne | Kreise in `src/game/workshop.ts` mit Test (Front frei, Rückwand zu); Kollision immer im Spiel ablaufen | 05.12. |
+| W11 | Laub flog nie auf und lag über dem Teich in der Luft | Port nahm an, `velocity.y = …` sei bei ihm ein reiner JS-Befehl ohne Wirkung; in three.js ist das eine Swizzle-Zuweisung, die Shader-Code erzeugt | Seine Zeilen 1:1 übernommen (Auftrieb, Schwerkraft, Boden/Wasser-Klemme); Annahmen über „wirkungslosen“ Code im Vorbild in der Bibliothek nachprüfen | 05.12. |
 | W10 | Bäume und Büsche verloren beim Drehen der Kamera alle Blätter, nach 180° zurück waren sie wieder da | Blattebenen sind bei folio fest zum Standard-Kamerawinkel gedreht (seine Kamera dreht nie); bei gedrehter Kamera zeigen ihre Rückseiten zur Kamera und werden nicht gezeichnet | Blätter in `Foliage.update` nach der aktuellen Kamerarichtung ausrichten (`src/folio/facing.ts`); bei jeder eigenen Abweichung (Kameradrehung) prüfen, welche seiner Annahmen sie bricht | 05.12. |
 | W6 | Pages-Deploy: „No artifacts named github-pages were found“, obwohl der Upload grün war | Vorübergehender Fehler bei GitHub (gleiche Konfiguration lief davor und danach) | Leeren Commit pushen, nicht neu starten | 04.12. |

@@ -28,5 +28,6 @@ export const MAP = {
   quarry: { x: 40, z: 18 },
   start: { x: -9, z: 0 },
   workshop: { x: -18, z: -16 }, // Unreal L_Valley WORKSHOP (-1800, 1600) cm; web z = -Unreal y
+  pond: { x: -8, z: -26, rx: 8, rz: 5.5, angle: 0.5 }, // user 05.12. "Wasser"; spot and size TESTWERT
 
 } as const;

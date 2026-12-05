@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { DayCycles, F, Fog, Lighting, Terrain, View, Wind, clamp, createRenderer, makePipeline, remap, setNoises } from './core';
 import { Flowers, Leaves, WindLines, weatherWind } from './extras';
+import { WaterSurface } from './water';
 import { LANTERN_MAX, lanternLights, lanternNight, paletteMaterial, updateObject } from './material';
 import { Bushes, Floor, Foliage, Grass, Trees, setPushers } from './nature';
 import { LANTERN_SCALE, bushPlacements, flowerClusters, paintTerrain, pebblePlacements, propPlacements, treePlacements, type Placement } from './terrainMap';
@@ -23,6 +24,7 @@ export interface World {
   floor: Floor;
   grass: Grass;
   foliages: Foliage[];
+  depthAt: (x: number, z: number) => number; // pond depth 0..1 (shore height for the figure)
   trunks: { x: number; z: number; r: number }[];
   lanterns: THREE.Object3D[]; // movable by the player (user 04.12.)
   benches: THREE.Object3D[];
@@ -92,6 +94,7 @@ export async function createWorld(): Promise<World> {
   F.terrain = new Terrain(map.texture);
 
   const floor = new Floor();
+  const waterSurface = new WaterSurface();
   const grass = new Grass();
   const bushesList = (): Placement[] => bushPlacements(map, [...oakSpots, ...cherrySpots, ...birchSpots]);
   const oakSpots = treePlacements(map, 'oak', 26, 10, 55);
@@ -190,6 +193,7 @@ export async function createWorld(): Promise<World> {
     bushSpots,
     flowerSpots,
     gltf,
+    depthAt: map.depthAt,
     update(dt, focus, playerScreen, velocity, pushers = [focus]) {
       F.day.update();
       F.wind.strength.value = clamp(remap(weatherWind(), 0, 1, 0.1, 1), 0.1, 1);
@@ -198,6 +202,7 @@ export async function createWorld(): Promise<World> {
       F.fog.update();
       F.wind.update(dt);
       floor.update();
+      waterSurface.update();
       setPushers(pushers);
       grass.update();
       for (const t of [oak, cherry, birch]) t.leaves.update(playerScreen);

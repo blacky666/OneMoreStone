@@ -22,11 +22,13 @@ const site = MAP.site;
 const quarry = MAP.quarry;
 const start = MAP.start;
 const workshop = MAP.workshop;
+const pond = MAP.pond;
 
 export interface TerrainMap {
   texture: THREE.Texture;
   grassAt: (x: number, z: number) => number; // 0..1 (unblurred)
   pavedAt: (x: number, z: number) => number;
+  depthAt: (x: number, z: number) => number; // water depth 0..1 as the floor uses it (blurred, bilinear)
 }
 
 // Distance from a point to a segment.
@@ -110,6 +112,25 @@ export function paintTerrain(): TerrainMap {
   l.arc(toPx(quarry.x), toPx(quarry.z), len(4.5), 0, Math.PI * 2);
   l.fill();
 
+  // Pond (B = depth, his terrain.png): a sandy rim, then the depth grows towards the middle.
+  l.save();
+  l.translate(toPx(pond.x), toPx(pond.z));
+  l.rotate(pond.angle);
+  l.scale(1, pond.rz / pond.rx);
+  l.fillStyle = '#000000';
+  l.beginPath();
+  l.arc(0, 0, len(pond.rx + 1.8), 0, Math.PI * 2);
+  l.fill();
+  const depth = l.createRadialGradient(0, 0, 0, 0, 0, len(pond.rx));
+  depth.addColorStop(0, '#0000ff');
+  depth.addColorStop(0.55, '#0000cc');
+  depth.addColorStop(1, '#000000');
+  l.fillStyle = depth;
+  l.beginPath();
+  l.arc(0, 0, len(pond.rx), 0, Math.PI * 2);
+  l.fill();
+  l.restore();
+
   const data = l.getImageData(0, 0, PX, PX).data;
   const sample = (x: number, z: number, ch: number): number => {
     const px = Math.max(0, Math.min(PX - 1, Math.floor(toPx(x))));
@@ -123,11 +144,19 @@ export function paintTerrain(): TerrainMap {
   const g = canvas.getContext('2d')!;
   g.filter = `blur(${len(0.9)}px)`;
   g.drawImage(layer, 0, 0);
+  const blurred = g.getImageData(0, 0, PX, PX).data;
+  // bilinear like the GPU sampling the texture
+  const depthAt = (x: number, z: number): number => {
+    const fx = Math.max(0, Math.min(PX - 1.001, toPx(x) - 0.5)), fz = Math.max(0, Math.min(PX - 1.001, toPx(z) - 0.5));
+    const x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0;
+    const b = (px: number, pz: number): number => blurred[(pz * PX + px) * 4 + 2] / 255;
+    return (b(x0, z0) * (1 - tx) + b(x0 + 1, z0) * tx) * (1 - tz) + (b(x0, z0 + 1) * (1 - tx) + b(x0 + 1, z0 + 1) * tx) * tz;
+  };
   const texture = new THREE.CanvasTexture(canvas);
   texture.flipY = false;
   texture.colorSpace = THREE.NoColorSpace;
   texture.needsUpdate = true;
-  return { texture, grassAt: (x, z) => sample(x, z, 1), pavedAt: (x, z) => sample(x, z, 0) };
+  return { texture, grassAt: (x, z) => sample(x, z, 1), pavedAt: (x, z) => sample(x, z, 0), depthAt };
 }
 
 // Grass all around a point (so a trunk or bush never stands on the paving edge).

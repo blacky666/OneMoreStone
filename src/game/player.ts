@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { TUNING } from '../config';
+import { canWade, groundAtDepth } from './shore';
 import type { Box, Ladder } from '../world/site';
 
 const STEP = 0.45; // m, highest step the figure walks up (UE default MaxStepHeight)
@@ -96,6 +97,7 @@ export class Player {
   climbing = false;
   frozen = false;
   blocked = false; // a window is open: no walking
+  depthAt: ((x: number, z: number) => number) | null = null; // painted water depth 0..1 (shore, pond)
   aim: THREE.Vector3 | null = null; // left button held: ground point under the cursor; the figure looks there, WASD relative to it
   moveSpeed: number = TUNING.moveSpeed;
   climbSpeed: number = TUNING.climbSpeed;
@@ -250,7 +252,7 @@ export class Player {
   }
 
   private groundBelow(boxes: Box[]): number {
-    let g = 0;
+    let g = this.depthAt ? groundAtDepth(this.depthAt(this.feet.x, this.feet.z)) : 0;
     for (const b of boxes) {
       if (b.max.y <= this.feet.y + 0.05 && this.overlapsXZ(b, this.feet.x, this.feet.z, TUNING.playerRadius * 0.6)) g = Math.max(g, b.max.y);
     }
@@ -274,6 +276,7 @@ export class Player {
       for (const c of circles) {
         if (Math.hypot(next.x - c.x, next.z - c.z) < c.r + r && this.feet.y < 2) blocked = true;
       }
+      if (this.depthAt && this.feet.y < 0.5 && !canWade(this.depthAt(next.x, next.z))) blocked = true; // no walking into the water
       if (!blocked) {
         this.feet[axis] = next[axis];
         this.feet.y = stepTo;
