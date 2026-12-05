@@ -33,6 +33,10 @@ export class TitleMusic {
     return !this.audio.paused;
   }
 
+  play(): void {
+    this.tryPlay();
+  }
+
   private tryPlay(): void {
     if (!this.wanted || this.muted || !this.audio.paused) return;
     this.audio.play().catch(() => {

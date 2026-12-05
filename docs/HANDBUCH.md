@@ -23,7 +23,8 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   `propSize`, `team(json?)`, `shop(open, tab?)`, `workshop`, `save`, `music`, `state`.
 - `src/audio/music.ts`: Titelmusik (`public/audio/title.mp3`, vom Nutzer, 163 s, 320 kbit/s) läuft im Loop auf dem
   Startbildschirm und blendet beim Spielstart in 3 s aus (TESTWERT). Browser sperren Ton bis zur ersten Taste oder
-  zum ersten Klick, dann startet sie. Stummschalten unten rechts, gemerkt in localStorage.
+  zum ersten Klick. Deshalb kommt zuerst ein Startbild (`public/splash.jpg`, Spielbild per Playwright, `closeup`
+  20/14/24 → 0/2/0, `?day=0.05`): sein Klick startet die Musik, das Spiel lädt dahinter weiter. Stummschalten unten rechts, gemerkt in localStorage.
 - `src/game/progress.ts`: gemeinsame Kasse, Upgrades, Skills (Port von FOMSTeamProgress, Tabellen aus DA_Tuning).
   `src/ui/shop.ts`: Bauhütten-Fenster. `src/game/save.ts`: Spielstand in localStorage (Gastgeber).
 - Bauhütte: `tools/blender/build_models.py` → `public/models/workshop.glb`, Platz aus der Unreal-Karte (`MAP.workshop`).

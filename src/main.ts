@@ -34,6 +34,17 @@ addEventListener('keydown', (e) => e.code === 'Escape' && setCredits(false));
 // Title music plays on the start screen already while the game loads.
 const music = new TitleMusic(document.getElementById('muteBtn')!);
 
+// Splash: a still image shown first. Its click is the page interaction browsers need before they play audio, so the
+// title music starts here while the game keeps loading behind the start screen.
+const splash = document.getElementById('splash')!;
+const leaveSplash = (): void => {
+  if (splash.classList.contains('gone')) return;
+  splash.classList.add('gone');
+  music.play();
+};
+splash.addEventListener('click', leaveSplash);
+addEventListener('keydown', (e) => (e.code === 'Enter' || e.code === 'Space') && leaveSplash());
+
 async function main(): Promise<void> {
   const world = await createWorld();
   const scene = F.scene;
