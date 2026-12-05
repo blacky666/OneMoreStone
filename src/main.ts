@@ -4,7 +4,6 @@ import { MAP, TUNING } from './config';
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Effects, Pile } from './game/effects';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
-import { turnByMouse } from './game/strafe';
 import { Player, setWrist, showCarry, STRIKE_END, strikeArms, strikePose, type FigureParts, type Obstacle } from './game/player';
 import { HelperClock, helperStrikeT, HELPER_SWING_PERIOD } from './game/helper';
 import { TeamProgress } from './game/progress';
@@ -40,7 +39,7 @@ addEventListener('keydown', (e) => e.code === 'Escape' && setCredits(false));
 
 // Title music plays on the start screen already while the game loads.
 const byId = (id: string): HTMLElement => document.getElementById(id)!;
-const music = new TitleMusic({ mute: byId('muteBtn'), bar: byId('musicBar'), label: byId('musicTrack'), prev: byId('musicPrev'), next: byId('musicNext') });
+const music = new TitleMusic({ mute: byId('muteBtn'), bar: byId('musicBar'), label: byId('musicTrack'), prev: byId('musicPrev'), play: byId('musicPlay'), next: byId('musicNext') });
 
 // Splash: a still image shown first. Its click is the page interaction browsers need before they play audio, so the
 // title music starts here while the game keeps loading behind the start screen.
@@ -410,13 +409,6 @@ async function main(): Promise<void> {
   });
   let framesDrawn = 0;
   const canvas = F.renderer.domElement;
-  // Strafe: the mouse movement turns the view (and the figure), the pointer stays free (user 05.12.).
-  let mouseTurned = false;
-  window.addEventListener('mousemove', (e) => {
-    if (!strafeOn || !started || shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open') || e.buttons & 4) return;
-    F.view.spherical.theta = turnByMouse(F.view.spherical.theta, e.movementX);
-    mouseTurned = true;
-  });
   canvas.addEventListener('pointermove', (e) => cursor.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button === 0 && started) mouseDown = true;
@@ -683,7 +675,7 @@ async function main(): Promise<void> {
     grassPush: (s: number) => (world.grass.pushStrength.value = s),
     pilePos: () => ({ x: quarryPile.position.x, z: quarryPile.position.z }),
     nature: () => ({ bushes: world.bushSpots.slice(0, 40), flowers: world.flowerSpots.slice(0, 20) }),
-    music: () => ({ playing: music.playing, muted: music.muted, track: music.track }),
+    music: () => ({ playing: music.playing, muted: music.muted, paused: music.paused, track: music.track }),
     musicEnd: (left = 1) => music.seekToEnd(left),
     cheat: (command: CheatCommand, value = 0) => runCheat(command, value),
     speed: () => gameSpeed,
@@ -733,17 +725,13 @@ async function main(): Promise<void> {
     lastFeet.copy(player.feet);
     world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
 
-    if (mouseTurned) {
-      mouseTurned = false;
-      F.view.updateOptimalArea(); // once per frame: the ground area of grass, shadows and fog follows the view
-    }
     raycaster.setFromCamera(cursor, F.view.camera);
     swingTimer -= dt;
     let hint = '';
     const target = carried > 0 ? site.findTargetFromCursor(raycaster.ray.origin, raycaster.ray.direction, player.chest) : -1;
     // left button held: the figure turns to the ground point under the cursor (on its own height), WASD relative to it
     groundPlane.constant = -player.feet.y;
-    player.aim = !strafeOn && started && mouseDown && raycaster.ray.intersectPlane(groundPlane, aimPoint) ? aimPoint : null;
+    player.aim = started && (strafeOn || mouseDown) && raycaster.ray.intersectPlane(groundPlane, aimPoint) ? aimPoint : null;
     if (target >= 0) {
       hint = 'Halten: Stein setzen';
       if (mouseDown) {

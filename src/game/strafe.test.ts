@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { STRAFE, strafeMove, turnByMouse, turnToward } from './strafe';
+import { strafeMove, turnToward } from './strafe';
 
 describe('strafe controls', () => {
-  it('mouse right turns the view right', () => {
-    const yaw = turnByMouse(0, 100); // yaw 0 looks along -z
-    expect(yaw).toBeCloseTo(-100 * STRAFE.sensitivity);
-    expect(-Math.sin(yaw)).toBeGreaterThan(0); // forward turned towards +x = right
-  });
-
-  it('W walks along the view,  S back at 65 %, A/D sideways at 85 %', () => {
+  it('W walks towards the pointer,  S back at 65 %, A/D sideways at 85 %', () => {
     const yaw = 0.7;
     const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));

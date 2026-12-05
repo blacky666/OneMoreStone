@@ -1,5 +1,5 @@
 // Music. Start screen: the title song loops. In the game: the 15 background tracks play in order (playlist.ts), the
-// bar next to the mute button shows "1 / 15 – name" with back / next. Browsers block audio until the player
+// bar next to the mute button shows "1 / 15 – name" with back / play-pause / next. Browsers block audio until the player
 // interacts with the page, so a blocked start is retried on the first click or key press. Mute and the last track are
 // remembered in localStorage.
 import { BGM, trackLabel, wrapTrack } from './playlist';
@@ -14,6 +14,7 @@ export interface MusicUi {
   bar: HTMLElement; // track bar, shown in the game
   label: HTMLElement;
   prev: HTMLElement;
+  play: HTMLElement;
   next: HTMLElement;
 }
 
@@ -24,6 +25,7 @@ export class TitleMusic {
   private wanted = true; // title wanted until the game starts
   track = wrapTrack(Number(localStorage.getItem(TRACK_KEY)) || 0);
   muted = localStorage.getItem(MUTE_KEY) === '1';
+  paused = false; // background track paused with the play/pause button
 
   constructor(private ui: MusicUi) {
     this.audio.loop = true;
@@ -41,6 +43,7 @@ export class TitleMusic {
     };
     button(ui.mute, () => this.setMuted(!this.muted));
     button(ui.prev, () => this.skip(-1));
+    button(ui.play, () => this.setPaused(!this.paused));
     button(ui.next, () => this.skip(1));
     const retry = (): void => {
       this.tryPlay();
@@ -67,7 +70,7 @@ export class TitleMusic {
   }
 
   private tryPlay(): void {
-    if (this.muted || (!this.inGame && !this.wanted)) return;
+    if (this.muted || (!this.inGame && !this.wanted) || (this.inGame && this.paused)) return;
     if (this.inGame && !this.bgm.src) this.load();
     const a = this.current;
     if (!a.paused) return;
@@ -92,6 +95,13 @@ export class TitleMusic {
   // test hook: jump to `left` seconds before the end of the current background track
   seekToEnd(left: number): void {
     if (this.bgm.duration) this.bgm.currentTime = Math.max(0, this.bgm.duration - left);
+  }
+
+  setPaused(p: boolean): void {
+    this.paused = p;
+    if (p) this.bgm.pause();
+    else this.tryPlay();
+    this.render();
   }
 
   setMuted(m: boolean): void {
@@ -130,5 +140,7 @@ export class TitleMusic {
     this.ui.mute.title = this.muted ? 'Ton an' : 'Ton aus';
     this.ui.bar.classList.toggle('show', this.inGame);
     this.ui.label.textContent = trackLabel(this.track);
+    this.ui.bar.classList.toggle('paused', this.paused);
+    this.ui.play.title = this.paused ? 'Weiter' : 'Pause';
   }
 }
