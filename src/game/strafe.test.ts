@@ -3,19 +3,19 @@ import * as THREE from 'three/webgpu';
 import { strafeMove, turnToward } from './strafe';
 
 describe('strafe controls', () => {
-  it('W walks along the camera forward, S back at 65 %, A/D sideways at 85 %', () => {
+  it('W walks towards the aim (the mouse pointer),  S back at 65 %, A/D sideways at 85 %', () => {
     const yaw = 0.7;
     const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    const w = strafeMove({ forward: 1, side: 0 }, yaw);
+    const w = strafeMove({ forward: 1, side: 0 }, fwd, right);
     expect(w.distanceTo(fwd)).toBeCloseTo(0);
-    expect(strafeMove({ forward: -1, side: 0 }, yaw).distanceTo(fwd.clone().multiplyScalar(-0.65))).toBeCloseTo(0);
-    expect(strafeMove({ forward: 0, side: 1 }, yaw).distanceTo(right.clone().multiplyScalar(0.85))).toBeCloseTo(0);
+    expect(strafeMove({ forward: -1, side: 0 }, fwd, right).distanceTo(fwd.clone().multiplyScalar(-0.65))).toBeCloseTo(0);
+    expect(strafeMove({ forward: 0, side: 1 }, fwd, right).distanceTo(right.clone().multiplyScalar(0.85))).toBeCloseTo(0);
   });
 
   it('W+D is not faster than W alone', () => {
-    expect(strafeMove({ forward: 1, side: 1 }, 0).length()).toBeCloseTo(1);
-    expect(strafeMove({ forward: -1, side: -1 }, 0).length()).toBeLessThanOrEqual(1);
+    expect(strafeMove({ forward: 1, side: 1 }, new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0)).length()).toBeCloseTo(1);
+    expect(strafeMove({ forward: -1, side: -1 }, new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0)).length()).toBeLessThanOrEqual(1);
   });
 
   it('the figure turns to the target over the shortest angle, 22/s', () => {

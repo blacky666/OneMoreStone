@@ -731,7 +731,7 @@ async function main(): Promise<void> {
     const target = carried > 0 ? site.findTargetFromCursor(raycaster.ray.origin, raycaster.ray.direction, player.chest) : -1;
     // left button held: the figure turns to the ground point under the cursor (on its own height), WASD relative to it
     groundPlane.constant = -player.feet.y;
-    player.aim = !strafeOn && started && mouseDown && raycaster.ray.intersectPlane(groundPlane, aimPoint) ? aimPoint : null;
+    player.aim = started && (strafeOn || mouseDown) && raycaster.ray.intersectPlane(groundPlane, aimPoint) ? aimPoint : null;
     if (target >= 0) {
       hint = 'Halten: Stein setzen';
       if (mouseDown) {

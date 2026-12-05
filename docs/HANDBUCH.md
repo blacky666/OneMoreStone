@@ -52,10 +52,12 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 - Maus-Zielen (05.12.): nach dem Loslassen der Taste bleibt die gezeigte Richtung, solange eine Bewegungstaste gehalten
   wird (`AimMemory`); erst ohne Taste gilt wieder die Kamera.
 - Strafe-Steuerung (05.12., Test, Standard; alte Steuerung = Git-Tag `steuerung-v1` bzw. `?steuerung=alt`):
-  `src/game/strafe.ts`, Zahlen in `STRAFE`. Die Figur schaut immer in Kamerarichtung (folgt mit 22/s), WASD relativ zur
-  Kamera ohne Drehen (vor 5,2 m/s, seitwärts 85 %, rückwärts 65 %, diagonal begrenzt; Lauftempo-Upgrades als Faktor).
+  `src/game/strafe.ts`, Zahlen in `STRAFE`. Die Figur schaut immer zum Mauszeiger (Bodenpunkt darunter, ohne Klick;
+  dreht mit 22/s), W läuft zum Zeiger, A/D seitwärts, S rückwärts, ohne Drehen (vor 5,2 m/s, seitwärts 85 %, rückwärts 65 %, diagonal begrenzt; Lauftempo-Upgrades als Faktor).
   Kamera bleibt folios feste Ansicht mit Scroll-Zoom und Drehen per mittlerer Maustaste, normaler Mauszeiger.
   Nutzer 05.12.: Schulterkamera verworfen (Hintergrund unvollständig), Pointer Lock + Mitte-Symbol verworfen (verwirrend).
+  Fehler dabei: die Figur ließ sich danach mit der Maus gar nicht mehr drehen – vor jedem Umbau prüfen, was jede
+  Eingabe danach noch bewirkt.
 - Steinbrecher-Geselle (`src/game/helper.ts`, in `src/main.ts` `updateHelper`): erscheint nach dem Kauf, Platz und
   Schlagtakt TESTWERT. Läuft in jedem Browser mit dem gemeinsamen Upgrade-Stand; der Steinhaufen selbst wird im Koop
   bisher nur beim Beitreten abgeglichen (offen).

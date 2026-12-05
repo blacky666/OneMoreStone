@@ -123,7 +123,7 @@ export class Player {
   posedStrike: number | null = null; // screenshot hook: hold the strike at this t
   onImpact: (() => void) | null = null; // the pick hits at the end of the strike
   carried = 0;
-  strafe = false; // strafe control (strafe.ts): the camera theta is the mouse-turned yaw, the figure always looks that way
+  strafe = false; // strafe control (strafe.ts): the figure always looks at the pointer (aim), WASD relative to that
 
   constructor(readonly fig: FigureParts, private cameraTheta: () => number) {
     window.addEventListener('keydown', (e) => this.keys.add(e.code));
@@ -182,7 +182,7 @@ export class Player {
     let fwd = new THREE.Vector3(-Math.sin(theta), 0, -Math.cos(theta));
     let right = new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta));
     const moveKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => this.keys.has(k));
-    const axes = this.strafe ? null : this.aimMemory.frame(this.aim ? aimAxes(this.feet, this.aim, this.yaw) : null, moveKeys);
+    const axes = this.strafe ? (this.aim ? aimAxes(this.feet, this.aim, this.yaw) : null) : this.aimMemory.frame(this.aim ? aimAxes(this.feet, this.aim, this.yaw) : null, moveKeys);
     if (axes) ({ fwd, right } = axes);
     const key = (a: string, b: string): number => (this.keys.has(a) || this.keys.has(b) ? 1 : 0);
     const input = { forward: key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown'), side: key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') };
@@ -190,7 +190,7 @@ export class Player {
     let speed = this.moveSpeed;
     if (this.strafe) {
       // speeds per axis, length <= 1; the workshop's Lauftempo upgrades scale the forward speed by their ratio to the base
-      wish = strafeMove(input, theta);
+      wish = strafeMove(input, fwd, right);
       speed = STRAFE.forwardSpeed * (this.moveSpeed / TUNING.moveSpeed);
     } else {
       wish.addScaledVector(fwd, input.forward).addScaledVector(right, input.side);
@@ -200,7 +200,7 @@ export class Player {
     // with mouse aiming the figure always turns to the cursor (also standing, walking back or sideways)
     const turnTo = this.aim && !this.frozen && !this.blocked ? fwd : moving ? wish : null;
     if (this.strafe) {
-      if (!this.frozen) this.yaw = turnToward(this.yaw, theta + Math.PI, dt); // figure yaw 0 = +z, camera forward = -(sin, cos)
+      if (!this.frozen && !this.blocked && axes) this.yaw = turnToward(this.yaw, Math.atan2(fwd.x, fwd.z), dt);
     } else if (turnTo) {
       const target = Math.atan2(turnTo.x, turnTo.z);
       let d = target - this.yaw;

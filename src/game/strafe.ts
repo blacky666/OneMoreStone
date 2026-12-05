@@ -1,6 +1,7 @@
 // Strafe control (user 05.12., test; the previous control is git tag steuerung-v1, still reachable with ?steuerung=alt):
-// the figure always looks along the camera's horizontal view direction, turning the view turns the figure with it,
-// WASD move relative to the camera without turning the figure (A/D sideways, S backwards facing forward).
+// with folio's fixed camera the figure always looks at the mouse pointer (the ground point under it, no button needed;
+// user 05.12.: with no way to turn the figure by mouse the control made no sense), W walks towards the pointer, A/D
+// sideways around it, S backwards; walking never turns the figure.
 // The camera stays folio's fixed view with his scroll zoom and the middle mouse turning (user 05.12.: a shoulder camera
 // shows the unfinished background; no pointer lock, the normal mouse pointer as before).
 import * as THREE from 'three/webgpu';
@@ -10,14 +11,13 @@ export const STRAFE = {
   forwardSpeed: 5.2, // m/s
   sideFactor: 0.85,
   backFactor: 0.65,
-  turnRate: 22, // 1/s, the figure follows the camera yaw
+  turnRate: 22, // 1/s, the figure turns to the pointer
 };
 
-// yaw: camera yaw, forward = (-sin, 0, -cos); the same convention as folio's view theta.
-// Input axes -1..1 to a horizontal move vector of length <= 1 (times the forward speed gives m/s).
-export function strafeMove(input: { forward: number; side: number }, yaw: number): THREE.Vector3 {
-  const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-  const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+// Input axes -1..1 along the figure's forward/right (unit, horizontal) to a move vector of length <= 1 (times the
+// forward speed gives m/s).
+export function strafeMove(input: { forward: number; side: number }, forward: THREE.Vector3, right: THREE.Vector3): THREE.Vector3 {
+  const fwd = forward.clone();
   const f = input.forward * (input.forward < 0 ? STRAFE.backFactor : 1);
   const v = fwd.multiplyScalar(f).addScaledVector(right, input.side * STRAFE.sideFactor);
   return v.lengthSq() > 1 ? v.normalize() : v;
