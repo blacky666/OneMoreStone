@@ -4,6 +4,7 @@ import { MAP, TUNING } from './config';
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Effects, Pile } from './game/effects';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
+import { StrafeMouse, applyMouse, cameraPose, STRAFE } from './game/strafe';
 import { Player, setWrist, showCarry, STRIKE_END, strikeArms, strikePose, type FigureParts, type Obstacle } from './game/player';
 import { HelperClock, helperStrikeT, HELPER_SWING_PERIOD } from './game/helper';
 import { TeamProgress } from './game/progress';
@@ -169,6 +170,9 @@ async function main(): Promise<void> {
 
   const myFig = makeFigure();
   const player = new Player(myFig, () => F.view.spherical.theta);
+  // Strafe control is the test default (user 05.12.); ?steuerung=alt gives the previous one (git tag steuerung-v1).
+  const strafeOn = new URLSearchParams(location.search).get('steuerung') !== 'alt';
+  player.strafe = strafeOn;
   player.depthAt = world.depthAt;
   player.bridgeAt = world.bridgeAt;
   player.feet.set(MAP.start.x, 0, MAP.start.z);
@@ -305,7 +309,7 @@ async function main(): Promise<void> {
   const { code, isHost } = roomFromUrl();
   const cheatsOn = await cheatsEnabled(location.search);
   const cheatCode = new URLSearchParams(location.search).get(CHEAT_PARAM);
-  const keep = `${['day'].map((k) => location.search.match(new RegExp(`[?&]${k}=[^&]*`))?.[0].replace('?', '&') ?? '').join('')}${cheatsOn && cheatCode ? `&${CHEAT_PARAM}=${encodeURIComponent(cheatCode)}` : ''}`;
+  const keep = `${['day', 'steuerung'].map((k) => location.search.match(new RegExp(`[?&]${k}=[^&]*`))?.[0].replace('?', '&') ?? '').join('')}${cheatsOn && cheatCode ? `&${CHEAT_PARAM}=${encodeURIComponent(cheatCode)}` : ''}`;
   if (isHost) history.replaceState(null, '', `?room=${code}&host${keep}`);
   const net = new Net(code, isHost);
   const others = new Map<string, { fig: FigureParts; pose: Pose; walk: number }>();
@@ -406,6 +410,17 @@ async function main(): Promise<void> {
   });
   let framesDrawn = 0;
   const canvas = F.renderer.domElement;
+  const windowOpen = (): boolean => shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open');
+  const turnView = (): void => {
+    F.view.spherical.theta = strafeMouse!.look.yaw; // the sun and the folio ground area follow the view as before
+    F.view.updateOptimalArea();
+  };
+  const strafeMouse = strafeOn ? new StrafeMouse(canvas, F.view.spherical.theta, () => started && !windowOpen(), turnView) : null;
+  if (strafeMouse) {
+    F.view.turnable = false;
+    F.view.camera.fov = STRAFE.fov;
+    F.view.camera.updateProjectionMatrix();
+  }
   canvas.addEventListener('pointermove', (e) => cursor.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button === 0 && started) mouseDown = true;
@@ -627,8 +642,18 @@ async function main(): Promise<void> {
       const p = new THREE.Vector3(x, y, z).project(F.view.camera);
       cursor.set(p.x, p.y);
     },
+    camera: () => F.view.camera, // test hook
     ground: (x: number, z: number) => ({ depth: world.depthAt(x, z), bridge: world.bridgeAt(x, z) }), // test hook
-    turn: (rad: number) => (F.view.spherical.theta += rad), // test hook: turn the camera
+    turn: (rad: number) => {
+      // test hook: turn the camera
+      if (strafeMouse) {
+        strafeMouse.look.yaw += rad;
+        turnView();
+      } else F.view.spherical.theta += rad;
+    },
+    mouse: (dx: number, dy: number) => strafeMouse && ((strafeMouse.look = applyMouse(strafeMouse.look, dx, dy)), turnView(), strafeMouse.look), // test hook: mouse movement
+    locked: () => strafeMouse?.locked ?? null,
+    yaw: () => player.yaw,
     zoom: (ratio: number) => {
       F.view.zoom.baseRatio = ratio;
       F.view.zoom.smoothedRatio = ratio;
@@ -720,13 +745,21 @@ async function main(): Promise<void> {
     lastFeet.copy(player.feet);
     world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
 
+    if (strafeMouse) {
+      if (windowOpen()) strafeMouse.unlock(); // windows need the normal mouse pointer
+      if (strafeMouse.locked) cursor.set(0, 0); // aiming from the centre icon
+      const pose = cameraPose(player.feet, strafeMouse.look.yaw, strafeMouse.look.pitch);
+      F.view.camera.position.copy(pose.position);
+      F.view.camera.lookAt(pose.pivot);
+      F.view.camera.updateMatrixWorld();
+    }
     raycaster.setFromCamera(cursor, F.view.camera);
     swingTimer -= dt;
     let hint = '';
     const target = carried > 0 ? site.findTargetFromCursor(raycaster.ray.origin, raycaster.ray.direction, player.chest) : -1;
     // left button held: the figure turns to the ground point under the cursor (on its own height), WASD relative to it
     groundPlane.constant = -player.feet.y;
-    player.aim = started && mouseDown && raycaster.ray.intersectPlane(groundPlane, aimPoint) ? aimPoint : null;
+    player.aim = !strafeOn && started && mouseDown && raycaster.ray.intersectPlane(groundPlane, aimPoint) ? aimPoint : null;
     if (target >= 0) {
       hint = 'Halten: Stein setzen';
       if (mouseDown) {

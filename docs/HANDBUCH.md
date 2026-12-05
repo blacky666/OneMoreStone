@@ -51,6 +51,12 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   im Material (`hasWater`). Die Figur folgt dem Ufer hinab und bleibt 5 cm über dem Wasser stehen (`src/game/shore.ts`).
 - Maus-Zielen (05.12.): nach dem Loslassen der Taste bleibt die gezeigte Richtung, solange eine Bewegungstaste gehalten
   wird (`AimMemory`); erst ohne Taste gilt wieder die Kamera.
+- Strafe-Steuerung (05.12., Test, Standard; alte Steuerung = Git-Tag `steuerung-v1` bzw. `?steuerung=alt`):
+  `src/game/strafe.ts`, alle Zahlen in `STRAFE`. Klick fängt die Maus (Pointer Lock), Esc gibt sie frei; Maus dreht
+  Kamera und Figur, WASD relativ zur Kamera ohne Drehen (vor 5,2 m/s, seitwärts 85 %, rückwärts 65 %, Lauftempo-Upgrades
+  als Faktor). Kamera 3,8 m hinter Figur+1,6 m, 0,55 m rechts, FOV 70 (TESTWERT); folios Bodenbereich (Gras, Schatten,
+  Nebel) wird weiter mit seinem FOV 25 gemessen. Fenster (Bauhütte, Cheats, Mehrspieler) geben die Maus frei.
+  Headless-Chrome fängt die Maus nur mit Fokus (`page.bringToFront()`), echtes Esc lässt sich dort nicht nachstellen.
 - Steinbrecher-Geselle (`src/game/helper.ts`, in `src/main.ts` `updateHelper`): erscheint nach dem Kauf, Platz und
   Schlagtakt TESTWERT. Läuft in jedem Browser mit dem gemeinsamen Upgrade-Stand; der Steinhaufen selbst wird im Koop
   bisher nur beim Beitreten abgeglichen (offen).

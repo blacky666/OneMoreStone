@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { TUNING } from '../config';
 import { surfaceAt, walkable } from './shore';
+import { STRAFE, strafeMove, turnToward } from './strafe';
 import type { Box, Ladder } from '../world/site';
 
 const STEP = 0.45; // m, highest step the figure walks up (UE default MaxStepHeight)
@@ -122,6 +123,7 @@ export class Player {
   posedStrike: number | null = null; // screenshot hook: hold the strike at this t
   onImpact: (() => void) | null = null; // the pick hits at the end of the strike
   carried = 0;
+  strafe = false; // strafe control (strafe.ts): the camera theta is the mouse-turned yaw, the figure always looks that way
 
   constructor(readonly fig: FigureParts, private cameraTheta: () => number) {
     window.addEventListener('keydown', (e) => this.keys.add(e.code));
@@ -180,18 +182,26 @@ export class Player {
     let fwd = new THREE.Vector3(-Math.sin(theta), 0, -Math.cos(theta));
     let right = new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta));
     const moveKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => this.keys.has(k));
-    const axes = this.aimMemory.frame(this.aim ? aimAxes(this.feet, this.aim, this.yaw) : null, moveKeys);
+    const axes = this.strafe ? null : this.aimMemory.frame(this.aim ? aimAxes(this.feet, this.aim, this.yaw) : null, moveKeys);
     if (axes) ({ fwd, right } = axes);
-    const wish = new THREE.Vector3();
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) wish.add(fwd);
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) wish.sub(fwd);
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) wish.add(right);
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) wish.sub(right);
+    const key = (a: string, b: string): number => (this.keys.has(a) || this.keys.has(b) ? 1 : 0);
+    const input = { forward: key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown'), side: key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') };
+    let wish = new THREE.Vector3();
+    let speed = this.moveSpeed;
+    if (this.strafe) {
+      // speeds per axis, length <= 1; the workshop's Lauftempo upgrades scale the forward speed by their ratio to the base
+      wish = strafeMove(input, theta);
+      speed = STRAFE.forwardSpeed * (this.moveSpeed / TUNING.moveSpeed);
+    } else {
+      wish.addScaledVector(fwd, input.forward).addScaledVector(right, input.side);
+    }
     const moving = wish.lengthSq() > 0 && !this.frozen && !this.blocked;
-    if (moving) wish.normalize();
+    if (moving && !this.strafe) wish.normalize();
     // with mouse aiming the figure always turns to the cursor (also standing, walking back or sideways)
     const turnTo = this.aim && !this.frozen && !this.blocked ? fwd : moving ? wish : null;
-    if (turnTo) {
+    if (this.strafe) {
+      if (!this.frozen) this.yaw = turnToward(this.yaw, theta + Math.PI, dt); // figure yaw 0 = +z, camera forward = -(sin, cos)
+    } else if (turnTo) {
       const target = Math.atan2(turnTo.x, turnTo.z);
       let d = target - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -214,7 +224,7 @@ export class Player {
       this.vy = 0;
       if (this.feet.y >= ladder.top - 0.05) this.feet.addScaledVector(ladder.out, -0.5); // step off onto the wall
     } else {
-      const step = moving ? wish.clone().multiplyScalar(this.moveSpeed * dt) : new THREE.Vector3();
+      const step = moving ? wish.clone().multiplyScalar(speed * dt) : new THREE.Vector3();
       this.moveHorizontal(step, boxes, circles);
       const ground = this.groundBelow(boxes);
       if (this.keys.has('Space') && this.feet.y <= ground + 0.01) this.vy = 4.5;
