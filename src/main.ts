@@ -37,7 +37,8 @@ creditsEl.addEventListener('click', (e) => e.target === creditsEl && setCredits(
 addEventListener('keydown', (e) => e.code === 'Escape' && setCredits(false));
 
 // Title music plays on the start screen already while the game loads.
-const music = new TitleMusic(document.getElementById('muteBtn')!);
+const byId = (id: string): HTMLElement => document.getElementById(id)!;
+const music = new TitleMusic({ mute: byId('muteBtn'), bar: byId('musicBar'), label: byId('musicTrack'), prev: byId('musicPrev'), next: byId('musicNext') });
 
 // Splash: a still image shown first. Its click is the page interaction browsers need before they play audio, so the
 // title music starts here while the game keeps loading behind the start screen.
@@ -610,7 +611,8 @@ async function main(): Promise<void> {
     grassPush: (s: number) => (world.grass.pushStrength.value = s),
     pilePos: () => ({ x: quarryPile.position.x, z: quarryPile.position.z }),
     nature: () => ({ bushes: world.bushSpots.slice(0, 40), flowers: world.flowerSpots.slice(0, 20) }),
-    music: () => ({ playing: music.playing, muted: music.muted }),
+    music: () => ({ playing: music.playing, muted: music.muted, track: music.track }),
+    musicEnd: (left = 1) => music.seekToEnd(left),
     cheat: (command: CheatCommand, value = 0) => runCheat(command, value),
     speed: () => gameSpeed,
     state: () => ({ pile: quarryPile.count, theta: F.view.spherical.theta, placed: site.state.count, gold: team.gold, rolls: team.rolls, carried, peers: others.size, isHost, code, day: F.day.progress }),

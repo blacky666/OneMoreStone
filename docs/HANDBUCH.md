@@ -21,11 +21,14 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   Zellmitte, u = (4i + 2) / 128).
 - Prüfen mit Playwright über `window.__oms`: `teleport`, `freeze`, `fill`, `give`, `aimAtGap`, `hold`, `zoom`,
   `closeup`, `swing`, `strike(t)` (Schwung an Stelle t festhalten), `ladders`, `feet`, `pilePos`, `grassPush`, `lanterns`,
-  `propSize`, `team(json?)`, `shop(open, tab?)`, `workshop`, `save`, `music`, `nature` (Busch- und Blumenplätze), `cheat(befehl, wert)`, `speed`, `state`.
+  `propSize`, `team(json?)`, `shop(open, tab?)`, `workshop`, `save`, `music`, `musicEnd(sek)` (ans Stückende springen), `nature` (Busch- und Blumenplätze), `cheat(befehl, wert)`, `speed`, `state`.
 - `src/audio/music.ts`: Titelmusik (`public/audio/title.mp3`, vom Nutzer, 163 s, 320 kbit/s) läuft im Loop auf dem
   Startbildschirm und blendet beim Spielstart in 3 s aus (TESTWERT). Browser sperren Ton bis zur ersten Taste oder
   zum ersten Klick. Deshalb kommt zuerst ein Startbild (`public/splash.jpg`, Spielbild per Playwright, `closeup`
   20/14/24 → 0/2/0, `?day=0.05`): sein Klick startet die Musik, das Spiel lädt dahinter weiter. Stummschalten unten rechts, gemerkt in localStorage.
+  Im Spiel: 15 Hintergrundstücke vom Nutzer (`public/audio/bgm/`, aus `I:/AI/ComfyUI/output/audio/YuE2/bgm/`, mit ffmpeg
+  auf 192 kbit/s, zusammen 54 MB; Liste und Namen in `src/audio/playlist.ts`), der Reihe nach, am Ende wieder von vorn.
+  Leiste neben dem Mute-Knopf „1 / 15 – Name ‹ ›“; zuletzt gespieltes Stück gemerkt (localStorage).
 - `src/game/progress.ts`: gemeinsame Kasse, Upgrades, Skills (Port von FOMSTeamProgress, Tabellen aus DA_Tuning).
   `src/ui/shop.ts`: Bauhütten-Fenster. `src/game/save.ts`: Spielstand in localStorage (Gastgeber).
 - Spieler drücken Gras, Büsche und Blumen beiseite (`pushers`/`pushAway` in `src/folio/nature.ts`, eine gemeinsame
