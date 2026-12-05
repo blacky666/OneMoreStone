@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import seedrandom from 'seedrandom';
 import { F } from './core';
 import { MeshDefaultMaterial, updateObject } from './material';
+import { leafMatrix } from './facing';
 
 type N = any;
 
@@ -193,6 +194,10 @@ export class Foliage {
   seeThroughEdgeMin: N = uniform(0.11);
   seeThroughEdgeMax: N = uniform(0.57);
   shadowOffset: N = uniform(1);
+  private spots: { roll: number; position: THREE.Vector3; scale: number }[];
+  private instanceMatrix: THREE.InstancedBufferAttribute;
+  private matrixBuffer?: THREE.InstancedInterleavedBuffer;
+  private aimed = new THREE.Vector3();
 
   // push: our addition, the leaf ball dents away from players walking into it (bushes)
   constructor(references: THREE.Object3D[], colorANode: N, colorBNode: N, readonly seeThrough = false, push?: { radius: number; strength: number }) {
@@ -242,23 +247,16 @@ export class Foliage {
     })();
     const material = new MeshDefaultMaterial({ colorNode, alphaNode });
 
-    // Transforms: random roll but always facing the default camera angle.
+    // Transforms: random roll, facing the camera (re-aimed in update() when the view turns, see facing.ts).
     const towardCamera = F.view.spherical.offset.clone().normalize();
-    const matrices = references.map((ref) => {
-      const o = new THREE.Object3D();
-      const angle = Math.PI * 2 * rng();
-      o.up.set(Math.sin(angle), Math.cos(angle), 0);
-      o.lookAt(towardCamera);
-      o.position.copy(ref.position);
-      o.scale.setScalar(ref.scale.x);
-      o.updateMatrix();
-      return o.matrix;
-    });
-    const instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(matrices.length * 16), 16);
-    matrices.forEach((m, i) => m.toArray(instanceMatrix.array, i * 16));
+    this.spots = references.map((ref) => ({ roll: Math.PI * 2 * rng(), position: ref.position.clone(), scale: ref.scale.x }));
+    const instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(this.spots.length * 16), 16);
+    this.instanceMatrix = instanceMatrix;
+    this.aim(towardCamera);
     // Bushes (push): our own instancing from one interleaved buffer (4 matrix columns), so the shader also knows each
     // leaf's world centre. instance() plus extra attributes would exceed WebGPU's 8 vertex buffers.
     const matrixBuffer = new THREE.InstancedInterleavedBuffer(instanceMatrix.array as Float32Array, 16);
+    this.matrixBuffer = matrixBuffer;
     const cols: N[] = [0, 1, 2, 3].map((k) => instancedBufferAttribute(matrixBuffer, 'vec4', 16, k * 4));
     const pushRadius = uniform(push?.radius ?? 0);
     const pushStrength = uniform(push?.strength ?? 0);
@@ -281,15 +279,27 @@ export class Foliage {
     (material as N).receivedShadowPositionNode = positionLocal.add(F.lighting.directionUniform.mul(this.shadowOffset));
     (material as N).maskShadowNode = texture(F.resources.foliageTexture).r.greaterThan(0.5);
 
-    this.mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
+    this.mesh = new THREE.InstancedMesh(geometry, material, this.spots.length);
     this.mesh.receiveShadow = true;
     this.mesh.castShadow = true;
     this.mesh.frustumCulled = false;
     F.scene.add(this.mesh);
   }
 
+  // Re-aim every leaf plane at the camera direction (our camera turns, his does not).
+  private aim(toward: THREE.Vector3): void {
+    const m = new THREE.Matrix4();
+    const arr = this.instanceMatrix.array as Float32Array;
+    this.spots.forEach((s, i) => leafMatrix(m, toward, s.roll, s.position, s.scale).toArray(arr, i * 16));
+    this.instanceMatrix.needsUpdate = true;
+    if (this.matrixBuffer) this.matrixBuffer.needsUpdate = true;
+    this.aimed.copy(toward);
+  }
+
   // The leaves around the player fade so the figure stays visible (his see-through around the vehicle).
   update(playerScreen: THREE.Vector2): void {
+    const toward = F.view.spherical.offset.clone().normalize();
+    if (toward.angleTo(this.aimed) > 0.02) this.aim(toward);
     this.seeThroughPosition.value.copy(playerScreen);
     this.seeThroughEdgeMin.value = 3 / F.view.spherical.radius.current;
     this.seeThroughEdgeMax.value = 15 / F.view.spherical.radius.current;

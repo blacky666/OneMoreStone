@@ -201,6 +201,7 @@ export async function createWorld(): Promise<World> {
       setPushers(pushers);
       grass.update();
       for (const t of [oak, cherry, birch]) t.leaves.update(playerScreen);
+      bushes.foliage.update(playerScreen);
       leaves.update(dt, focus, velocity);
       windLines.update(dt, focus);
       // Lantern light: night factor from his day keyframes (dusk 0.15-0.3 in, dawn 0.65-0.85 out), TESTWERT edges.
