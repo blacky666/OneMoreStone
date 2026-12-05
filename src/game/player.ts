@@ -31,8 +31,8 @@ const wristQ = new THREE.Quaternion();
 const ease = (x: number): number => x * x * (3 - 2 * x); // smoothstep
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 // The pick is in the right hand; the free left arm only swings along a little (user 05.12.: 20 %).
-// Mouse aiming (user 05.12., test): the figure looks at the ground point under the cursor; WASD move relative to that
-// direction (W towards the cursor, S back, A/D sideways). With the cursor on the figure the current facing is kept.
+// Mouse aiming (user 05.12., test): while the left button is held the figure looks at the ground point under the cursor
+// and WASD move relative to that direction (W towards the cursor, S back, A/D sideways). With the cursor on the figure the current facing is kept.
 export const AIM_MIN = 0.6; // m, TESTWERT
 export function aimAxes(feet: THREE.Vector3, aim: THREE.Vector3, yaw: number): { fwd: THREE.Vector3; right: THREE.Vector3 } {
   const d = new THREE.Vector3(aim.x - feet.x, 0, aim.z - feet.z);
@@ -96,7 +96,7 @@ export class Player {
   climbing = false;
   frozen = false;
   blocked = false; // a window is open: no walking
-  aim: THREE.Vector3 | null = null; // ground point under the cursor: the figure looks there, WASD move relative to it
+  aim: THREE.Vector3 | null = null; // left button held: ground point under the cursor; the figure looks there, WASD relative to it
   moveSpeed: number = TUNING.moveSpeed;
   climbSpeed: number = TUNING.climbSpeed;
   private walk = 0;

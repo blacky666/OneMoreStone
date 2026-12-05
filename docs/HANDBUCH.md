@@ -38,9 +38,9 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 - Test-Menü (`src/game/cheats.ts`, `src/ui/cheatMenu.ts`): nur mit `?cheat=<Code>` (Code lokal in `work-files/CHEATS.md`, im Repo nur der SHA-256-Hash); Gast schickt Befehle an den
   Gastgeber, nur Hände füllen, Tempo und Hinbringen wirken lokal. FPS-Zähler unten links.
 - Vor dem Klick auf „Klicken zum Spielen“ kein Laufen, Abbauen, E oder F1 (`started` in `src/main.ts`).
-- Blickrichtung mit der Maus (Nutzer 05.12., Test): die Figur schaut zur Bodenstelle unter dem Zeiger, WASD laufen
-  relativ dazu (W zum Zeiger, S zurück, A/D seitwärts; `aimAxes`, `Player.aim`). Zeiger näher als 0,6 m (TESTWERT):
-  Richtung bleibt. Die linke Maustaste bleibt nur für Abbauen und Setzen.
+- Blickrichtung mit der Maus (Nutzer 05.12., Test): WASD laufen relativ zur Kamera. Mit gehaltener linker Maustaste
+  dreht sich die Figur zur Bodenstelle unter dem Zeiger (läuft nicht), WASD dann relativ dazu (W dorthin, S zurück,
+  A/D seitwärts; `aimAxes`, `Player.aim`). Zeiger näher als 0,6 m (TESTWERT): Richtung bleibt.
 - Hackenschwung: die freie linke Hand schwingt 20 % mit (`FREE_ARM`, Nutzer 05.12.).
 - Bauhütte: `tools/blender/build_models.py` → `public/models/workshop.glb`, Platz aus der Unreal-Karte (`MAP.workshop`).
 
