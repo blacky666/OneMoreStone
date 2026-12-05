@@ -4,7 +4,8 @@ import { MAP, TUNING } from './config';
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Effects, Pile } from './game/effects';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
-import { Player, setWrist, showCarry, strikeArms, strikePose, type FigureParts, type Obstacle } from './game/player';
+import { Player, setWrist, showCarry, STRIKE_END, strikeArms, strikePose, type FigureParts, type Obstacle } from './game/player';
+import { HelperClock, helperStrikeT, HELPER_SWING_PERIOD } from './game/helper';
 import { TeamProgress } from './game/progress';
 import { readSave, writeSave } from './game/save';
 import { Shop } from './ui/shop';
@@ -227,13 +228,67 @@ async function main(): Promise<void> {
     rockShake = done ? 0.25 : 0.12;
     if (!done) return;
     hits = 0;
+    stoneToPile(quarry.clone().setY(1.2));
+  };
+  // A finished stone flies from the rock onto the heap beside it.
+  function stoneToPile(from: THREE.Vector3): void {
     const index = quarryPile.count + pendingPile;
     pendingPile++;
-    effects.fly(quarry.clone().setY(1.2), () => quarryPile.slot(index), () => {
+    effects.fly(from, () => quarryPile.slot(index), () => {
       pendingPile--;
       quarryPile.set(quarryPile.count + 1);
     });
-  };
+  }
+
+  // ---- Steinbrecher-Geselle: after the purchase he stands at the rock (on the side away from the heap) and mines ----
+  const helperFig = makeFigure(3);
+  const pileSide = new THREE.Vector3(toSite.z, 0, -toSite.x);
+  const helperPos = quarry.clone().addScaledVector(pileSide, -2.1).addScaledVector(toSite, 0.4).setY(0); // TESTWERT spot
+  helperFig.root.position.copy(helperPos);
+  helperFig.root.rotation.order = 'YXZ';
+  helperFig.root.rotation.y = Math.atan2(quarry.x - helperPos.x, quarry.z - helperPos.z);
+  const helperClock = new HelperClock();
+  const helperCircle: Obstacle = { x: helperPos.x, z: helperPos.z, r: 0.4 };
+  const circlesWithHelper = [...circles, helperCircle];
+  let helperTime = 0;
+  let helperLastT = -1;
+  function updateHelper(dt: number): void {
+    const interval = team.stat('helper');
+    const active = interval > 0;
+    helperFig.root.visible = active;
+    if (!active) {
+      helperClock.update(dt, 0, 0);
+      return;
+    }
+    const room = quarryPile.capacity - quarryPile.count - pendingPile;
+    const done = helperClock.update(dt, interval, room);
+    for (let i = 0; i < done; i++) stoneToPile(quarry.clone().setY(1.2));
+    // swing rhythm; at a full heap he rests
+    helperTime += room > 0 ? dt : 0;
+    const t = room > 0 ? helperStrikeT(helperTime, HELPER_SWING_PERIOD) : -1;
+    const f = helperFig;
+    if (t >= 0) {
+      const p = strikePose(t);
+      const a = strikeArms(p);
+      f.armR.rotation.set(a.pick.x, 0, a.pick.z);
+      f.armL.rotation.set(a.free.x, 0, a.free.z);
+      f.root.rotation.x = p.lean;
+      f.legL.rotation.x = -0.35 * p.grip;
+      f.legR.rotation.x = 0.25 * p.grip;
+      if (helperLastT < STRIKE_END && t >= STRIKE_END) {
+        const toHelper = new THREE.Vector3(helperPos.x - quarry.x, 0, helperPos.z - quarry.z).normalize();
+        effects.hit(quarry.clone().addScaledVector(toHelper, 1.0).setY(0.7), toHelper, 6, 4);
+        rockShake = Math.max(rockShake, 0.08);
+      }
+    } else {
+      f.armR.rotation.set(0, 0, 0);
+      f.armL.rotation.set(0, 0, 0);
+      f.root.rotation.x = 0;
+      f.legL.rotation.x = 0;
+      f.legR.rotation.x = 0;
+    }
+    helperLastT = t;
+  }
   let holdSlot = -1;
   let holdTime = 0;
   let mouseDown = false;
@@ -421,7 +476,7 @@ async function main(): Promise<void> {
   });
 
   // ---- Bauhütte: upgrades and skill tree (the host decides; guests send a request) ------------------------------------
-  const AVAILABLE = new Set(['pickaxe', 'carry', 'move', 'place']); // tracks whose feature exists in this build
+  const AVAILABLE = new Set(['pickaxe', 'carry', 'move', 'place', 'helper']); // tracks whose feature exists in this build
   const buy = (kind: 'upgrade' | 'skill', id: string): void => {
     if (!net.isHost) {
       net.send('buy', { kind, id });
@@ -648,7 +703,8 @@ async function main(): Promise<void> {
     toastTimer -= dt;
     if (toastTimer <= 0) toast.classList.remove('show');
     const shown: typeof site.boxes = site.boxes.filter((_, i) => site.isShown(i));
-    player.update(dt, shown, circles, site.ladders);
+    player.update(dt, shown, team.stat('helper') > 0 ? circlesWithHelper : circles, site.ladders);
+    updateHelper(dt);
     if (heldLantern >= 0) {
       holdLanternAt(heldLantern, player.feet, player.yaw);
       myFig.armL.rotation.set(-0.9, 0, -0.1);

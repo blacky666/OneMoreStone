@@ -147,7 +147,10 @@ Währung, Spielstand (ein Slot, Autospeichern 60 s). Gold wird im Web mit Nachko
 damit +25 % auch auf 1-Gold-Steinen wirkt (Unreal rundete pro Stein). Test-Menü (Befehle wie im Unreal-F1-Menü) nur mit
 `?cheat=<Code>` in der URL (Code nur lokal in `work-files/CHEATS.md`, im Repo nur sein SHA-256-Hash), über den Schraubenschlüssel oben rechts oder F1.
 
-**Noch offen:** Steinbrecher-Geselle, Schubkarre, Gerüst (Putlog-Prinzip:
+Steinbrecher-Geselle (05.12.): orange Tunika, steht an der vom Haufen abgewandten Seite des Felses, schlägt im
+Takt (1,2 s, TESTWERT), alle 12/9/6 s fliegt ein Stein auf den Haufen; bei vollem Haufen wartet er.
+
+**Noch offen:** Schubkarre, Gerüst (Putlog-Prinzip:
 Pfostenreihe außen, Längsriegel, Querhölzer in die Mauer, Bretter, Geländer, Schrägstreben), Gerüst-Ablage,
 HUD mit Tooltips (vorher → nachher), Level-Abschluss-Übersicht und Weiter-Knopf, Level 2 Turm mit Spiralgerüst
 und Holzböden, Haupt- und Pausemenü mit Einstellungen (Vorbild Tracks of

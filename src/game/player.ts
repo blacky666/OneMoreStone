@@ -23,7 +23,7 @@ export interface FigureParts {
 
 // Pick strike keyframes over t 0..1 (arm angle around the shoulder, negative = forward/up; lean of the whole figure,
 // positive = forward; grip 0..1 how far the hands come together on the handle and the feet spread).
-const STRIKE_END = 0.66;
+export const STRIKE_END = 0.66; // the pick head hits the rock
 export let WRIST_HIT = 1.3; // the wrist snaps the pick head down into the rock
 export const setWrist = (w: number): void => void (WRIST_HIT = w);
 const X_AXIS = new THREE.Vector3(1, 0, 0);

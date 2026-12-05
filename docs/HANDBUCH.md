@@ -41,6 +41,9 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 - Blickrichtung mit der Maus (Nutzer 05.12., Test): WASD laufen relativ zur Kamera. Mit gehaltener linker Maustaste
   dreht sich die Figur zur Bodenstelle unter dem Zeiger (läuft nicht), WASD dann relativ dazu (W dorthin, S zurück,
   A/D seitwärts; `aimAxes`, `Player.aim`). Zeiger näher als 0,6 m (TESTWERT): Richtung bleibt.
+- Steinbrecher-Geselle (`src/game/helper.ts`, in `src/main.ts` `updateHelper`): erscheint nach dem Kauf, Platz und
+  Schlagtakt TESTWERT. Läuft in jedem Browser mit dem gemeinsamen Upgrade-Stand; der Steinhaufen selbst wird im Koop
+  bisher nur beim Beitreten abgeglichen (offen).
 - Hackenschwung: die freie linke Hand schwingt 20 % mit (`FREE_ARM`, Nutzer 05.12.).
 - Bauhütte: `tools/blender/build_models.py` → `public/models/workshop.glb`, Platz aus der Unreal-Karte (`MAP.workshop`).
 
