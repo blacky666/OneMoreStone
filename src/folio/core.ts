@@ -322,6 +322,9 @@ export class Terrain {
 export class View {
   idealRatio = 1920 / 1080;
   rotateSensitivity = 0.006; // rad per pixel, TESTWERT
+  // Our addition (user 05.12.): zooming in tilts the camera flatter to see further ahead; fully zoomed out keeps his angle,
+  // fully zoomed in is this much flatter (user: "lass uns mal 10 grad weniger", a value to try).
+  zoomTilt = (10 * Math.PI) / 180;
   ratioOverflow = 0;
   camera: THREE.PerspectiveCamera;
   focus = { position: new THREE.Vector3(), smoothed: new THREE.Vector3() };
@@ -419,7 +422,8 @@ export class View {
     this.zoom.smoothedRatio = lerp(this.zoom.smoothedRatio, this.zoom.ratio, Math.min(1, dt * 10));
     const radiusMax = this.spherical.radius.edges.max + this.ratioOverflow * this.spherical.radius.nonIdealRatioOffset;
     this.spherical.radius.current = lerp(this.spherical.radius.edges.min, radiusMax, 1 - this.zoom.smoothedRatio);
-    this.spherical.offset.setFromSphericalCoords(this.spherical.radius.current, this.spherical.phi, this.spherical.theta);
+    const phi = this.spherical.phi + this.zoomTilt * this.zoom.smoothedRatio; // ratio 0 = fully out, 1 = fully in
+    this.spherical.offset.setFromSphericalCoords(this.spherical.radius.current, phi, this.spherical.theta);
     this.camera.position.copy(this.focus.smoothed).add(this.spherical.offset);
     this.camera.rotation.set(0, 0, 0);
     this.camera.lookAt(this.focus.smoothed);

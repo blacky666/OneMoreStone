@@ -66,6 +66,17 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 - Steinbrecher-Geselle (`src/game/helper.ts`, in `src/main.ts` `updateHelper`): erscheint nach dem Kauf, Platz und
   Schlagtakt TESTWERT. Läuft in jedem Browser mit dem gemeinsamen Upgrade-Stand; der Steinhaufen selbst wird im Koop
   bisher nur beim Beitreten abgeglichen (offen).
+- Zoom-Neigung (`View.zoomTilt` in `src/folio/core.ts`, unsere Ergänzung zu folio): voll herausgezoomt bleibt folios
+  Winkel (gemessen 34,2° über der Figur), voll hineingezoomt 10° flacher (24,2°, Nutzer 05.12.: „lass uns mal 10 grad
+  weniger“ – Probewert), dazwischen linear über `zoom.smoothedRatio`.
+- Menü (`src/ui/menu.ts`, Einstellungen `src/game/settings.ts`, Vorbild Unreal-OMS SOMSMainMenu/SOMSPauseMenu/
+  SOMSSettingsPanel): Hauptmenü als Spalte links über der laufenden Szene (Spielen/Weiterspielen, Neues Spiel – nur mit
+  Spielstand –, Spiel hosten, Beitreten per Code oder Link, Einstellungen, Credits; kein „Beenden“, ein Browser-Tab lässt
+  sich nicht schließen). Esc (Mausfang endet) öffnet die Pause über einem 0,62-Schleier, HUD aus (U12/U15); allein steht
+  das Spiel still, im Koop läuft es weiter. Einstellungen: Renderauflösung, FPS-Anzeige, Lautstärke Gesamt/Musik,
+  Musik im Hauptmenü (Menü-Schleife `public/audio/menu.mp3` oder Titelsong), Mausempfindlichkeit; wirken sofort,
+  gespeichert in localStorage. Die Menü-Schleife läuft über Web Audio mit Schleifenpunkten (das mp3 hat 0,023021 s
+  Encoder-Vorlauf, Musik 64,000 s) – `<audio loop>` ließe eine Lücke.
 - Hackenschwung: die freie linke Hand schwingt 20 % mit (`FREE_ARM`, Nutzer 05.12.).
 - Bauhütte: `tools/blender/build_models.py` → `public/models/workshop.glb`, Platz aus der Unreal-Karte (`MAP.workshop`).
 

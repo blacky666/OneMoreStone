@@ -156,8 +156,8 @@ Weg Schmiede–Steinbruch mit folios Brücke, Wasser wie folio-2025 (Oberfläche
 **Noch offen:** Schubkarre, Gerüst (Putlog-Prinzip:
 Pfostenreihe außen, Längsriegel, Querhölzer in die Mauer, Bretter, Geländer, Schrägstreben), Gerüst-Ablage,
 HUD mit Tooltips (vorher → nachher), Level-Abschluss-Übersicht und Weiter-Knopf, Level 2 Turm mit Spiralgerüst
-und Holzböden, Haupt- und Pausemenü mit Einstellungen (Vorbild Tracks of
-Steel), Messprotokoll (Spielzeit, Steine pro Minute je Ausbaustufe, Level).
+und Holzböden, Haupt- und Pausemenü mit Einstellungen (Vorbild: die Unreal-Version von One More Stone,
+notfalls cozyGame – Nutzer 05.12.: Tracks of Steel ist hier kein Vorbild), Messprotokoll (Spielzeit, Steine pro Minute je Ausbaustufe, Level).
 
 ## 7. Verteilung (Nutzer, Phase 2 – vor dem Wechsel aufs Web entschieden)
 

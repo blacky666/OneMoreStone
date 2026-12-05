@@ -5,10 +5,13 @@ import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Effects, Pile } from './game/effects';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
 import { PointerLock, turnByMouse } from './game/strafe';
+import { loadSettings, type Settings } from './game/settings';
+import { SettingsWindow, currentMenuPage, showMenuPage } from './ui/menu';
+import { joinCode } from './net/room';
 import { Player, setWrist, showCarry, STRIKE_END, strikeArms, strikePose, type FigureParts, type Obstacle } from './game/player';
 import { HelperClock, helperStrikeT, HELPER_SWING_PERIOD } from './game/helper';
 import { TeamProgress } from './game/progress';
-import { readSave, writeSave } from './game/save';
+import { clearSave, readSave, writeSave } from './game/save';
 import { Shop } from './ui/shop';
 import { ICONS, Markers } from './ui/markers';
 import { CheatMenu } from './ui/cheatMenu';
@@ -33,14 +36,17 @@ THREE.DefaultLoadingManager.onProgress = (_url, loaded, total) => {
 // Credits window (start screen).
 const creditsEl = document.getElementById('credits')!;
 const setCredits = (open: boolean): void => void creditsEl.classList.toggle('open', open);
-document.getElementById('creditsBtn')!.addEventListener('click', () => setCredits(true));
+document.getElementById('menuCredits')!.addEventListener('click', () => setCredits(true));
 document.getElementById('creditsClose')!.addEventListener('click', () => setCredits(false));
 creditsEl.addEventListener('click', (e) => e.target === creditsEl && setCredits(false));
 addEventListener('keydown', (e) => e.code === 'Escape' && setCredits(false));
 
 // Title music plays on the start screen already while the game loads.
 const byId = (id: string): HTMLElement => document.getElementById(id)!;
+const settings: Settings = loadSettings();
 const music = new TitleMusic({ mute: byId('muteBtn'), bar: byId('musicBar'), label: byId('musicTrack'), prev: byId('musicPrev'), play: byId('musicPlay'), next: byId('musicNext') });
+music.setVolume(settings.volumeMaster, settings.volumeMusic);
+music.menuMusic = settings.menuMusic;
 
 // Splash: a still image shown first. Its click is the page interaction browsers need before they play audio, so the
 // title music starts here while the game keeps loading behind the start screen.
@@ -401,29 +407,131 @@ async function main(): Promise<void> {
   const AIM_AHEAD = 1.2; // m in front of the chest, TESTWERT
   // ---- input --------------------------------------------------------------------------------------------------------
   // No walking, mining or E actions behind the start screen (user 05.12.).
-  let started = false;
+  let started = false; // in the game (not in the main menu)
+  let paused = false; // pause menu open (Esc)
   const start = document.getElementById('start')!;
-  start.addEventListener('click', () => {
+  const pauseEl = document.getElementById('pause')!;
+  const playBtn = document.getElementById('menuPlay')!;
+  const on = (id: string, fn: () => void): void => document.getElementById(id)!.addEventListener('click', fn);
+  // Settings take effect at once (render resolution, FPS display, volumes, menu music, mouse sensitivity).
+  const applySettings = (st: Settings): void => {
+    F.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * st.renderScale);
+    document.getElementById('fps')!.style.display = st.showFps ? '' : 'none';
+    music.setVolume(st.volumeMaster, st.volumeMusic);
+    music.setMenuMusic(st.menuMusic);
+  };
+  applySettings(settings);
+  const settingsWin = new SettingsWindow(settings, applySettings);
+  // "Neues Spiel" only when there is a save of this browser to throw away (the host's)
+  const refreshMenu = (): void => void (document.getElementById('menuNew')!.hidden = !(net.isHost && readSave()));
+  const enterGame = (): void => {
     if (start.classList.contains('loading')) return;
-    start.style.display = 'none';
     document.body.classList.add('started');
-    pointerLock?.lock(); // the start click is the user gesture the browser needs
     started = true;
-    music.stop();
+    pointerLock?.lock(); // the click on "Spielen" is the user gesture the browser needs
+    music.toGame();
+  };
+  on('menuPlay', enterGame);
+  on('menuNew', () => showMenuPage('menuNewPage'));
+  on('newBack', () => showMenuPage('menuMain'));
+  on('newYes', () => {
+    skipSave = true; // no autosave on leaving the page
+    clearSave();
+    location.reload();
+  });
+  on('menuHost', () => {
+    document.getElementById('hostCode')!.textContent = code;
+    showMenuPage('menuHostPage');
+  });
+  on('hostCopy', () => {
+    const b = document.getElementById('hostCopy')!;
+    navigator.clipboard?.writeText(link);
+    b.textContent = 'Link kopiert';
+    setTimeout(() => (b.textContent = 'Einladungslink kopieren'), 1500);
+  });
+  on('hostStart', enterGame);
+  on('hostBack', () => showMenuPage('menuMain'));
+  const joinInput = document.getElementById('joinInput') as HTMLInputElement;
+  const joinMsg = document.getElementById('joinMsg')!;
+  const tryJoin = (): void => {
+    const c = joinCode(joinInput.value);
+    if (!c) joinMsg.textContent = 'Bitte einen Raumcode (5 Buchstaben) oder Einladungslink eingeben.';
+    else if (c === code) joinMsg.textContent = 'Das ist dein eigener Raum.';
+    else {
+      joinMsg.textContent = `Verbinde mit ${c} …`;
+      location.href = `${location.pathname}?room=${c}${keep}`;
+    }
+  };
+  on('menuJoin', () => {
+    joinMsg.textContent = '';
+    showMenuPage('menuJoinPage');
+    joinInput.focus();
+  });
+  joinInput.addEventListener('keydown', (e) => e.code === 'Enter' && tryJoin());
+  on('joinGo', tryJoin);
+  on('joinBack', () => showMenuPage('menuMain'));
+  on('menuSettings', () => {
+    settingsWin.onClose = null;
+    settingsWin.open();
+  });
+  // Pause menu (Esc). Alone the game stands still; with others it runs on (Unreal: no pause in multiplayer).
+  let pausedAt = 0;
+  const openPause = (): void => {
+    paused = true;
+    pausedAt = performance.now();
+    pauseEl.classList.add('open');
+    document.body.classList.add('paused');
+    document.getElementById('pauseNote')!.textContent = others.size > 0 ? 'Mehrspieler: das Spiel läuft weiter.' : '';
+  };
+  const resume = (): void => {
+    paused = false;
+    pauseEl.classList.remove('open');
+    document.body.classList.remove('paused');
+    pointerLock?.lock();
+  };
+  on('pauseContinue', resume);
+  on('pauseSettings', () => {
+    pauseEl.classList.remove('open');
+    settingsWin.onClose = () => pauseEl.classList.add('open');
+    settingsWin.open();
+  });
+  on('pauseMenu', () => {
+    paused = false;
+    pauseEl.classList.remove('open');
+    document.body.classList.remove('paused', 'started');
+    started = false;
+    playBtn.textContent = 'Weiterspielen';
+    refreshMenu();
+    showMenuPage('menuMain');
+    music.toMenu();
+  });
+  for (const t of ['pointerdown', 'mousedown', 'wheel'] as const) pauseEl.addEventListener(t, (e) => e.stopPropagation());
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape') return;
+    if (settingsWin.isOpen) settingsWin.close();
+    else if (!started && currentMenuPage() !== 'menuMain') showMenuPage('menuMain');
+    else if (paused) {
+      if (performance.now() - pausedAt > 300) resume(); // not the same Esc that released the mouse
+    } else if (started && !windowOpen()) openPause();
   });
   let framesDrawn = 0;
   const canvas = F.renderer.domElement;
   // Strafe: the captured mouse turns the view (and the figure); captured from the start click on (user 05.12.).
   let mouseTurned = false;
-  const windowOpen = (): boolean => shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open');
+  const windowOpen = (): boolean => shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open') || settingsWin.isOpen;
   const pointerLock = strafeOn
     ? new PointerLock(canvas, (dx, middle) => {
         // mouse movement turns camera and figure; with the middle button held only the camera (user 05.12.)
-        F.view.spherical.theta = turnByMouse(F.view.spherical.theta, dx);
-        if (!middle) player.lookYaw = turnByMouse(player.lookYaw, dx);
+        const d = dx * settings.mouseSensitivity;
+        F.view.spherical.theta = turnByMouse(F.view.spherical.theta, d);
+        if (!middle) player.lookYaw = turnByMouse(player.lookYaw, d);
         mouseTurned = true;
       })
     : null;
+  // the browser released the mouse (Esc): pause menu, unless a window took it
+  document.addEventListener('pointerlockchange', () => {
+    if (pointerLock && !pointerLock.locked && started && !paused && !windowOpen()) openPause();
+  });
   canvas.addEventListener('click', () => {
     if (pointerLock && started && !pointerLock.locked && !windowOpen()) pointerLock.lock();
   });
@@ -436,7 +544,7 @@ async function main(): Promise<void> {
   });
   const nearWorkshop = (): boolean => player.feet.y < 0.3 && Math.hypot(player.feet.x - workshopFront.x, player.feet.z - workshopFront.z) < TUNING.workshopReach;
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyE' || e.repeat || !started) return;
+    if (e.code !== 'KeyE' || e.repeat || !started || paused) return;
     if (shop.isOpen) {
       shop.close();
       return;
@@ -513,9 +621,10 @@ async function main(): Promise<void> {
   const shop = new Shop(() => team, (id) => AVAILABLE.has(id), (id) => buy('upgrade', id), (id) => buy('skill', id));
   window.addEventListener('keydown', (e) => e.code === 'Escape' && shop.close());
 
+  let skipSave = false; // "Neues Spiel": the save was deleted, leaving the page must not write it again
   // ---- save game (host only): one slot, autosave and on leaving the page ---------------------------------------------
   const saveNow = (): void => {
-    if (!net.isHost) return;
+    if (!net.isHost || skipSave) return;
     writeSave({
       v: 1,
       building: building.name,
@@ -717,7 +826,7 @@ async function main(): Promise<void> {
   const lastFeet = player.feet.clone();
   F.renderer.setAnimationLoop(() => {
     const realDt = clock.getDelta();
-    const dt = Math.min(realDt, 0.05) * gameSpeed;
+    const dt = paused && others.size === 0 ? 0 : Math.min(realDt, 0.05) * gameSpeed; // alone the pause stops the game
     fpsFrames++;
     fpsTime += realDt;
     if (fpsTime >= 0.5) {
@@ -727,7 +836,7 @@ async function main(): Promise<void> {
     }
     player.moveSpeed = team.stat('move');
     player.climbSpeed = team.stat('climb');
-    player.blocked = !started || shop.isOpen || cheatMenu.isOpen;
+    player.blocked = !started || paused || shop.isOpen || cheatMenu.isOpen;
     autosaveTimer -= dt;
     if (autosaveTimer <= 0) {
       autosaveTimer = TUNING.autosave;
@@ -893,6 +1002,7 @@ async function main(): Promise<void> {
     if (++framesDrawn === 3) {
       loadBar.style.width = '100%';
       start.classList.remove('loading');
+      refreshMenu();
     }
   });
 }

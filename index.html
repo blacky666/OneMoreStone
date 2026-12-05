@@ -79,20 +79,50 @@
       .toast { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); font-weight: 800; font-size: 24px; padding: 10px 20px;
                border-radius: 14px; background: rgba(70, 40, 140, .55); backdrop-filter: blur(4px); opacity: 0; transition: opacity .4s; white-space: nowrap; }
       .toast.show { opacity: 1; }
-      .start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff;
-               background: linear-gradient(180deg, rgba(120,90,255,.35), rgba(80,200,255,.25)); cursor: pointer; text-align: center;
-               padding-bottom: 40vh; box-sizing: border-box; } /* title above the controls list (bottom left) */
-      .start h1 { font-family: 'Amatic SC', cursive; font-size: 96px; margin: 0; line-height: 1; text-shadow: 0 4px 0 rgba(60, 30, 120, .45); }
-      .start .play { font-weight: 800; font-size: 24px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
-      .start.loading { cursor: progress; }
-      body:has(.start.loading) .hud { visibility: hidden; }
-      .start .loading-box { display: none; flex-direction: column; align-items: center; gap: 10px; }
+      /* main menu (after the Unreal version's SOMSMainMenu): a column at the left over the running scene */
+      .start { position: fixed; inset: 0; color: #fff; background: linear-gradient(90deg, rgba(40, 20, 90, .45), rgba(40, 20, 90, 0) 55%); }
+      body.started .start { display: none; }
+      .menu-col { position: absolute; left: 140px; top: 50%; transform: translateY(-50%); }
+      .menu-panel { width: 420px; padding: 30px 36px 32px; }
+      .menu-panel h1 { font-family: 'Amatic SC', cursive; font-size: 72px; margin: 0 0 18px; line-height: 1; text-shadow: 0 4px 0 rgba(60, 30, 120, .45); }
+      .menu-panel h2 { margin-bottom: 14px; }
+      .menu-page { display: none; flex-direction: column; gap: 12px; }
+      .menu-page.open { display: flex; }
+      .start.loading .menu-page { display: none; }
+      .menu-btn { font: inherit; font-size: 21px; font-weight: 800; height: 56px; border: 0; border-radius: 14px; cursor: pointer; background: #fff;
+                  color: #5b3fd6; text-shadow: none; box-shadow: 0 3px 0 rgba(60, 30, 120, .45); user-select: none; }
+      .menu-btn:hover { background: #ffd166; color: #4a2fa8; }
+      .menu-btn[hidden] { display: none; }
+      .menu-input { font: inherit; font-size: 20px; font-weight: 800; height: 50px; border: 0; border-radius: 12px; padding: 0 14px; color: #4a2fa8;
+                    letter-spacing: 2px; outline: none; }
+      .menu-msg { min-height: 22px; font-size: 15px; font-weight: 700; color: #ffd166; } /* fixed height: the message never moves the buttons */
+      .menu-note { font-size: 15px !important; opacity: .85; text-align: center; }
+      .menu-note:empty { display: none; }
+      #pause { background: rgba(40, 20, 90, .62); } /* Unreal: veil 0.62 over the game */
+      #pause .panel h2 { text-align: center; }
+      #pause .menu-panel { width: 340px; display: flex; flex-direction: column; gap: 12px; } /* Unreal: buttons 340 wide, stacked */
+      body.paused .hud, body.paused .music-bar, body.paused .mute-btn { display: none !important; } /* full screens stand alone (U15) */
+      .settings-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+      .settings-foot .copy { width: auto; margin: 0; }
+      .set-section { font-family: 'Amatic SC', cursive; font-size: 30px; margin: 12px 0 4px; }
+      .set-row { display: grid; grid-template-columns: 1fr 300px; align-items: center; gap: 14px; padding: 8px 12px; border-radius: 12px;
+                 background: rgba(255, 255, 255, .1); margin-bottom: 6px; min-height: 40px; font-size: 18px; font-weight: 700; }
+      .stepper { display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; text-align: center; user-select: none; }
+      .stepper button { font: inherit; font-size: 20px; font-weight: 800; width: 36px; height: 32px; border: 0; border-radius: 9px; cursor: pointer;
+                        background: rgba(255, 255, 255, .2); color: #fff; }
+      .stepper button:hover { background: #ffd166; color: #4a2fa8; }
+      .slider { display: grid; grid-template-columns: 1fr 64px; align-items: center; gap: 10px; }
+      .slider input { accent-color: #ffd166; width: 100%; }
+      .slider span { text-align: right; } /* fixed width: the value never moves the slider (U2) */
+      .key { justify-self: start; }
+      body:not(.started) .hud { visibility: hidden; } /* the main menu stands alone (Unreal U15) */
+      .start .loading-box { display: none; flex-direction: column; align-items: flex-start; gap: 10px; }
       .start.loading .loading-box { display: flex; }
       .start.loading .play { display: none; }
       .loading-box .label { font-weight: 800; font-size: 24px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
       .loading-box .bar { width: 260px; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .25); overflow: hidden; }
       .loading-box .bar div { height: 100%; width: 0; border-radius: 6px; background: #ffd166; transition: width .25s; min-width: 6%; }
-      .controls { position: absolute; left: 20px; bottom: 20px; display: grid; grid-template-columns: auto auto; gap: 9px 16px; align-items: center;
+      .controls { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); display: grid; grid-template-columns: auto auto; gap: 9px 16px; align-items: center;
                   text-align: left; background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); border-radius: 15px; padding: 16px 22px; }
       .controls .keys { text-align: left; white-space: nowrap; font-size: 13px; }
       .controls .what { font-weight: 600; font-size: 15px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
@@ -118,11 +148,6 @@
       .music-bar svg { width: 16px; height: 16px; fill: #fff; filter: drop-shadow(0 1px 0 rgba(60, 30, 120, .45)); }
       .music-bar .pause-icon, .music-bar.paused .play-icon { display: inline; }
       .music-bar .play-icon, .music-bar.paused .pause-icon { display: none; }
-      .credits-btn { position: fixed; right: 80px; bottom: 20px; z-index: 20; height: 48px; padding: 0 16px; border: 0; border-radius: 14px; cursor: pointer;
-                     background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); color: #fff; font: 800 17px Nunito, sans-serif;
-                     text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
-      .credits-btn:hover { background: rgba(70, 40, 140, .5); }
-      body.started .credits-btn { display: none; }
       #credits { z-index: 30; }
       #credits .panel { text-align: left; }
       #credits h3 { margin: 14px 0 2px; font-size: 18px; font-weight: 800; color: #ffd166; }
@@ -134,7 +159,7 @@
       .splash .go { font-weight: 800; font-size: 28px; padding: 12px 26px; border-radius: 16px; background: rgba(70, 40, 140, .45);
                     backdrop-filter: blur(4px); text-shadow: 0 2px 0 rgba(60, 30, 120, .45); animation: pulse 1.6s ease-in-out infinite; }
       @keyframes pulse { 50% { transform: scale(1.05); } }
-      body:has(.splash:not(.gone)) .mute-btn, body:has(.splash:not(.gone)) .credits-btn { display: none; }
+      body:has(.splash:not(.gone)) .mute-btn { display: none; }
       .splash.gone { display: none; }
       .marker { position: absolute; left: 0; top: 0; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; display: flex;
                 align-items: center; justify-content: center; background: rgba(70, 40, 140, .35); backdrop-filter: blur(3px); opacity: .8; }
@@ -194,23 +219,73 @@
       </div>
     </div>
     <div class="start loading" id="start">
-      <h1>One More Stone</h1>
-      <div class="loading-box"><div class="label">Spiel wird geladen …</div><div class="bar"><div id="loadBar"></div></div></div>
-      <div class="play">Klicken zum Spielen</div>
+      <div class="menu-col">
+        <div class="panel menu-panel">
+          <h1>One More Stone</h1>
+          <div class="loading-box"><div class="label">Spiel wird geladen …</div><div class="bar"><div id="loadBar"></div></div></div>
+          <div class="menu-page open" id="menuMain">
+            <button class="menu-btn" id="menuPlay">Spielen</button>
+            <button class="menu-btn" id="menuNew">Neues Spiel</button>
+            <button class="menu-btn" id="menuHost">Spiel hosten</button>
+            <button class="menu-btn" id="menuJoin">Beitreten</button>
+            <button class="menu-btn" id="menuSettings">Einstellungen</button>
+            <button class="menu-btn" id="menuCredits">Credits</button>
+          </div>
+          <div class="menu-page" id="menuNewPage">
+            <h2>Neues Spiel</h2>
+            <p>Der bisherige Bau, Gold und Verbesserungen gehen verloren.</p>
+            <button class="menu-btn" id="newYes">Neu beginnen</button>
+            <button class="menu-btn" id="newBack">Zurück [Esc]</button>
+          </div>
+          <div class="menu-page" id="menuHostPage">
+            <h2>Spiel hosten</h2>
+            <p>Schick deinen Mitspielern den Einladungslink. Sie öffnen ihn oder wählen „Beitreten“ und geben den Raumcode ein:</p>
+            <div class="code" id="hostCode"></div>
+            <button class="menu-btn" id="hostCopy">Einladungslink kopieren</button>
+            <button class="menu-btn" id="hostStart">Starten</button>
+            <button class="menu-btn" id="hostBack">Zurück [Esc]</button>
+          </div>
+          <div class="menu-page" id="menuJoinPage">
+            <h2>Beitreten</h2>
+            <p>Raumcode oder Einladungslink des Gastgebers:</p>
+            <input class="menu-input" id="joinInput" placeholder="z. B. QZJMP" autocomplete="off" spellcheck="false">
+            <div class="menu-msg" id="joinMsg"></div>
+            <button class="menu-btn" id="joinGo">Verbinden</button>
+            <button class="menu-btn" id="joinBack">Zurück [Esc]</button>
+          </div>
+        </div>
+      </div>
       <div class="controls">
-        <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><div class="what">Laufen</div>
-        <div class="keys"><kbd>Linksklick</kbd> halten</div><div class="what">Zum Mauszeiger drehen<small>Dabei W dorthin, S zurück, A/D seitwärts</small></div>
+        <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><div class="what">Laufen<small>W vorwärts, S rückwärts, A/D seitwärts</small></div>
+        <div class="keys">Maus bewegen</div><div class="what">Figur und Ansicht drehen</div>
+        <div class="keys"><kbd>Mittlere Maustaste</kbd> ziehen</div><div class="what">Nur die Ansicht drehen</div>
         <div class="keys"><kbd>Mausrad</kbd></div><div class="what">Zoomen</div>
-        <div class="keys"><kbd>Mittlere Maustaste</kbd> ziehen</div><div class="what">Ansicht drehen</div>
         <div class="keys"><kbd>Linksklick</kbd> am Fels</div><div class="what">Abbauen<small>Die Steine landen auf dem Haufen</small></div>
         <div class="keys"><kbd>E</kbd> am Haufen</div><div class="what">Steine aufheben</div>
         <div class="keys"><kbd>E</kbd> an einer Laterne</div><div class="what">Laterne aufheben oder abstellen</div>
-        <div class="keys"><kbd>Linksklick</kbd> halten</div><div class="what">Stein setzen<small>Mit der Maus auf eine Lücke zeigen</small></div>
+        <div class="keys"><kbd>Linksklick</kbd> halten</div><div class="what">Stein setzen<small>Zu einer Lücke drehen</small></div>
         <div class="keys">zur Leiter laufen</div><div class="what">Klettern</div>
-        <div class="keys"><kbd>E</kbd> an der Bauhütte</div><div class="what">Werkzeuge, Verbesserungen, Skillbaum<small>Bezahlt mit Gold und Meisterrollen</small></div>
+        <div class="keys"><kbd>E</kbd> an der Bauhütte</div><div class="what">Werkzeuge, Verbesserungen, Skillbaum</div>
+        <div class="keys"><kbd>Esc</kbd></div><div class="what">Pause und Einstellungen</div>
       </div>
     </div>
-    <button class="credits-btn" id="creditsBtn">Credits</button>
+    <div class="modal" id="pause">
+      <div class="panel menu-panel">
+        <h2>Pause</h2>
+        <button class="menu-btn" id="pauseContinue">Weiter</button>
+        <button class="menu-btn" id="pauseSettings">Einstellungen</button>
+        <button class="menu-btn" id="pauseMenu">Hauptmenü</button>
+        <p class="menu-note" id="pauseNote"></p>
+      </div>
+    </div>
+    <div class="modal" id="settings">
+      <div class="panel wide">
+        <h2>Einstellungen</h2>
+        <div class="tabs" id="settingsTabs"><button data-tab="graphics" class="active">Grafik</button><button data-tab="audio">Audio</button><button data-tab="controls">Steuerung</button></div>
+        <div id="settingsBody"></div>
+        <div class="settings-foot"><button class="copy" id="settingsDefaults">Standard</button><button class="copy" id="settingsBack">Zurück [Esc]</button></div>
+      </div>
+    </div>
     <div class="modal" id="credits">
       <div class="panel wide">
         <button class="close" id="creditsClose" title="Schließen">×</button>
