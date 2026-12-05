@@ -21,6 +21,36 @@ export interface FigureParts {
   carry: THREE.InstancedMesh; // stones held in front of the chest
 }
 
+// Pick strike keyframes over t 0..1 (arm angle around the shoulder, negative = forward/up; lean of the whole figure,
+// positive = forward; grip 0..1 how far the hands come together on the handle and the feet spread).
+const STRIKE_END = 0.66;
+export let WRIST_HIT = 1.3; // the wrist snaps the pick head down into the rock
+export const setWrist = (w: number): void => void (WRIST_HIT = w);
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+const wristQ = new THREE.Quaternion();
+const ease = (x: number): number => x * x * (3 - 2 * x); // smoothstep
+const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
+export function strikePose(t: number): { arm: number; lean: number; grip: number; wrist: number } {
+  const REST = 0, UP = -2.9, HIT = -1.05, REBOUND = -1.35;
+  const W = WRIST_HIT;
+  const COCK = -0.6; // wrist cocked at the top: the pick head drops behind the back
+  if (t < 0.4) {
+    const k = ease(t / 0.4); // wind-up, slows near the top
+    return { arm: lerp(REST, UP, k), lean: lerp(0, -0.1, k), grip: k, wrist: COCK * k };
+  }
+  if (t < 0.48) return { arm: UP, lean: -0.1, grip: 1, wrist: COCK }; // short hold at the top
+  if (t < STRIKE_END) {
+    const k = ((t - 0.48) / (STRIKE_END - 0.48)) ** 2; // accelerating strike
+    return { arm: lerp(UP, HIT, k), lean: lerp(-0.1, 0.16, k), grip: 1, wrist: lerp(COCK, W, k) };
+  }
+  if (t < 0.76) {
+    const k = ease((t - STRIKE_END) / 0.1); // rebound off the rock
+    return { arm: lerp(HIT, REBOUND, k), lean: lerp(0.16, 0.1, k), grip: 1, wrist: W };
+  }
+  const k = ease((t - 0.76) / 0.24); // back to rest
+  return { arm: lerp(REBOUND, REST, k), lean: lerp(0.1, 0, k), grip: 1 - k, wrist: W * (1 - k) };
+}
+
 // Carried stones: always in two stacks side by side, long side forward, in front of the belly.
 export function stackSlot(i: number): THREE.Vector3 {
   const layer = Math.floor(i / 2);
@@ -52,6 +82,7 @@ export class Player {
   frozen = false;
   private walk = 0;
   private swing = 0;
+  posedStrike: number | null = null; // screenshot hook: hold the strike at this t
   onImpact: (() => void) | null = null; // the pick hits at the end of the strike
   carried = 0;
 
@@ -72,6 +103,13 @@ export class Player {
   // Turn towards a point (when working on the rock or a wall).
   face(p: THREE.Vector3): void {
     this.yaw = Math.atan2(p.x - this.feet.x, p.z - this.feet.z);
+  }
+
+  // Turn the pick around the arm's shoulder axis, through the grip.
+  private setWrist(w: number): void {
+    const pick = this.fig.pick;
+    const base = (pick.userData.baseQ ??= pick.quaternion.clone()) as THREE.Quaternion;
+    pick.quaternion.copy(wristQ.setFromAxisAngle(X_AXIS, w).multiply(base));
   }
 
   swingPick(): void {
@@ -149,19 +187,32 @@ export class Player {
     f.root.rotation.y = this.yaw; // the model faces +Z (Blender -Y after the glTF export)
     f.legL.rotation.x = s;
     f.legR.rotation.x = -s;
+    // Pick strike (user 05.12.: the old one-arm linear swing looked robotic). Both hands on the handle; phases over
+    // the strike time t 0..1: wind-up over the head with the body leaning back, a short hold, a fast accelerating
+    // strike with the body leaning in and a lunge, a small rebound, then back to rest. Impact at the end of the strike.
     const before = this.swing;
-    this.swing = Math.max(0, this.swing - dt * 1.9); // one strike in ~0.53 s (swing cooldown 0.6 s)
-    if (before > 0.08 && this.swing <= 0.08) this.onImpact?.();
+    this.swing = this.posedStrike !== null ? 1 - this.posedStrike : Math.max(0, this.swing - dt * 1.9); // one strike in ~0.53 s (swing cooldown 0.6 s)
+    const tBefore = 1 - before;
+    const t = 1 - this.swing;
+    if (before > 0 && tBefore < STRIKE_END && t >= STRIKE_END) this.onImpact?.();
+    f.root.rotation.order = 'YXZ'; // lean in the figure's own frame, then turn
+    f.root.rotation.x = 0;
     if (this.carried > 0) {
       f.armL.rotation.set(-1.0, 0, -0.22);
       f.armR.rotation.set(-1.0, 0, 0.22);
+    } else if (this.swing > 0) {
+      const p = strikePose(t);
+      this.setWrist(p.wrist);
+      f.armR.rotation.set(p.arm, 0, 0.22 * p.grip);
+      f.armL.rotation.set(p.arm + 0.15, 0, -0.32 * p.grip);
+      f.root.rotation.x = p.lean;
+      f.legL.rotation.x = -0.35 * p.grip; // lunge: left foot forward, right foot back
+      f.legR.rotation.x = 0.25 * p.grip;
     } else {
       f.armL.rotation.set(-s * 0.8, 0, 0);
-      // pick swing: raise high, strike down
-      const k = this.swing;
-      const strike = k > 0 ? (k > 0.55 ? -2.6 * (1 - (k - 0.55) / 0.45) : -2.6 + 2.0 * (1 - k / 0.55)) : s * 0.8;
-      f.armR.rotation.set(k > 0 ? strike : s * 0.8, 0, 0);
+      f.armR.rotation.set(s * 0.8, 0, 0);
     }
+    if (this.swing <= 0) this.setWrist(0);
     f.root.updateMatrixWorld(true);
     void facing;
   }

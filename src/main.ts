@@ -2,13 +2,22 @@ import * as THREE from 'three/webgpu';
 import { MAP, TUNING } from './config';
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Effects, Pile } from './game/effects';
-import { Player, showCarry, type FigureParts, type Obstacle } from './game/player';
+import { Player, setWrist, showCarry, type FigureParts, type Obstacle } from './game/player';
 import { Net, roomFromUrl, type Pose } from './net/net';
 import { F } from './folio/core';
 import { MeshDefaultMaterial, paletteMaterial } from './folio/material';
 import { createWorld } from './folio/world';
 import { Site } from './world/site';
 import { texture, vec2 } from 'three/tsl';
+
+// Loading screen: the start overlay shows a bar until every file is loaded and the first frames are drawn.
+const loadBar = document.getElementById('loadBar')!;
+let loadShown = 0;
+THREE.DefaultLoadingManager.onProgress = (_url, loaded, total) => {
+  // files are requested one after another, so the total grows; never let the bar run backwards
+  loadShown = Math.max(loadShown, Math.min(0.95, loaded / total));
+  loadBar.style.width = `${loadShown * 100}%`;
+};
 
 async function main(): Promise<void> {
   const world = await createWorld();
@@ -235,7 +244,10 @@ async function main(): Promise<void> {
 
   // ---- input --------------------------------------------------------------------------------------------------------
   const start = document.getElementById('start')!;
-  start.addEventListener('click', () => (start.style.display = 'none'));
+  start.addEventListener('click', () => {
+    if (!start.classList.contains('loading')) start.style.display = 'none';
+  });
+  let framesDrawn = 0;
   const canvas = F.renderer.domElement;
   canvas.addEventListener('pointermove', (e) => cursor.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
   canvas.addEventListener('pointerdown', (e) => {
@@ -340,6 +352,10 @@ async function main(): Promise<void> {
       F.view.zoom.smoothedRatio = ratio;
     },
     swing: () => player.swingPick(),
+    strike: (t: number | null, wrist?: number) => {
+      player.posedStrike = t;
+      if (wrist !== undefined) setWrist(wrist);
+    },
     ladders: () => site.ladders.map((l) => ({ x: l.base.x, z: l.base.z, ox: l.out.x, oz: l.out.z, top: l.top, visible: l.visible })),
     feet: () => ({ x: player.feet.x, y: player.feet.y, z: player.feet.z }),
     closeup: (px: number, py: number, pz: number, tx: number, ty: number, tz: number) => (closeup = px === undefined ? null : [new THREE.Vector3(px, py, pz), new THREE.Vector3(tx, ty, tz)]),
@@ -491,6 +507,11 @@ async function main(): Promise<void> {
       F.view.camera.updateMatrixWorld();
     }
     world.pipeline.render();
+    // the first frames compile the shaders; only then is the game really ready
+    if (++framesDrawn === 3) {
+      loadBar.style.width = '100%';
+      start.classList.remove('loading');
+    }
   });
 }
 

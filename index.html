@@ -38,6 +38,14 @@
                background: linear-gradient(180deg, rgba(120,90,255,.35), rgba(80,200,255,.25)); cursor: pointer; text-align: center; }
       .start h1 { font-family: 'Amatic SC', cursive; font-size: 96px; margin: 0; line-height: 1; text-shadow: 0 4px 0 rgba(60, 30, 120, .45); }
       .start .play { font-weight: 800; font-size: 24px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
+      .start.loading { cursor: progress; }
+      body:has(.start.loading) .hud { visibility: hidden; }
+      .start .loading-box { display: none; flex-direction: column; align-items: center; gap: 10px; }
+      .start.loading .loading-box { display: flex; }
+      .start.loading .play { display: none; }
+      .loading-box .label { font-weight: 800; font-size: 24px; text-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
+      .loading-box .bar { width: 260px; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+      .loading-box .bar div { height: 100%; width: 0; border-radius: 6px; background: #ffd166; transition: width .25s; min-width: 6%; }
       .controls { display: grid; grid-template-columns: auto auto; gap: 12px 22px; align-items: center; text-align: left; margin-top: 8px;
                   background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); border-radius: 20px; padding: 22px 30px; }
       .controls .keys { text-align: right; white-space: nowrap; }
@@ -75,8 +83,9 @@
         <button class="copy" id="copy">Einladungslink kopieren</button>
       </div>
     </div>
-    <div class="start" id="start">
+    <div class="start loading" id="start">
       <h1>One More Stone</h1>
+      <div class="loading-box"><div class="label">Spiel wird geladen …</div><div class="bar"><div id="loadBar"></div></div></div>
       <div class="play">Klicken zum Spielen</div>
       <div class="controls">
         <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span class="or">oder</span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div><div class="what">Laufen</div>
