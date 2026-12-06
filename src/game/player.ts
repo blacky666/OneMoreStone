@@ -22,6 +22,7 @@ export interface FigureParts {
   legR: THREE.Object3D;
   pick: THREE.Object3D;
   carry: THREE.InstancedMesh; // stones held in front of the chest
+  carryLog: THREE.InstancedMesh; // logs and planks (wood boxes)
 }
 
 // Pick strike keyframes over t 0..1 (arm angle around the shoulder, negative = forward/up; lean of the whole figure,
@@ -90,15 +91,25 @@ export function stackSlot(i: number): THREE.Vector3 {
   return new THREE.Vector3(side, 0.9 + layer * 0.31, 0.42);
 }
 
-export function showCarry(fig: FigureParts, n: number): void {
+export type CarryShape = 'stone' | 'log' | 'plank';
+// Piece sizes in the hands (m): a stone as before; a log a short trunk; a plank a flat board. TESTWERT (own choice).
+const CARRY_SIZE: Record<CarryShape, THREE.Vector3> = { stone: new THREE.Vector3(0.6, 0.3, 0.3), log: new THREE.Vector3(0.7, 0.26, 0.26), plank: new THREE.Vector3(0.8, 0.06, 0.28) };
+
+export function showCarry(fig: FigureParts, n: number, kind: CarryShape = 'stone'): void {
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+  const mesh = kind === 'stone' ? fig.carry : fig.carryLog;
+  const other = kind === 'stone' ? fig.carryLog : fig.carry;
+  const size = CARRY_SIZE[kind];
   for (let i = 0; i < n; i++) {
-    m.compose(stackSlot(i), q, new THREE.Vector3(0.6, 0.3, 0.3));
-    fig.carry.setMatrixAt(i, m);
+    const p = stackSlot(i);
+    if (kind !== 'stone') p.y = 0.9 + Math.floor(i / 2) * (size.y + 0.01); // stacks as high as the pieces are
+    m.compose(p, q, size);
+    mesh.setMatrixAt(i, m);
   }
-  fig.carry.count = n;
-  fig.carry.instanceMatrix.needsUpdate = true;
+  mesh.count = n;
+  mesh.instanceMatrix.needsUpdate = true;
+  other.count = 0;
   fig.pick.visible = n === 0;
 }
 
@@ -169,9 +180,9 @@ export class Player {
     return stackSlot(i);
   }
 
-  setCarried(n: number): void {
+  setCarried(n: number, kind: CarryShape = 'stone'): void {
     this.carried = n;
-    showCarry(this.fig, n);
+    showCarry(this.fig, n, kind);
   }
 
   // World position where the next carried stone sits / the top stone leaves from.

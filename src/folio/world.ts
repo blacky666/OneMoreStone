@@ -26,6 +26,7 @@ export interface World {
   floor: Floor;
   grass: Grass;
   foliages: Foliage[];
+  extraFoliage: Set<Foliage>; // our addition: leaf balls added later (mining sites), aimed every frame like the rest
   depthAt: (x: number, z: number) => number; // water depth 0..1 (shore height for the figure)
   bridgeAt: (x: number, z: number) => number | null; // walking height on the bridge, null off it
   trunks: { x: number; z: number; r: number }[];
@@ -187,6 +188,7 @@ export async function createWorld(): Promise<World> {
   const poleLights = new PoleLights(poles);
   const bridgeWalk = new BridgeWalk(bridge, scenery.bridge);
 
+  const extraFoliage = new Set<Foliage>();
   const pipeline = makePipeline();
   window.addEventListener('resize', () => {
     F.renderer.setSize(innerWidth, innerHeight);
@@ -198,6 +200,7 @@ export async function createWorld(): Promise<World> {
     floor,
     grass,
     foliages: [oak.leaves, cherry.leaves, birch.leaves, bushes.foliage],
+    extraFoliage,
     trunks: [
       ...trees.map((t) => ({ x: t.x, z: t.z, r: 0.3 * t.scale })),
       // benches and fences: a row of circles along their length (about 2.2 m)
@@ -227,6 +230,7 @@ export async function createWorld(): Promise<World> {
       grass.update();
       for (const t of [oak, cherry, birch]) t.leaves.update(playerScreen);
       bushes.foliage.update(playerScreen);
+      for (const f of extraFoliage) f.update(playerScreen);
       leaves.update(dt, focus, velocity);
       windLines.update(dt, focus);
       // Lantern light: night factor from his day keyframes (dusk 0.15-0.3 in, dawn 0.65-0.85 out), TESTWERT edges.

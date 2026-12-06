@@ -141,7 +141,8 @@ export class Pile {
     { rows: 1, cols: 1 },
   ];
 
-  constructor(scene: THREE.Scene, readonly position: THREE.Vector3, readonly yaw: number, geo: THREE.BufferGeometry, mat: THREE.Material) {
+  // size: one piece (m), the layers stack at its height (our addition for logs and planks)
+  constructor(scene: THREE.Scene, readonly position: THREE.Vector3, public yaw: number, geo: THREE.BufferGeometry, mat: THREE.Material, private size: THREE.Vector3 = STONE) {
     const max = Pile.layers.reduce((n, l) => n + l.rows * l.cols, 0);
     this.mesh = new THREE.InstancedMesh(geo, mat, max);
     this.mesh.count = 0;
@@ -162,7 +163,7 @@ export class Pile {
       if (idx < rows * cols) {
         const r = Math.floor(idx / cols);
         const c = idx % cols;
-        const local = new THREE.Vector3((c - (cols - 1) / 2) * 0.64, layer * 0.3 + 0.15, (r - (rows - 1) / 2) * 0.34);
+        const local = new THREE.Vector3((c - (cols - 1) / 2) * (this.size.x + 0.04), layer * this.size.y + this.size.y / 2, (r - (rows - 1) / 2) * (this.size.z + 0.04));
         return local.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw).add(this.position);
       }
       idx -= rows * cols;
@@ -170,12 +171,19 @@ export class Pile {
     return this.position.clone().setY(1.6);
   }
 
+  // Mining sites wander: the heap moves along with its content.
+  moveTo(position: THREE.Vector3, yaw: number): void {
+    this.position.copy(position);
+    this.yaw = yaw;
+    this.set(this.count);
+  }
+
   set(count: number): void {
     this.count = Math.max(0, Math.min(count, this.capacity));
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
     for (let i = 0; i < this.count; i++) {
-      m.compose(this.slot(i), q, STONE);
+      m.compose(this.slot(i), q, this.size);
       this.mesh.setMatrixAt(i, m);
     }
     this.mesh.count = this.count;

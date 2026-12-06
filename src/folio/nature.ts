@@ -195,7 +195,7 @@ export class Foliage {
   seeThroughEdgeMin: N = uniform(0.11);
   seeThroughEdgeMax: N = uniform(0.57);
   shadowOffset: N = uniform(1);
-  private spots: { roll: number; position: THREE.Vector3; scale: number }[];
+  private spots: { roll: number; position: THREE.Vector3; scale: number; hidden?: boolean }[];
   private instanceMatrix: THREE.InstancedBufferAttribute;
   private matrixBuffer?: THREE.InstancedInterleavedBuffer;
   private aimed = new THREE.Vector3();
@@ -291,10 +291,24 @@ export class Foliage {
   private aim(toward: THREE.Vector3): void {
     const m = new THREE.Matrix4();
     const arr = this.instanceMatrix.array as Float32Array;
-    this.spots.forEach((s, i) => leafMatrix(m, toward, s.roll, s.position, s.scale).toArray(arr, i * 16));
+    this.spots.forEach((s, i) => leafMatrix(m, toward, s.roll, s.position, s.hidden ? 0 : s.scale).toArray(arr, i * 16));
     this.instanceMatrix.needsUpdate = true;
     if (this.matrixBuffer) this.matrixBuffer.needsUpdate = true;
     this.aimed.copy(toward);
+  }
+
+  // Our addition (felled trees, cleared brush): hide or show one leaf ball.
+  setSpotVisible(i: number, on: boolean): void {
+    const s = this.spots[i];
+    if (!s || !s.hidden === on) return;
+    s.hidden = !on;
+    this.aim(this.aimed.clone());
+  }
+
+  // Our addition: remove from the scene (mining sites wander to the next building).
+  dispose(): void {
+    F.scene.remove(this.mesh);
+    this.mesh.dispose();
   }
 
   // The leaves around the player fade so the figure stays visible (his see-through around the vehicle).
@@ -310,6 +324,9 @@ export class Foliage {
 // ---- Trees.js ------------------------------------------------------------------------------------------------------
 export class Trees {
   leaves: Foliage;
+  private bodies: THREE.InstancedMesh;
+  private matrices: THREE.Matrix4[];
+  private perTree: number;
 
   constructor(visual: THREE.Object3D, references: THREE.Object3D[], colorA: string, colorB: string) {
     let body: THREE.Mesh | null = null;
@@ -329,6 +346,9 @@ export class Trees {
       bodies.setMatrixAt(i, r.matrix);
     });
     F.scene.add(bodies);
+    this.bodies = bodies;
+    this.matrices = references.map((r) => r.matrix.clone());
+    this.perTree = leafParts.length;
 
     const leafRefs: THREE.Object3D[] = [];
     for (const r of references) {
@@ -340,6 +360,19 @@ export class Trees {
       }
     }
     this.leaves = new Foliage(leafRefs, uniform(color(colorA)), uniform(color(colorB)), true);
+  }
+
+  // Our addition (felled and regrown trees): hide or show tree i with its leaves.
+  show(i: number, on: boolean): void {
+    this.bodies.setMatrixAt(i, on ? this.matrices[i] : new THREE.Matrix4().makeScale(0, 0, 0));
+    this.bodies.instanceMatrix.needsUpdate = true;
+    for (let k = 0; k < this.perTree; k++) this.leaves.setSpotVisible(i * this.perTree + k, on);
+  }
+
+  dispose(): void {
+    F.scene.remove(this.bodies);
+    this.bodies.dispose();
+    this.leaves.dispose();
   }
 }
 

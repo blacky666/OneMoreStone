@@ -137,8 +137,13 @@ async function main(): Promise<void> {
     carry.castShadow = true;
     carry.frustumCulled = false;
     root.add(carry);
+    const carryLog = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), wood, 16); // logs and planks
+    carryLog.count = 0;
+    carryLog.castShadow = true;
+    carryLog.frustumCulled = false;
+    root.add(carryLog);
     scene.add(root);
-    return { root, armL, armR, legL, legR, pick, carry };
+    return { root, armL, armR, legL, legR, pick, carry, carryLog };
   };
 
   const building = (await (await fetch('./smithy.json')).json()) as BuildingJson;
