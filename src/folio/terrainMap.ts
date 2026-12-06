@@ -19,23 +19,22 @@ export interface Placement {
   scale: number;
 }
 
-const site = MAP.site;
-const quarry = MAP.quarry;
+const area = MAP.castle;
 const start = MAP.start;
-const workshop = MAP.workshop;
 const pond = MAP.ponds[0];
+// the castle area without its margin: buildings stand here (no grass islands, no pebbles)
+const inner = { minX: area.minX + MAP.castleMargin, maxX: area.maxX - MAP.castleMargin, minZ: area.minZ + MAP.castleMargin, maxZ: area.maxZ - MAP.castleMargin };
+type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
+// distance from a point to a rectangle (0 inside)
+export const toBox = (x: number, z: number, b: Box = area): number => Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ));
+const inBox = (x: number, z: number, b: Box): boolean => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ;
+const gate = { x: 0, z: area.maxZ }; // where the road from the start meets the castle area
 
 export interface TerrainMap {
   texture: THREE.Texture;
   grassAt: (x: number, z: number) => number; // 0..1 (unblurred)
   pavedAt: (x: number, z: number) => number;
   depthAt: (x: number, z: number) => number; // water depth 0..1 as the floor uses it (blurred, bilinear)
-}
-
-// Distance from a point to a segment.
-function toSegment(x: number, z: number, a: { x: number; z: number }, b: { x: number; z: number }): number {
-  const t = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z)) / ((b.x - a.x) ** 2 + (b.z - a.z) ** 2)));
-  return Math.hypot(x - (a.x + t * (b.x - a.x)), z - (a.z + t * (b.z - a.z)));
 }
 
 export function paintTerrain(): TerrainMap {
@@ -55,13 +54,21 @@ export function paintTerrain(): TerrainMap {
     l.fill();
   }
 
-  // Paved areas (red): plaza around the smithy, a wide road to the quarry, a road to the start; wavy edges.
+  // Paved areas (red): the whole castle area (courtyard and outer bailey) with wavy edges, a road from the start into
+  // it and one over the bridge into the world.
   l.fillStyle = '#ff0000';
   l.strokeStyle = '#ff0000';
   l.lineCap = 'round';
-  l.beginPath();
-  l.arc(toPx(site.x), toPx(site.z), len(13), 0, Math.PI * 2);
-  l.fill();
+  l.fillRect(toPx(area.minX), toPx(area.minZ), len(area.maxX - area.minX), len(area.maxZ - area.minZ));
+  for (let i = 0; i < 90; i++) {
+    // bumps along the edge
+    const t = r(), side = Math.floor(r() * 4);
+    const x = side < 2 ? area.minX + t * (area.maxX - area.minX) : side === 2 ? area.minX : area.maxX;
+    const z = side < 2 ? (side === 0 ? area.minZ : area.maxZ) : area.minZ + t * (area.maxZ - area.minZ);
+    l.beginPath();
+    l.arc(toPx(x), toPx(z), len(1.5 + r() * 2.5), 0, Math.PI * 2);
+    l.fill();
+  }
   const road = (a: { x: number; z: number }, b: { x: number; z: number }, w: number): void => {
     l.lineWidth = len(w);
     l.beginPath();
@@ -74,44 +81,32 @@ export function paintTerrain(): TerrainMap {
       l.fill();
     }
   };
-  road(site, quarry, 7);
-  road(site, start, 5);
-  road(site, workshop, 5);
-  l.beginPath();
-  l.arc(toPx(workshop.x), toPx(workshop.z), len(6), 0, Math.PI * 2);
-  l.fill();
-  l.beginPath();
-  l.arc(toPx(quarry.x), toPx(quarry.z), len(9), 0, Math.PI * 2);
-  l.fill();
-  for (let i = 0; i < 26; i++) {
-    const a = r() * Math.PI * 2;
+  const bridge = bridgePlacement();
+  const beyond = { x: bridge.x + Math.sin(bridge.yaw) * 14, z: bridge.z + Math.cos(bridge.yaw) * 14 };
+  road(gate, start, 6);
+  road(start, beyond, 5);
+
+  // Dirt spots on the paving.
+  l.fillStyle = '#000000';
+  for (let i = 0; i < 70; i++) {
+    const x = area.minX + r() * (area.maxX - area.minX), z = area.minZ + r() * (area.maxZ - area.minZ);
     l.beginPath();
-    l.arc(toPx(site.x + Math.cos(a) * 13), toPx(site.z + Math.sin(a) * 13), len(2 + r() * 3), 0, Math.PI * 2);
+    l.arc(toPx(x), toPx(z), len(2 + r() * 3), 0, Math.PI * 2);
     l.fill();
   }
 
-  // Grass islands on the paving (kept clear of the building, the roads' middle and the quarry).
+  // Grass islands in the margin of the castle area (the buildings stand inside it).
   l.fillStyle = '#00ff00';
   let islands = 0;
-  for (let i = 0; i < 400 && islands < 16; i++) {
-    const x = site.x + (r() - 0.3) * 50, z = site.z + (r() - 0.4) * 40;
-    const ds = Math.hypot(x - site.x, z - site.z);
-    if (ds < 8.5) continue;
-    if (toSegment(x, z, site, quarry) < 3.5 || toSegment(x, z, site, start) < 3 || toSegment(x, z, site, workshop) < 3) continue;
-    if (Math.hypot(x - workshop.x, z - workshop.z) < 6) continue;
-    if (Math.hypot(x - quarry.x, z - quarry.z) < 6.5) continue;
+  for (let i = 0; i < 2000 && islands < 22; i++) {
+    const x = area.minX + r() * (area.maxX - area.minX), z = area.minZ + r() * (area.maxZ - area.minZ);
+    if (inBox(x, z, inner) || Math.abs(x - gate.x) < 5) continue;
     islands++;
-    const rx = 1.8 + r() * 2.4, rz = 1.4 + r() * 2;
+    const rx = 1.4 + r() * 1.6, rz = 1.2 + r() * 1.4;
     l.beginPath();
     l.ellipse(toPx(x), toPx(z), len(rx), len(rz), r() * Math.PI, 0, Math.PI * 2);
     l.fill();
   }
-
-  // Quarry floor: bare dirt in the middle.
-  l.fillStyle = '#000000';
-  l.beginPath();
-  l.arc(toPx(quarry.x), toPx(quarry.z), len(4.5), 0, Math.PI * 2);
-  l.fill();
 
   // Ponds and the river (B = depth, his terrain.png): a sandy rim, then the depth grows towards the middle.
   for (const p of ponds()) {
@@ -177,8 +172,7 @@ export function paintTerrain(): TerrainMap {
 const grassy = (m: TerrainMap, x: number, z: number, rad: number): boolean =>
   [[0, 0], [rad, 0], [-rad, 0], [0, rad], [0, -rad]].every(([dx, dz]) => m.grassAt(x + dx, z + dz) > 0.5);
 const clearOfWork = (x: number, z: number, rad: number): boolean =>
-  Math.hypot(x - site.x, z - site.z) > 8 + rad && Math.hypot(x - quarry.x, z - quarry.z) > 6 + rad && Math.hypot(x - start.x, z - start.z) > 3 + rad &&
-  Math.hypot(x - workshop.x, z - workshop.z) > 6 + rad && clearOfProps(x, z, rad);
+  toBox(x, z) > 1 + rad && Math.hypot(x - start.x, z - start.z) > 3 + rad && clearOfProps(x, z, rad);
 
 // Scenery from his kit (user 05.12. "mehr Objekte aus der Vorlage"): his pole lights (scenery height 3.56 m, scale 1)
 // and his bridge from scenery.glb (scale 1) where the river crosses the path. Spots TESTWERT. His basalt rocks are out:
@@ -191,17 +185,14 @@ const POLE_CLEAR = 1; // m kept free of trees around a pole light, TESTWERT
 const BRIDGE_ORIGIN_Y = -0.1; // his bridge node elevation in scenery.glb (his ground is 0)
 
 export function sceneryPlacements(): { poleLights: ModelPlacement[]; bridge: ModelPlacement } {
-  const dir = new THREE.Vector2(quarry.x - site.x, quarry.z - site.z).normalize();
-  const side = new THREE.Vector2(-dir.y, dir.x);
   const ca = Math.cos(pond.angle), sa = Math.sin(pond.angle);
-  const toW = new THREE.Vector2(workshop.x - site.x, workshop.z - site.z);
-  const mid = new THREE.Vector2(site.x + toW.x / 2, site.z + toW.y / 2);
-  const perp = new THREE.Vector2(-toW.y, toW.x).normalize();
+  const br = bridgePlacement();
+  const along = { x: Math.sin(br.yaw), z: Math.cos(br.yaw) };
   const pole = (x: number, z: number): ModelPlacement => ({ x, z, yaw: 0, scale: 1, model: 'poleLight' });
   const poleLights = [
-    pole(pond.x + ca * (pond.rx + 3), pond.z + sa * (pond.rx + 3)), // on the shore towards the smithy
-    pole(quarry.x - dir.x * 8 + side.x * 3.2, quarry.z - dir.y * 8 + side.y * 3.2), // where the path reaches the quarry
-    pole(mid.x + perp.x * 2.5, mid.y + perp.y * 2.5), // halfway to the workshop
+    pole(pond.x + ca * (pond.rx + 3), pond.z + sa * (pond.rx + 3)), // on the shore of the big pond
+    pole(br.x - along.x * (BRIDGE_LENGTH / 2 + 1.5) + along.z * 3.4, br.z - along.z * (BRIDGE_LENGTH / 2 + 1.5) - along.x * 3.4), // at the bridge
+    pole(gate.x - 4.5, (gate.z + start.z) / 2), // halfway between the castle area and the start
   ];
   const b = bridgePlacement();
   const bridge: ModelPlacement = { x: b.x, z: b.z, yaw: b.yaw, scale: 1, model: 'bridgePhysicalFixed', y: BRIDGE_ORIGIN_Y };
@@ -218,9 +209,9 @@ export function treePlacements(m: TerrainMap, kind: string, count: number, minD:
   const r = seedrandom.alea('oms-trees-' + kind);
   const out: Placement[] = [];
   for (let i = 0; i < 3000 && out.length < count; i++) {
-    const a = r() * Math.PI * 2;
-    const d = minD + r() * (maxD - minD);
-    const x = site.x + 14 + Math.cos(a) * d, z = site.z + 7 + Math.sin(a) * d;
+    const x = (r() - 0.5) * (WORLD - 6), z = (r() - 0.5) * (WORLD - 6);
+    const d = toBox(x, z);
+    if (d < minD || d > maxD) continue;
     if (!grassy(m, x, z, 1.2) || !clearOfWork(x, z, 2) || out.some((o) => Math.hypot(o.x - x, o.z - z) < 4.5)) continue;
     out.push({ x, z, yaw: r() * Math.PI * 2, scale: 0.85 + r() * 0.4 });
   }
@@ -240,8 +231,8 @@ export function bushPlacements(m: TerrainMap, trees: Placement[]): Placement[] {
       add(t.x + Math.cos(a) * d, t.z + Math.sin(a) * d);
     }
   }
-  for (let i = 0; i < 160; i++) {
-    const x = site.x + 12 + (r() - 0.5) * 70, z = site.z + 6 + (r() - 0.5) * 60;
+  for (let i = 0; i < 480; i++) {
+    const x = (r() - 0.5) * (WORLD - 6), z = (r() - 0.5) * (WORLD - 6);
     const n = 1 + Math.floor(r() * 3);
     for (let k = 0; k < n; k++) add(x + (r() - 0.5) * 2.2, z + (r() - 0.5) * 2.2);
   }
@@ -251,8 +242,8 @@ export function bushPlacements(m: TerrainMap, trees: Placement[]): Placement[] {
 export function flowerClusters(m: TerrainMap): THREE.Vector3[] {
   const r = seedrandom.alea('oms-flowers');
   const out: THREE.Vector3[] = [];
-  for (let i = 0; i < 400 && out.length < 60; i++) {
-    const x = site.x + 12 + (r() - 0.5) * 70, z = site.z + 6 + (r() - 0.5) * 60;
+  for (let i = 0; i < 1500 && out.length < 150; i++) {
+    const x = (r() - 0.5) * (WORLD - 6), z = (r() - 0.5) * (WORLD - 6);
     if (grassy(m, x, z, 1.5) && clearOfWork(x, z, 1)) out.push(new THREE.Vector3(x, 0.4, z));
   }
   return out;
@@ -264,8 +255,8 @@ export function pebblePlacements(m: TerrainMap): Placement[] {
   const out: Placement[] = [];
   const bridge = bridgePlacement(); // no pebbles poking through the bridge deck
   for (let i = 0; i < 2000 && out.length < 70; i++) {
-    const x = site.x + 12 + (r() - 0.5) * 60, z = site.z + 6 + (r() - 0.5) * 45;
-    if (m.pavedAt(x, z) > 0.5 && Math.hypot(x - site.x, z - site.z) > 6.5 && Math.hypot(x - workshop.x, z - workshop.z) > 4 && Math.hypot(x - bridge.x, z - bridge.z) > BRIDGE_LENGTH / 2 + 0.5) out.push({ x, z, yaw: r() * Math.PI * 2, scale: 0.07 + r() * 0.09 });
+    const x = area.minX - 4 + r() * (area.maxX - area.minX + 8), z = area.minZ - 4 + r() * (start.z + 20 - area.minZ);
+    if (m.pavedAt(x, z) > 0.5 && !inBox(x, z, inner) && Math.hypot(x - bridge.x, z - bridge.z) > BRIDGE_LENGTH / 2 + 0.5) out.push({ x, z, yaw: r() * Math.PI * 2, scale: 0.07 + r() * 0.09 });
   }
   return out;
 }
@@ -278,22 +269,26 @@ export const LANTERN_SCALE = 0.89 / 1.23;
 export const BENCH_SCALE = 1.8 / 2.43;
 
 export function propPlacements(): { lanterns: Placement[]; benches: Placement[]; fences: Placement[] } {
-  const dir = new THREE.Vector2(quarry.x - site.x, quarry.z - site.z).normalize();
-  const side = new THREE.Vector2(-dir.y, dir.x);
-  const yawAlong = Math.atan2(dir.x, dir.y);
-  const lanterns: Placement[] = [];
-  for (const a of [0.9, 2.4, 3.9, 5.4]) lanterns.push({ x: site.x + Math.cos(a) * 9.2, z: site.z + Math.sin(a) * 9.2, yaw: 0, scale: LANTERN_SCALE });
-  // one beside the workshop entrance
-  const toW = new THREE.Vector2(site.x - workshop.x, site.z - workshop.z).normalize();
-  lanterns.push({ x: workshop.x + toW.x * 3.6 - toW.y * 2.6, z: workshop.z + toW.y * 3.6 + toW.x * 2.6, yaw: 0, scale: LANTERN_SCALE });
-  for (const t of [18, 30]) lanterns.push({ x: site.x + dir.x * t + side.x * 3.2, z: site.z + dir.y * t + side.y * 3.2, yaw: 0, scale: LANTERN_SCALE });
-  const benches: Placement[] = [
-    { x: site.x + Math.cos(1.6) * 10.5, z: site.z + Math.sin(1.6) * 10.5, yaw: Math.PI - 1.6 - Math.PI / 2, scale: BENCH_SCALE },
-    { x: site.x + Math.cos(4.4) * 10.5, z: site.z + Math.sin(4.4) * 10.5, yaw: Math.PI - 4.4 - Math.PI / 2, scale: BENCH_SCALE },
-  ];
-  const fences: Placement[] = [];
   const bridge = bridgePlacement();
-  const bridgeT = Math.hypot(bridge.x - site.x, bridge.z - site.z);
-  for (let t = 15; t < 34; t += 2.2) if (Math.abs(t - bridgeT) > BRIDGE_LENGTH / 2 + 1) fences.push({ x: site.x + dir.x * t - side.x * 3.4, z: site.z + dir.y * t - side.y * 3.4, yaw: yawAlong + Math.PI / 2, scale: 1 });
+  const along = { x: Math.sin(bridge.yaw), z: Math.cos(bridge.yaw) };
+  const yawAlong = bridge.yaw;
+  // lanterns: either side of the road between the castle area and the start, and before the bridge
+  const lanterns: Placement[] = [];
+  for (const side of [-1, 1]) {
+    lanterns.push({ x: gate.x + side * 3.6, z: gate.z + 2.5, yaw: 0, scale: LANTERN_SCALE });
+    lanterns.push({ x: start.x + side * 4.2, z: start.z + 4.2, yaw: 0, scale: LANTERN_SCALE });
+  }
+  const benches: Placement[] = [
+    { x: start.x - 2, z: start.z + 6, yaw: Math.PI, scale: BENCH_SCALE },
+    { x: start.x + 6, z: start.z + 2, yaw: -Math.PI / 2, scale: BENCH_SCALE },
+  ];
+  // fences beside the road from the start to the bridge, a gap at the bridge
+  const fences: Placement[] = [];
+  const toBridge = Math.hypot(bridge.x - start.x, bridge.z - start.z);
+  for (let t = 4; t < toBridge + 12; t += 2.2) {
+    if (Math.abs(t - toBridge) < BRIDGE_LENGTH / 2 + 1) continue;
+    const x = start.x + along.x * t, z = start.z + along.z * t;
+    for (const side of [-1, 1]) fences.push({ x: x + side * along.z * 3.4, z: z - side * along.x * 3.4, yaw: yawAlong + Math.PI / 2, scale: 1 });
+  }
   return { lanterns, benches, fences };
 }

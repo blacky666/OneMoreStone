@@ -62,24 +62,25 @@ export const BLOCK = 1.8 / 2.7;
 
 // Map layout in metres (the Unreal map: smithy at the origin, quarry 44 m away, workshop beside it).
 export const MAP = {
-  site: { x: 0, z: 0 },
-  quarry: { x: 40, z: 18 },
-  start: { x: -9, z: 0 },
-  workshop: { x: -18, z: -16 }, // Unreal L_Valley WORKSHOP (-1800, 1600) cm; web z = -Unreal y
-  // Water (user 05.12.: "mehrere kleine Teiche, einen Fluss und die Brücke"). Spots and sizes TESTWERT.
+  // Map variant B (user 06.12.): the castle area in the middle, everything else around it. castle = the footprints of
+  // all 13 buildings (castle.json: x -39.5..39.4, z -31.7..61.8 m) plus castleMargin, rounded out; castleArea.test.ts
+  // checks it against castle.json.
+  castleMargin: 6, // m, TESTWERT (room for mining sites at the edge)
+  castle: { minX: -46, maxX: 46, minZ: -38, maxZ: 68 },
+  start: { x: 0, z: 74 }, // south of the Feldsteinmauer (z 61.7), outside the castle area; TESTWERT
+  // Water (user 05.12.: "mehrere kleine Teiche, einen Fluss und die Brücke"), moved out of the castle area. TESTWERT
   ponds: [
-    { x: -8, z: -26, rx: 8, rz: 5.5, angle: 0.5 },
-    { x: -32, z: 14, rx: 4, rz: 3, angle: 0.3 },
-    { x: -4, z: 30, rx: 3.5, rz: 2.5, angle: -0.6 },
-    { x: 58, z: -12, rx: 4.5, rz: 3, angle: 1.0 },
-    { x: -40, z: -32, rx: 3, rz: 2.2, angle: 0.8 },
+    { x: 70, z: -14, rx: 7, rz: 4.5, angle: 0.5 },
+    { x: -30, z: -62, rx: 4, rz: 3, angle: 0.3 },
+    { x: 64, z: 40, rx: 3.5, rz: 2.5, angle: -0.6 },
+    { x: 30, z: -70, rx: 4.5, rz: 3, angle: 1.0 },
+    { x: 60, z: 82, rx: 3, rz: 2.2, angle: 0.8 },
   ],
   river: {
     width: 4, // m of water between the sandy rims
-    bridgeAt: 24, // m from the smithy along the path to the quarry: the river crosses the path there
-    // the course away from the bridge, upstream and downstream (m)
-    upstream: [{ x: 34, z: -20 }, { x: 50, z: -50 }, { x: 70, z: -96 }],
-    downstream: [{ x: 14, z: 35 }, { x: 18, z: 60 }, { x: 6, z: 96 }],
+    bridge: { x: -68, z: 74 }, // west of the start, where the road from the start leaves into the world; faces the start
+    // the course away from the bridge on both sides (m), listed from the bridge outwards
+    upstream: [{ x: -66, z: 92 }, { x: -60, z: 100 }],
+    downstream: [{ x: -70, z: 50 }, { x: -66, z: 0 }, { x: -64, z: -40 }, { x: -72, z: -100 }],
   },
-
 } as const;

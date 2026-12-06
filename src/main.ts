@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { TitleMusic } from './audio/music';
 import { MAP, TUNING } from './config';
+// Old fixed spots until the stage-1 rewiring (Task 9) replaces them with castle site and wandering resources.
+const OLD_MAP = { site: { x: 0, z: 0 }, quarry: { x: 40, z: 18 }, workshop: { x: -18, z: -16 } } as const;
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Sfx } from './audio/sfx';
 import { ambience, distanceGain, leavesLevel, surface } from './audio/sfxLogic';
@@ -141,13 +143,13 @@ async function main(): Promise<void> {
 
   const building = (await (await fetch('./smithy.json')).json()) as BuildingJson;
   const site = new Site(scene, building, stoneGeo, palette, wood);
-  const quarry = new THREE.Vector3(MAP.quarry.x, 0, MAP.quarry.z);
+  const quarry = new THREE.Vector3(OLD_MAP.quarry.x, 0, OLD_MAP.quarry.z);
   // Way markers at the screen edge for the three places the loop runs between (user 05.12.).
   const markers = new Markers(
     [
-      { pos: new THREE.Vector3(MAP.quarry.x, 1, MAP.quarry.z), icon: ICONS.quarry, title: 'Steinbruch' },
-      { pos: new THREE.Vector3(MAP.site.x, 1.5, MAP.site.z), icon: ICONS.site, title: 'Baustelle' },
-      { pos: new THREE.Vector3(MAP.workshop.x, 1.5, MAP.workshop.z), icon: ICONS.workshop, title: 'Bauhütte' },
+      { pos: new THREE.Vector3(OLD_MAP.quarry.x, 1, OLD_MAP.quarry.z), icon: ICONS.quarry, title: 'Steinbruch' },
+      { pos: new THREE.Vector3(OLD_MAP.site.x, 1.5, OLD_MAP.site.z), icon: ICONS.site, title: 'Baustelle' },
+      { pos: new THREE.Vector3(OLD_MAP.workshop.x, 1.5, OLD_MAP.workshop.z), icon: ICONS.workshop, title: 'Bauhütte' },
     ],
     document.getElementById('hud')!,
   );
@@ -163,9 +165,9 @@ async function main(): Promise<void> {
   workshop.material = palette;
   workshop.castShadow = true;
   workshop.receiveShadow = true;
-  const workshopPos = new THREE.Vector3(MAP.workshop.x, 0, MAP.workshop.z);
+  const workshopPos = new THREE.Vector3(OLD_MAP.workshop.x, 0, OLD_MAP.workshop.z);
   workshop.position.copy(workshopPos);
-  workshop.rotation.y = Math.atan2(MAP.site.x - MAP.workshop.x, MAP.site.z - MAP.workshop.z); // model front = +Z
+  workshop.rotation.y = Math.atan2(OLD_MAP.site.x - OLD_MAP.workshop.x, OLD_MAP.site.z - OLD_MAP.workshop.z); // model front = +Z
   scene.add(workshop);
   workshop.updateMatrixWorld();
   const workshopFront = new THREE.Vector3(0, 0, 1.6).applyMatrix4(workshop.matrixWorld);
@@ -772,7 +774,7 @@ async function main(): Promise<void> {
         F.view.snap(player.feet);
         return;
       case 'ToSite':
-        player.feet.set(MAP.site.x + 6, 0, MAP.site.z + 6);
+        player.feet.set(OLD_MAP.site.x + 6, 0, OLD_MAP.site.z + 6);
         F.view.snap(player.feet);
         return;
       case 'ToWorkshop':

@@ -13,20 +13,15 @@ export interface Patch { x: number; z: number; w: number; d: number; angle: numb
 
 export const ponds = (): Pond[] => MAP.ponds.map((p) => ({ ...p }));
 
-const pathDir = (): Point => {
-  const dx = MAP.quarry.x - MAP.site.x, dz = MAP.quarry.z - MAP.site.z, l = Math.hypot(dx, dz);
-  return { x: dx / l, z: dz / l };
-};
-
+// The bridge carries the road from the start: it points from the start to its spot.
 export function bridgePlacement(): Point & { yaw: number } {
-  const d = pathDir();
-  const t = MAP.river.bridgeAt;
-  return { x: MAP.site.x + d.x * t, z: MAP.site.z + d.z * t, yaw: Math.atan2(d.x, d.z) };
+  const b = MAP.river.bridge;
+  return { x: b.x, z: b.z, yaw: Math.atan2(b.x - MAP.start.x, b.z - MAP.start.z) };
 }
 
 export function river(): { points: Point[]; width: number } {
   const b = bridgePlacement();
-  const d = pathDir();
+  const d = { x: Math.sin(b.yaw), z: Math.cos(b.yaw) };
   const across = { x: -d.z, z: d.x }; // the river runs across the path
   const up = [...MAP.river.upstream].reverse();
   const points = [

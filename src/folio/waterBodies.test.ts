@@ -15,15 +15,13 @@ describe('water bodies', () => {
     expect(river().points.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('keeps water away from the smithy, the quarry, the workshop and the start', () => {
+  it('keeps water away from the start', () => {
     const half = river().width / 2 + RIM;
-    for (const [spot, free] of [[MAP.site, 10], [MAP.quarry, 8], [MAP.workshop, 6], [MAP.start, 4]] as const) {
-      expect(distToRiver(spot.x, spot.z)).toBeGreaterThan(half + free);
-      expect(inPond(spot.x, spot.z, free)).toBe(false);
-    }
+    expect(distToRiver(MAP.start.x, MAP.start.z)).toBeGreaterThan(half + 4);
+    expect(inPond(MAP.start.x, MAP.start.z, 4)).toBe(false);
   });
 
-  it('puts the bridge on the path to the quarry, across the river, with both ends on dry land', () => {
+  it('puts the bridge across the river, with both ends on dry land, on the road from the start', () => {
     const b = bridgePlacement();
     expect(distToRiver(b.x, b.z)).toBeLessThan(0.5);
     const along = { x: Math.sin(b.yaw), z: Math.cos(b.yaw) };
@@ -31,10 +29,10 @@ describe('water bodies', () => {
       const ex = b.x + along.x * s * (BRIDGE_LENGTH / 2 - 0.5), ez = b.z + along.z * s * (BRIDGE_LENGTH / 2 - 0.5);
       expect(distToRiver(ex, ez)).toBeGreaterThan(river().width / 2 + RIM);
     }
-    // on the straight line smithy -> quarry
-    const d = { x: MAP.quarry.x - MAP.site.x, z: MAP.quarry.z - MAP.site.z };
-    const cross = (b.x - MAP.site.x) * d.z - (b.z - MAP.site.z) * d.x;
-    expect(Math.abs(cross) / Math.hypot(d.x, d.z)).toBeLessThan(0.5);
+    // the road from the start points along the bridge
+    const d = { x: b.x - MAP.start.x, z: b.z - MAP.start.z };
+    const cross = along.x * d.z - along.z * d.x;
+    expect(Math.abs(cross) / Math.hypot(d.x, d.z)).toBeLessThan(0.15);
   });
 
   it('covers every pond and every river segment with a water surface patch', () => {
