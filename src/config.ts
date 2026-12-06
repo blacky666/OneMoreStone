@@ -22,6 +22,10 @@ export const TUNING = {
   workshopReach: 3.2, // m from the shed centre where E opens the shop, TESTWERT
 } as const;
 
+// Metres per blueprint block. The concept says 0.6 m with a figure of 2.7 blocks; the user keeps the figure at 1.8 m
+// (06.12.), so the ratio stays and the block grows: 1.8 / 2.7 m.
+export const BLOCK = 1.8 / 2.7;
+
 // Map layout in metres (the Unreal map: smithy at the origin, quarry 44 m away, workshop beside it).
 export const MAP = {
   site: { x: 0, z: 0 },

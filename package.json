@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "blueprints": "node tools/blueprints/build.mjs"
   },
   "dependencies": {
     "seedrandom": "^3.0.5",
