@@ -1,32 +1,32 @@
 import * as THREE from 'three/webgpu';
 import { TitleMusic } from './audio/music';
-import { MAP, TUNING } from './config';
-// Old fixed spots until the stage-1 rewiring (Task 9) replaces them with castle site and wandering resources.
-const OLD_MAP = { site: { x: 0, z: 0 }, quarry: { x: 40, z: 18 }, workshop: { x: -18, z: -16 } } as const;
-import { goldForStone, milestones, type BuildingJson } from './game/buildState';
+import { MAP, STAT_DEFS, TUNING } from './config';
+import { MATERIAL, footprint, loadCastle, type MaterialId } from './game/blueprint';
+import { Construction, type PlaceEvent } from './game/construction';
+import { decodeState, encodeState, freshResources, siteBlocked } from './game/gameState';
+import { Resources } from './game/resources';
+import { Team, goldForBlock, toolTierOpen, type StatTrack, type ToolId } from './game/team';
+import { CastleSite } from './world/castleSite';
+import { ResourceView } from './world/resourceView';
 import { Sfx } from './audio/sfx';
 import { ambience, distanceGain, leavesLevel, surface } from './audio/sfxLogic';
-import { Effects, Pile } from './game/effects';
+import { Effects } from './game/effects';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
 import { PointerLock, turnByMouse } from './game/strafe';
 import { loadSettings, type Settings } from './game/settings';
 import { greetPose } from './game/greet';
 import { SettingsWindow, currentMenuPage, showMenuPage } from './ui/menu';
 import { joinCode } from './net/room';
-import { Player, setWrist, showCarry, STRIKE_END, strikeArms, strikePose, type FigureParts, type Obstacle } from './game/player';
-import { HelperClock, helperStrikeT, HELPER_SWING_PERIOD } from './game/helper';
-import { TeamProgress } from './game/progress';
+import { Player, setWrist, showCarry, strikeArms, strikePose, type CarryShape, type FigureParts, type Obstacle } from './game/player';
 import { clearSave, readSave, writeSave } from './game/save';
 import { Shop } from './ui/shop';
 import { ICONS, Markers } from './ui/markers';
 import { CheatMenu } from './ui/cheatMenu';
 import { CHEAT_PARAM, LOCAL_CHEATS, cheatsEnabled, type CheatCommand } from './game/cheats';
-import { UPGRADES } from './game/progress';
 import { Net, roomFromUrl, type Pose } from './net/net';
 import { F } from './folio/core';
 import { MeshDefaultMaterial, paletteMaterial } from './folio/material';
 import { createWorld } from './folio/world';
-import { Site } from './world/site';
 import { texture, vec2 } from 'three/tsl';
 
 // Loading screen: the start overlay shows a bar until every file is loaded and the first frames are drawn.
@@ -72,12 +72,13 @@ async function main(): Promise<void> {
   const palette = paletteMaterial();
 
   // Our models (tools/blender/build_models.py), palette coloured like his.
-  const [figureScene, pickScene, stoneScene, rockScene, workshopScene] = await Promise.all([
+  const [figureScene, pickScene, stoneScene, rockScene, workshopScene, oakScene] = await Promise.all([
     world.gltf('../models/figure.glb'),
     world.gltf('../models/pickaxe.glb'),
     world.gltf('../models/stone.glb'),
     world.gltf('../models/rock.glb'),
     world.gltf('../models/workshop.glb'),
+    world.gltf('oakTrees/oakTreesVisual.glb'),
   ]);
   const meshOf = (g: THREE.Object3D): THREE.Mesh => {
     let m: THREE.Mesh | null = null;
@@ -146,45 +147,62 @@ async function main(): Promise<void> {
     return { root, armL, armR, legL, legR, pick, carry, carryLog };
   };
 
-  const building = (await (await fetch('./smithy.json')).json()) as BuildingJson;
-  const site = new Site(scene, building, stoneGeo, palette, wood);
-  const quarry = new THREE.Vector3(OLD_MAP.quarry.x, 0, OLD_MAP.quarry.z);
-  // Way markers at the screen edge for the three places the loop runs between (user 05.12.).
-  const markers = new Markers(
-    [
-      { pos: new THREE.Vector3(OLD_MAP.quarry.x, 1, OLD_MAP.quarry.z), icon: ICONS.quarry, title: 'Steinbruch' },
-      { pos: new THREE.Vector3(OLD_MAP.site.x, 1.5, OLD_MAP.site.z), icon: ICONS.site, title: 'Baustelle' },
-      { pos: new THREE.Vector3(OLD_MAP.workshop.x, 1.5, OLD_MAP.workshop.z), icon: ICONS.workshop, title: 'Bauhütte' },
-    ],
-    document.getElementById('hud')!,
-  );
-  const rock = meshOf(rockScene).clone();
-  rock.material = palette;
-  rock.castShadow = true;
-  rock.receiveShadow = true;
-  rock.position.copy(quarry);
-  rock.scale.setScalar(0.62);
-  scene.add(rock);
-  // Bauhütte: open front towards the smithy. Collision: posts, back wall, bench, the stones outside (model metres).
+  // ---- the castle (concept "Stein für Stein"): plans, progress, mining sites ------------------------------------------
+  const castle = await loadCastle();
+  const construction = new Construction(castle);
+  let team = new Team();
+  let resources = freshResources(castle, 1);
+  const castleSite = new CastleSite(scene, castle, construction, { stoneGeo, palette, wood });
+  const resourceView = new ResourceView(scene, { rockMesh: meshOf(rockScene), stoneGeo, palette, wood, treeVisual: oakScene, foliage: world.extraFoliage });
+  const effects = new Effects(scene, stoneGeo, palette);
+  const planOf = (b: number) => castle.buildings[Math.min(b, castle.buildings.length) - 1];
+  const centreOf = (b: number): THREE.Vector3 => {
+    const f = footprint(planOf(b));
+    return new THREE.Vector3((f.minX + f.maxX) / 2, 0, (f.minZ + f.maxZ) / 2);
+  };
+
+  // Bauhütte: stands beside the mining sites of the current building and moves with them; open front towards the
+  // building. Collision: posts, back wall, bench, the stones outside (model metres).
   const workshop = meshOf(workshopScene).clone();
   workshop.material = palette;
   workshop.castShadow = true;
   workshop.receiveShadow = true;
-  const workshopPos = new THREE.Vector3(OLD_MAP.workshop.x, 0, OLD_MAP.workshop.z);
-  workshop.position.copy(workshopPos);
-  workshop.rotation.y = Math.atan2(OLD_MAP.site.x - OLD_MAP.workshop.x, OLD_MAP.site.z - OLD_MAP.workshop.z); // model front = +Z
   scene.add(workshop);
-  workshop.updateMatrixWorld();
-  const workshopFront = new THREE.Vector3(0, 0, 1.6).applyMatrix4(workshop.matrixWorld);
-  for (const [x, z, r] of WORKSHOP_COLLIDERS) {
-    // model y (Blender) -> glTF -z
-    const w = new THREE.Vector3(x, 0, -z).applyMatrix4(workshop.matrixWorld);
-    world.trunks.push({ x: w.x, z: w.z, r });
-  }
-  const circles: Obstacle[] = [{ x: quarry.x, z: quarry.z, r: 1.5 }, ...world.trunks];
-  const toSite = new THREE.Vector3().subVectors(new THREE.Vector3(), quarry).setY(0).normalize();
-  const quarryPile = new Pile(scene, quarry.clone().addScaledVector(toSite, 4.2).add(new THREE.Vector3(toSite.z, 0, -toSite.x).multiplyScalar(2.6)), Math.atan2(toSite.x, toSite.z), stoneGeo, palette);
-  const effects = new Effects(scene, stoneGeo, palette);
+  const workshopFront = new THREE.Vector3();
+  const workshopCircles: Obstacle[] = WORKSHOP_COLLIDERS.map(() => ({ x: 0, z: 0, r: 0 }));
+  const placeWorkshop = (): void => {
+    const w = resources.workshop;
+    workshop.position.set(w.x, 0, w.z);
+    workshop.rotation.y = w.yaw; // model front = +Z, towards the building
+    workshop.updateMatrixWorld();
+    workshopFront.set(0, 0, 1.6).applyMatrix4(workshop.matrixWorld);
+    WORKSHOP_COLLIDERS.forEach(([x, z, r], i) => {
+      // model y (Blender) -> glTF -z
+      const p = new THREE.Vector3(x, 0, -z).applyMatrix4(workshop.matrixWorld);
+      Object.assign(workshopCircles[i], { x: p.x, z: p.z, r });
+    });
+  };
+  placeWorkshop();
+  resourceView.sync(resources);
+
+  // Way markers at the screen edge: building site, mining sites, Bauhütte (user 05.12.).
+  const markSite = new THREE.Vector3();
+  const markRes = new THREE.Vector3();
+  const markShop = new THREE.Vector3();
+  const markers = new Markers(
+    [
+      { pos: markRes, icon: ICONS.quarry, title: 'Abbauorte' },
+      { pos: markSite, icon: ICONS.site, title: 'Bauplatz' },
+      { pos: markShop, icon: ICONS.workshop, title: 'Bauhütte' },
+    ],
+    document.getElementById('hud')!,
+  );
+  const updateMarkers = (): void => {
+    markSite.copy(centreOf(construction.building)).setY(1.5);
+    const rocks = resources.nodes.filter((n) => n.kind === 'rock');
+    if (rocks.length) markRes.set(rocks.reduce((s, n) => s + n.x, 0) / rocks.length, 1, rocks.reduce((s, n) => s + n.z, 0) / rocks.length);
+    markShop.set(resources.workshop.x, 1.5, resources.workshop.z);
+  };
 
   const myFig = makeFigure();
   const player = new Player(myFig, () => F.view.spherical.theta);
@@ -195,13 +213,13 @@ async function main(): Promise<void> {
   player.depthAt = world.depthAt;
   player.bridgeAt = world.bridgeAt;
   player.feet.set(MAP.start.x, 0, MAP.start.z);
-  player.yaw = Math.PI / 2; // towards the smithy (+x)
-  player.update(0, [], circles, []);
+  player.yaw = Math.PI; // towards the Feldsteinmauer (north)
+  const circles = (): Obstacle[] => [...world.trunks, ...workshopCircles, ...resourceView.obstacles(), ...lanternCircles];
+  player.update(0, [], [...world.trunks, ...workshopCircles], []);
 
   // ---- lanterns: the small ones can be picked up (E) and set down elsewhere to light the site (user 04.12.) -----------
   const lanternGround = world.lanterns.map((l) => l.position.y);
   const lanternCircles: Obstacle[] = world.lanterns.map((l) => ({ x: l.position.x, z: l.position.z, r: 0.45 * l.scale.x }));
-  circles.push(...lanternCircles);
   let heldLantern = -1;
   const setLantern = (i: number, x: number, z: number, yaw: number): void => {
     const l = world.lanterns[i];
@@ -233,15 +251,21 @@ async function main(): Promise<void> {
   F.view.snap(player.feet);
 
   // ---- game state ---------------------------------------------------------------------------------------------------
-  let team = new TeamProgress();
-  let carried = 0;
-  let pendingPile = 0; // stones in flight to the heap
-  let incoming = 0;
-  let hits = 0;
+  let carried = 0; // pieces in the hands
+  let carryM: MaterialId | null = null; // their material (one at a time, user 06.12.)
   let swingTimer = 0;
-  let miningSwing = false;
-  let rockShake = 0;
-  let buyPending = false; // guest: an upgrade was requested from the host
+  let miningNode: number | null = null; // the node the current swing will hit
+  let sawTimer = -1; // s left at the saw horse, -1 = not sawing
+  let buyPending = false; // guest: something was requested from the host
+  let worldDirty = false; // host: mining sites or heaps changed since the last 'world' message
+  const weightOf = (m: MaterialId | null): number => (m ? MATERIAL[m].weight || 1 : 1);
+  const carryCap = (): number => team.stat('carry');
+  const freeTE = (): number => carryCap() - carried * weightOf(carryM);
+  const shapeOf = (m: MaterialId | null): CarryShape => (m === 'brett' ? 'plank' : m && MATERIAL[m].kind === 'log' ? 'log' : 'stone');
+  const setHands = (m: MaterialId | null, n: number): void => {
+    carried = Math.max(0, n);
+    carryM = carried > 0 ? m : null;
+  };
   // Sounds away from the player fade with distance (heap, building site), TESTWERT 3..25 m.
   const heard = (at: THREE.Vector3): number => distanceGain(player.feet.distanceTo(at), 3, 25);
   // Footsteps: grass or dirt from the terrain paint; on stones and ladders the dirt step (step_stone/ladder come later).
@@ -249,88 +273,46 @@ async function main(): Promise<void> {
     const g = world.groundAt(player.feet.x, player.feet.z);
     sfx.play(!climbing && player.feet.y < 0.3 && surface(g.grass, g.paved) === 'grass' ? 'step_grass' : 'step_dirt');
   };
-  // Feedback on every strike: chips and sparks fly off the rock towards the player, the rock twitches; the finished
-  // stone leaves with a bigger burst.
+  // A strike lands: chips fly towards the player, the node twitches; the host counts the damage.
   player.onImpact = () => {
-    if (!miningSwing) return;
-    miningSwing = false;
-    const toPlayer = new THREE.Vector3(player.feet.x - quarry.x, 0, player.feet.z - quarry.z).normalize();
-    const at = quarry.clone().addScaledVector(toPlayer, 1.0).setY(0.7);
-    const done = ++hits >= team.stat('hits');
+    if (miningNode === null) return;
+    const id = miningNode;
+    miningNode = null;
+    const n = resources.nodes.find((x) => x.id === id);
+    if (!n) return;
+    const at = new THREE.Vector3(n.x, 0, n.z);
+    const toPlayer = new THREE.Vector3(player.feet.x - n.x, 0, player.feet.z - n.z).normalize();
     sfx.play('pick_hit');
-    if (done) sfx.play('rock_crack');
-    effects.hit(at, toPlayer, done ? 20 : 10, done ? 14 : 8);
-    rockShake = done ? 0.25 : 0.12;
-    if (!done) return;
-    hits = 0;
-    stoneToPile(quarry.clone().setY(1.2));
+    effects.hit(at.clone().addScaledVector(toPlayer, n.kind === 'rock' ? 1.0 : 0.4).setY(0.7), toPlayer, 10, 8);
+    resourceView.shake(id, 0.12);
+    if (net.isHost) harvest(id);
+    else net.send('harvest', { node: id });
   };
-  // A finished stone flies from the rock onto the heap beside it.
-  function stoneToPile(from: THREE.Vector3): void {
-    const index = quarryPile.count + pendingPile;
-    pendingPile++;
-    effects.fly(from, () => quarryPile.slot(index), () => {
-      pendingPile--;
-      quarryPile.set(quarryPile.count + 1);
-      sfx.play('stone_to_pile', heard(quarryPile.position));
-    });
+  // Host: one strike on a node with the team's damage; a finished piece flies onto its heap.
+  function harvest(id: number): void {
+    const n = resources.nodes.find((x) => x.id === id);
+    if (!n) return;
+    const tool: ToolId = n.kind === 'rock' ? 'pick' : 'axe';
+    if (tool === 'axe' && team.letters < 1) return;
+    const damage = team.stat('strike') * TUNING.toolSpeed ** team.tool(tool) * team.stat('mineSpeed');
+    const m = resources.hit(id, damage, Math.random() < team.stat('doubleYield'));
+    worldDirty = true;
+    if (!m) return;
+    sfx.play('rock_crack', heard(new THREE.Vector3(n.x, 0, n.z)));
+    const pile = resources.pile(m)!;
+    effects.fly(new THREE.Vector3(n.x, 1.2, n.z), () => new THREE.Vector3(pile.x, 0.6, pile.z), () => sfx.play('stone_to_pile', heard(new THREE.Vector3(pile.x, 0, pile.z))));
+    if (Math.random() < team.stat('luck')) {
+      team.gold += goldForBlock(construction.building, 'stein', team) * TUNING.luckGold;
+      showToast('Edelstein gefunden!');
+      sendTeam();
+    }
   }
 
-  // ---- Steinbrecher-Geselle: after the purchase he stands at the rock (on the side away from the heap) and mines ----
-  const helperFig = makeFigure(3);
-  const pileSide = new THREE.Vector3(toSite.z, 0, -toSite.x);
-  const helperPos = quarry.clone().addScaledVector(pileSide, -2.1).addScaledVector(toSite, 0.4).setY(0); // TESTWERT spot
-  helperFig.root.position.copy(helperPos);
-  helperFig.root.rotation.order = 'YXZ';
-  helperFig.root.rotation.y = Math.atan2(quarry.x - helperPos.x, quarry.z - helperPos.z);
-  const helperClock = new HelperClock();
-  const helperCircle: Obstacle = { x: helperPos.x, z: helperPos.z, r: 0.4 };
-  const circlesWithHelper = [...circles, helperCircle];
-  let helperTime = 0;
-  let helperLastT = -1;
-  function updateHelper(dt: number): void {
-    const interval = team.stat('helper');
-    const active = interval > 0;
-    helperFig.root.visible = active;
-    if (!active) {
-      helperClock.update(dt, 0, 0);
-      return;
-    }
-    const room = quarryPile.capacity - quarryPile.count - pendingPile;
-    const done = helperClock.update(dt, interval, room);
-    for (let i = 0; i < done; i++) stoneToPile(quarry.clone().setY(1.2));
-    // swing rhythm; at a full heap he rests
-    helperTime += room > 0 ? dt : 0;
-    const t = room > 0 ? helperStrikeT(helperTime, HELPER_SWING_PERIOD) : -1;
-    const f = helperFig;
-    if (t >= 0) {
-      const p = strikePose(t);
-      const a = strikeArms(p);
-      f.armR.rotation.set(a.pick.x, 0, a.pick.z);
-      f.armL.rotation.set(a.free.x, 0, a.free.z);
-      f.root.rotation.x = p.lean;
-      f.legL.rotation.x = -0.35 * p.grip;
-      f.legR.rotation.x = 0.25 * p.grip;
-      if (helperLastT < STRIKE_END && t >= STRIKE_END) {
-        const toHelper = new THREE.Vector3(helperPos.x - quarry.x, 0, helperPos.z - quarry.z).normalize();
-        effects.hit(quarry.clone().addScaledVector(toHelper, 1.0).setY(0.7), toHelper, 6, 4);
-        rockShake = Math.max(rockShake, 0.08);
-      }
-    } else {
-      f.armR.rotation.set(0, 0, 0);
-      f.armL.rotation.set(0, 0, 0);
-      f.root.rotation.x = 0;
-      f.legL.rotation.x = 0;
-      f.legR.rotation.x = 0;
-    }
-    helperLastT = t;
-  }
   let holdSlot = -1;
   let holdTime = 0;
   let mouseDown = false;
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const aimPoint = new THREE.Vector3();
-  const marks = milestones(site.state.total);
   const cursor = new THREE.Vector2(0, 0);
   const raycaster = new THREE.Raycaster();
   let closeup: [THREE.Vector3, THREE.Vector3] | null = null; // screenshot camera override
@@ -351,47 +333,83 @@ async function main(): Promise<void> {
     toast.classList.add('show');
     toastTimer = 2.5;
   };
-  // Host: a stone was placed - gold for it, a Meisterrolle at each milestone, tell everybody.
-  const awardPlaced = (slot: number): void => {
-    team.gold += goldForStone(building.slots[slot].course, team.stat('goldMul'));
-    if (marks.includes(site.state.count + 1)) {
+  const sendTeam = (): void => net.send('team', team.toJSON());
+  const sendWorld = (): void => {
+    worldDirty = false;
+    net.send('world', resources.encode());
+  };
+  const LETTER_TEXT: Record<number, string> = { 1: 'Zunftbrief: Axt freigeschaltet!', 2: 'Zunftbrief: Schaufel und erste Helferplätze freigeschaltet!' };
+  const relayout = (): void => {
+    const b = Math.min(construction.building, castle.buildings.length);
+    resources.layout(b, siteBlocked(castle, b));
+    placeWorkshop();
+    worldDirty = true;
+  };
+  // Host: the reward of a placed block (gold, a Meisterrolle per section, a Zunftbrief per building) and, after a
+  // building, the mining sites and the Bauhütte wander to the next one.
+  const award = (b: number, i: number, ev: PlaceEvent): void => {
+    team.gold += goldForBlock(b, castle.buildings[b - 1].blocks[i].m, team);
+    if (ev.section) {
       team.rolls += 1;
       showToast('Meisterrolle erhalten!');
       sfx.play('milestone');
     }
+    if (ev.building) {
+      team.letters += 1;
+      showToast(LETTER_TEXT[team.letters] ?? 'Zunftbrief erhalten!');
+      relayout();
+    }
   };
-  const sendTeam = (): void => net.send('team', team.toJSON());
-  const applyPlaced = (slot: number, by: string): void => {
-    site.state.place(slot);
-    const from = by === net.selfId ? player.handPosition() : (others.get(by)?.fig.root.position.clone().setY(1.3) ?? site.centers[slot].clone().setY(3));
+  // Everybody: the block flies from the placer's hands and appears on landing.
+  const showPlaced = (b: number, i: number, by: string): void => {
+    const centre = castleSite.centerOf(b, i);
+    const from = by === net.selfId ? player.handPosition() : (others.get(by)?.fig.root.position.clone().setY(1.3) ?? centre.clone().setY(3));
     const q = new THREE.Quaternion();
-    site.transforms[slot].decompose(new THREE.Vector3(), q, new THREE.Vector3());
-    effects.fly(from, () => site.centers[slot], () => {
-      site.show(slot);
-      effects.burst(site.centers[slot]);
-      sfx.play('stone_place', heard(site.centers[slot]));
+    castleSite.matrixOf(b, i).decompose(new THREE.Vector3(), q, new THREE.Vector3());
+    effects.fly(from, () => centre, () => {
+      castleSite.show(b, i);
+      effects.burst(centre);
+      sfx.play('stone_place', heard(centre));
     }, q);
+  };
+  // Host: place block i of the current building for a player.
+  const hostPlace = (i: number, m: MaterialId, by: string): boolean => {
+    const b = construction.building;
+    if (!construction.placeable(m).includes(i)) return false;
+    const ev = construction.place(i)!;
+    showPlaced(b, i, by);
+    award(b, i, ev);
+    castleSite.update();
+    net.send('placed', { b, i, by });
+    sendTeam();
+    if (worldDirty) sendWorld();
+    return true;
   };
 
   net.on('place', (d, from) => {
-    if (!net.isHost || !site.state.isPlaceable(d.slot)) return;
-    awardPlaced(d.slot);
-    applyPlaced(d.slot, from);
-    net.send('placed', { slot: d.slot, by: from });
-    sendTeam();
+    if (net.isHost) hostPlace(d.i, d.m, from);
   });
   net.on('placed', (d) => {
     if (net.isHost) return;
-    if (d.by === net.selfId) carried = Math.max(0, carried - 1);
-    applyPlaced(d.slot, d.by);
+    if (d.by === net.selfId) setHands(carryM, carried - 1);
+    if (construction.building === d.b) construction.place(d.i);
+    showPlaced(d.b, d.i, d.by);
+    castleSite.update();
   });
   net.on('state', (d) => {
     if (net.isHost) return;
-    site.state.load([...d.placed].map((ch) => ch === '1'));
-    site.showAll();
-    team = TeamProgress.from(d.team);
-    quarryPile.set(d.pile);
-    carried = Math.min(carried, team.stat('carry'));
+    const st = decodeState(castle, d);
+    construction.assign(st.construction);
+    team = st.team;
+    resources = st.resources;
+    castleSite.showAll();
+    placeWorkshop();
+    if (carried * weightOf(carryM) > carryCap()) setHands(null, 0);
+  });
+  net.on('world', (d) => {
+    if (net.isHost) return;
+    resources = Resources.decode(castle, d);
+    placeWorkshop();
   });
   net.on('team', (d) => {
     if (net.isHost) return;
@@ -399,14 +417,44 @@ async function main(): Promise<void> {
       showToast('Meisterrolle erhalten!');
       sfx.play('milestone');
     }
+    if (d.letters > team.letters) showToast(LETTER_TEXT[d.letters] ?? 'Zunftbrief erhalten!');
     if (buyPending && d.gold < team.gold) sfx.play('buy_coins');
     buyPending = false;
-    team = TeamProgress.from(d);
+    team = Team.from(d);
     shop.render();
+  });
+  net.on('harvest', (d) => net.isHost && harvest(d.node));
+  net.on('take', (d, from) => {
+    if (!net.isHost) return;
+    const n = resources.take(d.m, d.free);
+    if (n > 0) {
+      net.send('given', { m: d.m, n }, from);
+      worldDirty = true;
+    }
+  });
+  net.on('put', (d, from) => {
+    if (!net.isHost) return;
+    const n = resources.put(d.m, d.n);
+    if (n > 0) {
+      net.send('given', { m: d.m, n: -n }, from);
+      worldDirty = true;
+    }
+  });
+  net.on('given', (d) => {
+    if (net.isHost) return;
+    setHands(d.m, (carryM === d.m ? carried : 0) + d.n);
+    sfx.play('stone_pickup');
+  });
+  net.on('saw', (_d, from) => {
+    if (!net.isHost) return;
+    if (resources.saw()) {
+      net.send('given', { m: 'holz', n: -1 }, from);
+      worldDirty = true;
+    }
   });
   net.on('buy', (d) => {
     if (!net.isHost) return;
-    if (d.kind === 'upgrade' ? team.buyUpgrade(d.id) : team.buySkill(d.id)) {
+    if (hostBuy(d.kind, d.id)) {
       sendTeam();
       shop.render();
     }
@@ -425,7 +473,7 @@ async function main(): Promise<void> {
   });
   net.onJoin = (id) => {
     if (!net.isHost) return;
-    net.send('state', { placed: site.state.placed.map((x) => (x ? '1' : '0')).join(''), team: team.toJSON(), pile: quarryPile.count }, id);
+    net.send('state', encodeState(construction, team, resources), id);
     net.send('lanterns', { list: world.lanterns.flatMap((l) => [l.position.x, l.position.z, l.rotation.y]) }, id);
   };
   net.onLeave = (id) => {
@@ -457,7 +505,7 @@ async function main(): Promise<void> {
   // Title menu (user 05.12.): the figure stands in the meadow by the pond's pole light (spot 2 of the pictures the user
   // chose from), in the middle of the screen, the camera looks at it from the front; smithy and blueprint out of sight.
   // "Spielen" brings back the figure's place, look direction, camera and zoom.
-  const TITLE_SPOT = { x: 5.15, z: -20.73, yaw: -2.471 };
+  const TITLE_SPOT = { x: 75.3, z: -9.2, yaw: -2.471 }; // map B: beside the pole light of the big pond (TESTWERT)
   let back: { feet: THREE.Vector3; yaw: number; lookYaw: number; theta: number; zoom: number; ahead: number } | null = null;
   let menuTime = 0; // s in the menu, drives the greeting
   const TITLE_ZOOM = 0.75; // zoom ratio of the title view (1 = fully in; user 05.12.: "ein wenig rauszoomen"), TESTWERT
@@ -625,13 +673,42 @@ async function main(): Promise<void> {
     if (e.button === 0) mouseDown = false;
   });
   const nearWorkshop = (): boolean => player.feet.y < 0.3 && Math.hypot(player.feet.x - workshopFront.x, player.feet.z - workshopFront.z) < TUNING.workshopReach;
+  const pileNear = () => (player.feet.y < 0.3 ? resourceView.pileAt(player.feet.x, player.feet.z, 1.5) : null);
+  // E at a heap: pick up (empty hands or the same material) or lay back (nothing of it needed now, hands full, or Shift+E).
+  const useHeap = (shift: boolean): boolean => {
+    const p = pileNear();
+    if (!p) return false;
+    const m = p.material;
+    const putBack = carried > 0 && carryM === m && (shift || construction.placeable(m).length === 0 || freeTE() < weightOf(m) || p.count === 0);
+    if (putBack) {
+      if (net.isHost) {
+        const k = resources.put(m, carried);
+        if (k > 0) {
+          setHands(m, carried - k);
+          worldDirty = true;
+          sfx.play('stone_pickup');
+        }
+      } else net.send('put', { m, n: carried });
+      return true;
+    }
+    if (p.count === 0 || (carried > 0 && carryM !== m)) return false;
+    if (net.isHost) {
+      const k = resources.take(m, freeTE());
+      if (k > 0) {
+        setHands(m, carried + k);
+        worldDirty = true;
+        sfx.play('stone_pickup');
+      }
+    } else net.send('take', { m, free: freeTE() });
+    return true;
+  };
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyE' || e.repeat || !started || paused) return;
     if (shop.isOpen) {
       shop.close();
       return;
     }
-    if (heldLantern < 0 && nearWorkshop()) {
+    if (heldLantern < 0 && carried === 0 && nearWorkshop()) {
       shop.open();
       return;
     }
@@ -644,25 +721,21 @@ async function main(): Promise<void> {
       heldLantern = -1;
       return;
     }
-    const pileDist = player.feet.distanceTo(quarryPile.position);
-    const li = nearestLantern();
-    const lanternDist = li >= 0 ? Math.hypot(world.lanterns[li].position.x - player.feet.x, world.lanterns[li].position.z - player.feet.z) : Infinity;
-    if (quarryPile.count > 0 && pileDist < 2.5 && pileDist <= lanternDist) {
-      const take = Math.min(quarryPile.count, team.stat('carry') - carried - incoming);
-      if (take > 0) {
-        quarryPile.set(quarryPile.count - take);
-        carried += take;
-        sfx.play('stone_pickup');
-      }
-    } else if (li >= 0 && carried === 0 && incoming === 0) {
-      heldLantern = li;
+    if (carryM === 'holz' && carried > 0 && sawTimer < 0 && resourceView.sawAt(player.feet.x, player.feet.z, 1.2)) {
+      sawTimer = TUNING.sawTime;
+      return;
     }
+    if (useHeap(e.shiftKey)) return;
+    const li = nearestLantern();
+    if (li >= 0 && carried === 0) heldLantern = li;
   });
 
   const ui = {
     progress: document.getElementById('progress')!,
     gold: document.getElementById('gold')!,
     carry: document.getElementById('carry')!,
+    carryName: document.getElementById('carryName')!,
+    building: document.getElementById('building')!,
     milestone: document.getElementById('milestone')!,
     rolls: document.getElementById('rolls')!,
     hint: document.getElementById('hint')!,
@@ -689,21 +762,35 @@ async function main(): Promise<void> {
     setTimeout(() => (copyBtn.textContent = 'Einladungslink kopieren'), 1500);
   });
 
-  // ---- Bauhütte: upgrades and skill tree (the host decides; guests send a request) ------------------------------------
-  const AVAILABLE = new Set(['pickaxe', 'carry', 'move', 'place', 'helper']); // tracks whose feature exists in this build
-  const buy = (kind: 'upgrade' | 'skill', id: string): void => {
+  // ---- Bauhütte: stats, tools and skill tree (the host decides; guests send a request) ------------------------------
+  const toolOpen = (tool: ToolId, tier: 1 | 2): boolean => toolTierOpen(tool, tier, { building: construction.building, share: (b) => construction.share(b) });
+  const hostBuy = (kind: 'stat' | 'tool' | 'skill', id: string): boolean => {
+    if (kind === 'stat') return team.buyStat(id as StatTrack);
+    if (kind === 'tool') {
+      const tool = id as ToolId;
+      return (tool === 'pick' || team.letters >= 1) && team.buyTool(tool, toolOpen(tool, (team.tool(tool) + 1) as 1 | 2));
+    }
+    return team.buySkill(id, construction.building);
+  };
+  const buy = (kind: 'stat' | 'tool' | 'skill', id: string): void => {
     if (!net.isHost) {
-      if (kind === 'upgrade') buyPending = true; // the coins sound when the host's answer shows the gold spent
+      if (kind !== 'skill') buyPending = true; // the coins sound when the host's answer shows the gold spent
       net.send('buy', { kind, id });
       return;
     }
-    if (kind === 'upgrade' ? team.buyUpgrade(id) : team.buySkill(id)) {
-      if (kind === 'upgrade') sfx.play('buy_coins');
+    if (hostBuy(kind, id)) {
+      if (kind !== 'skill') sfx.play('buy_coins');
       sendTeam();
       shop.render();
     }
   };
-  const shop = new Shop(() => team, (id) => AVAILABLE.has(id), (id) => buy('upgrade', id), (id) => buy('skill', id));
+  const shop = new Shop(
+    () => team,
+    () => ({ building: construction.building, toolOpen, toolUsable: (t) => t === 'pick' || team.letters >= 1, buildingName: (b) => castle.buildings[b - 1]?.name ?? '' }),
+    (id) => buy('stat', id),
+    (id) => buy('tool', id),
+    (id) => buy('skill', id),
+  );
   window.addEventListener('keydown', (e) => e.code === 'Escape' && shop.close());
 
   let skipSave = false; // "Neues Spiel": the save was deleted, leaving the page must not write it again
@@ -711,23 +798,22 @@ async function main(): Promise<void> {
   const saveNow = (): void => {
     if (!net.isHost || skipSave) return;
     writeSave({
-      v: 1,
-      building: building.name,
-      placed: site.state.placed.map((x) => (x ? '1' : '0')).join(''),
-      team: team.toJSON(),
-      pile: quarryPile.count + pendingPile,
+      v: 2,
+      ...encodeState(construction, team, resources),
       lanterns: world.lanterns.flatMap((l, i) => (i === heldLantern ? [player.feet.x, player.feet.z, player.yaw] : [l.position.x, l.position.z, l.rotation.y])),
       savedAt: Date.now(),
     });
   };
   const saved = net.isHost ? readSave() : null;
-  if (saved && saved.building === building.name && saved.placed.length === site.state.total) {
-    site.state.load([...saved.placed].map((ch) => ch === '1'));
-    site.showAll();
-    team = TeamProgress.from(saved.team);
-    quarryPile.set(Math.min(saved.pile, quarryPile.capacity));
+  if (saved) {
+    const st = decodeState(castle, saved);
+    construction.assign(st.construction);
+    team = st.team;
+    resources = st.resources;
     for (let i = 0; i * 3 < saved.lanterns.length; i++) setLantern(i, saved.lanterns[i * 3], saved.lanterns[i * 3 + 1], saved.lanterns[i * 3 + 2]);
   }
+  castleSite.showAll();
+  placeWorkshop();
   let autosaveTimer = TUNING.autosave;
   addEventListener('pagehide', saveNow);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveNow());
@@ -735,9 +821,25 @@ async function main(): Promise<void> {
   // ---- test menu (?cheat=<code>, icon top right or F1) ---------------------------------------------------------------
   let gameSpeed = 1;
   const broadcastState = (): void => {
-    site.showAll();
-    net.send('state', { placed: site.state.placed.map((x) => (x ? '1' : '0')).join(''), team: team.toJSON(), pile: quarryPile.count });
+    castleSite.showAll();
+    net.send('state', encodeState(construction, team, resources));
     shop.render();
+  };
+  // Host: place blocks of the current building in order (with all rewards) until it has the given share.
+  const fillTo = (share: number): void => {
+    const b = construction.building;
+    const total = castle.buildings[b - 1]?.blocks.length ?? 0;
+    while (construction.building === b && !construction.locked() && construction.count(b) < Math.round(share * total)) {
+      const m = construction.neededMaterials()[0];
+      const i = construction.placeable(m)[0];
+      award(b, i, construction.place(i)!);
+    }
+    castleSite.showAll();
+  };
+  const standAt = (x: number, z: number, face: THREE.Vector3): void => {
+    player.feet.set(x, 0, z);
+    player.face(face);
+    F.view.snap(player.feet);
   };
   const runCheat = (command: CheatCommand, value: number): void => {
     if (!LOCAL_CHEATS.has(command) && !net.isHost) {
@@ -751,43 +853,50 @@ async function main(): Promise<void> {
       case 'Rolls':
         team.rolls += value;
         break;
-      case 'FillHands':
-        if (heldLantern < 0) carried = team.stat('carry');
+      case 'FillHands': {
+        if (heldLantern >= 0) return;
+        const m = construction.neededMaterials()[0] ?? 'stein';
+        setHands(m, Math.floor(carryCap() / weightOf(m)));
         return;
+      }
       case 'FillPiles':
-        quarryPile.set(Math.min(quarryPile.capacity, quarryPile.count + value));
+        for (const p of resources.piles) if (p.x !== 0 || p.z !== 0) p.count = Math.floor(TUNING.pileCapacity / weightOf(p.material));
         break;
       case 'Build':
-        site.state.buildTo(value / 100);
+        fillTo(value / 100);
         break;
-      case 'ResetLevel':
-        site.state.buildTo(0);
-        quarryPile.set(0);
+      case 'NextBuilding':
+        fillTo(1);
         break;
-      case 'MaxUpgrades':
-        for (const u of UPGRADES) if (AVAILABLE.has(u.id)) team.levels[u.id] = u.values.length - 1;
+      case 'ResetAll':
+        construction.assign(new Construction(castle));
+        team = new Team();
+        resources = freshResources(castle, 1);
+        placeWorkshop();
+        setHands(null, 0);
         break;
-      case 'ResetProgress':
-        team = new TeamProgress();
+      case 'MaxStats':
+        for (const d of STAT_DEFS) team.levels[d.id] = team.level(d.id) + value;
         break;
       case 'Speed':
         gameSpeed = value;
         return;
-      case 'ToQuarry':
-        player.feet.set(quarry.x - 2.5, 0, quarry.z + 1.5);
-        player.face(quarry);
-        F.view.snap(player.feet);
+      case 'ToSite': {
+        const f = footprint(planOf(construction.building));
+        standAt((f.minX + f.maxX) / 2, f.maxZ + 2.5, centreOf(construction.building));
         return;
-      case 'ToSite':
-        player.feet.set(OLD_MAP.site.x + 6, 0, OLD_MAP.site.z + 6);
-        F.view.snap(player.feet);
+      }
+      case 'ToResources': {
+        const n = resources.nodes.find((x) => x.kind === 'rock');
+        if (n) standAt(n.x + 2.2, n.z + 1.2, new THREE.Vector3(n.x, 0, n.z));
         return;
+      }
       case 'ToWorkshop':
-        player.feet.set(workshopFront.x, 0, workshopFront.z);
-        F.view.snap(player.feet);
+        standAt(workshopFront.x, workshopFront.z, workshop.position);
         return;
     }
-    carried = Math.min(carried, team.stat('carry'));
+    if (carried * weightOf(carryM) > carryCap()) setHands(null, 0);
+    sendWorld();
     broadcastState();
     saveNow();
   };
@@ -805,8 +914,6 @@ async function main(): Promise<void> {
     });
   }
 
-  const nearRock = (): boolean => Math.hypot(player.feet.x - quarry.x, player.feet.z - quarry.z) < 1.5 + TUNING.reach;
-
   // Debug / screenshot hooks (Playwright checks).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (window as any).__oms = {
@@ -818,19 +925,16 @@ async function main(): Promise<void> {
       F.view.snap(player.feet);
     },
     fill: (fraction: number) => {
-      const n = Math.round(fraction * site.state.total);
-      for (let k = 0; k < n; k++) {
-        const next = site.state.placed.findIndex((_, i) => site.state.isPlaceable(i));
-        if (next < 0) break;
-        site.state.place(next);
-      }
-      site.showAll();
+      fillTo(fraction);
+      sendWorld();
+      broadcastState();
     },
     aimAtGap: () => {
-      const slot = site.state.placed.findIndex((_, i) => site.state.isPlaceable(i));
+      const m = carryM ?? construction.neededMaterials()[0];
+      const slot = m ? (construction.placeable(m)[0] ?? -1) : -1;
       if (slot < 0) return false;
-      const c = site.centers[slot];
-      const out = c.clone().setY(0).normalize();
+      const c = castleSite.centerOf(construction.building, slot);
+      const out = c.clone().sub(centreOf(construction.building)).setY(0).normalize();
       player.feet.set(c.x + out.x * 1.8, 0, c.z + out.z * 1.8);
       player.face(c);
       F.view.snap(player.feet);
@@ -862,11 +966,11 @@ async function main(): Promise<void> {
       player.posedStrike = t;
       if (wrist !== undefined) setWrist(wrist);
     },
-    ladders: () => site.ladders.map((l) => ({ x: l.base.x, z: l.base.z, ox: l.out.x, oz: l.out.z, top: l.top, visible: l.visible })),
+    ladders: () => castleSite.ladders.map((l) => ({ x: l.base.x, z: l.base.z, ox: l.out.x, oz: l.out.z, top: l.top, visible: l.visible })),
     feet: () => ({ x: player.feet.x, y: player.feet.y, z: player.feet.z }),
     closeup: (px: number, py: number, pz: number, tx: number, ty: number, tz: number) => (closeup = px === undefined ? null : [new THREE.Vector3(px, py, pz), new THREE.Vector3(tx, ty, tz)]),
-    give: (n: number) => (carried = Math.min(team.stat('carry'), carried + n)),
-    team: (j?: Partial<ReturnType<TeamProgress['toJSON']>>) => {
+    give: (n: number, m: MaterialId = 'stein') => setHands(m, Math.min(Math.floor(carryCap() / weightOf(m)), (carryM === m ? carried : 0) + n)),
+    team: (j?: Partial<ReturnType<Team['toJSON']>>) => {
       if (j) Object.assign(team, j);
       shop.render();
       return team.toJSON();
@@ -892,7 +996,9 @@ async function main(): Promise<void> {
       return { lantern: size(world.lanterns[0]), bench: size(world.benches[0]), figure: size(myFig.root) };
     },
     grassPush: (s: number) => (world.grass.pushStrength.value = s),
-    pilePos: () => ({ x: quarryPile.position.x, z: quarryPile.position.z }),
+    piles: () => resources.piles.map((p) => ({ ...p })),
+    nodes: () => resources.nodes.map((n) => ({ ...n })),
+    sawHorse: () => resources.sawHorse,
     nature: () => ({ bushes: world.bushSpots.slice(0, 40), flowers: world.flowerSpots.slice(0, 20) }),
     sfx: () => sfx.state,
     playSfx: (n: string) => sfx.play(n as never),
@@ -900,11 +1006,12 @@ async function main(): Promise<void> {
     musicEnd: (left = 1) => music.seekToEnd(left),
     cheat: (command: CheatCommand, value = 0) => runCheat(command, value),
     speed: () => gameSpeed,
-    state: () => ({ pile: quarryPile.count, theta: F.view.spherical.theta, placed: site.state.count, gold: team.gold, rolls: team.rolls, carried, peers: others.size, isHost, code, day: F.day.progress }),
+    state: () => ({ building: construction.building, section: construction.activeSection(construction.building), placed: construction.count(construction.building), gold: team.gold, rolls: team.rolls, letters: team.letters, carried, carryKind: carryM, piles: resources.piles.map((p) => [p.material, p.count]), theta: F.view.spherical.theta, peers: others.size, isHost, code, day: F.day.progress }),
   };
 
   // ---- loop ---------------------------------------------------------------------------------------------------------
   let poseTimer = 0;
+  let worldTimer = 0;
   const clock = new THREE.Clock();
   const fpsEl = document.getElementById('fps')!;
   let fpsFrames = 0;
@@ -923,7 +1030,7 @@ async function main(): Promise<void> {
       fpsTime = 0;
     }
     player.moveSpeed = team.stat('move');
-    player.climbSpeed = team.stat('climb');
+    player.climbSpeed = TUNING.climbSpeed;
     player.blocked = !started || paused || shop.isOpen || cheatMenu.isOpen;
     autosaveTimer -= dt;
     if (autosaveTimer <= 0) {
@@ -932,8 +1039,7 @@ async function main(): Promise<void> {
     }
     toastTimer -= dt;
     if (toastTimer <= 0) toast.classList.remove('show');
-    const shown: typeof site.boxes = site.boxes.filter((_, i) => site.isShown(i));
-    player.update(dt, shown, team.stat('helper') > 0 ? circlesWithHelper : circles, site.ladders);
+    player.update(dt, castleSite.boxes(), circles(), castleSite.ladders);
     if (!started) {
       // title menu: the figure waves or hops every few seconds (user 05.12.)
       menuTime += realDt;
@@ -947,7 +1053,16 @@ async function main(): Promise<void> {
       }
       f.root.updateMatrixWorld(true);
     }
-    updateHelper(dt);
+    resources.update(dt);
+    resourceView.sync(resources);
+    resourceView.update(dt);
+    if (net.isHost && worldDirty) {
+      worldTimer -= realDt;
+      if (worldTimer <= 0) {
+        worldTimer = 0.25; // at most 4 per second
+        sendWorld();
+      }
+    }
     if (heldLantern >= 0) {
       holdLanternAt(heldLantern, player.feet, player.yaw);
       myFig.armL.rotation.set(-0.9, 0, -0.1);
@@ -977,14 +1092,31 @@ async function main(): Promise<void> {
     raycaster.setFromCamera(cursor, F.view.camera);
     swingTimer -= dt;
     let hint = '';
-    const target = carried > 0 ? site.findTargetFromCursor(raycaster.ray.origin, raycaster.ray.direction, player.chest) : -1;
+    const b = construction.building;
+    const target = carried > 0 && carryM && sawTimer < 0 ? castleSite.findTarget(raycaster.ray.origin, raycaster.ray.direction, player.chest, carryM) : -1;
     // left button held: the figure turns to the ground point under the cursor (on its own height), WASD relative to it
     groundPlane.constant = -player.feet.y;
     player.aim = !strafeOn && started && mouseDown && raycaster.ray.intersectPlane(groundPlane, aimPoint) ? aimPoint : null;
-    if (target >= 0) {
-      hint = 'Halten: Stein setzen';
+    const node = carried === 0 && heldLantern < 0 && player.feet.y < 0.3 ? resourceView.nodeAt(player.feet.x, player.feet.z, TUNING.reach) : null;
+    const pile = pileNear();
+    const nearLocked = construction.locked() && b <= castle.buildings.length && centreOf(b).distanceTo(player.feet.clone().setY(0)) < 9;
+    if (sawTimer >= 0) {
+      hint = 'Sägen …';
+      sawTimer -= dt;
+      if (sawTimer < 0) {
+        if (net.isHost) {
+          if (resources.saw()) {
+            setHands('holz', carried - 1);
+            worldDirty = true;
+            sfx.play('stone_to_pile');
+          } else showToast('Der Bretterhaufen ist voll');
+        } else net.send('saw', {});
+        if (carryM === 'holz' && carried > 1) sawTimer = TUNING.sawTime; // the next log
+      }
+    } else if (target >= 0) {
+      hint = `Halten: ${MATERIAL[carryM!].name} setzen`;
       if (mouseDown) {
-        player.face(site.centers[target]);
+        player.face(castleSite.centerOf(b, target));
         if (holdSlot !== target) {
           holdSlot = target;
           holdTime = 0;
@@ -994,13 +1126,10 @@ async function main(): Promise<void> {
           holdTime = 0;
           holdSlot = -1;
           if (net.isHost) {
-            carried--;
-            awardPlaced(target);
-            applyPlaced(target, net.selfId);
-            net.send('placed', { slot: target, by: net.selfId });
-            sendTeam();
+            const m = carryM!;
+            if (hostPlace(target, m, net.selfId)) setHands(m, carried - 1);
           } else {
-            net.send('place', { slot: target });
+            net.send('place', { i: target, m: carryM! });
           }
         }
       } else {
@@ -1009,40 +1138,50 @@ async function main(): Promise<void> {
       }
     } else if (heldLantern >= 0) {
       hint = 'E: Laterne abstellen';
-    } else if (nearRock() && carried === 0) {
-      // Mining: click near the rock; every finished stone drops onto the heap beside the rock, so mining never stops
-      // until the heap is full. Stones are picked up from the heap with E.
-      const atPile = player.feet.distanceTo(quarryPile.position) < 2.5 && quarryPile.count > 0;
-      const pickHint = atPile ? ` · E: ${quarryPile.count} aufheben` : '';
-      if (quarryPile.count + pendingPile >= quarryPile.capacity) {
-        hint = `Haufen voll${pickHint || ' – Steine am Haufen aufheben'}`;
-      } else {
-        hint = `Klicken: abbauen (${hits}/${team.stat('hits')})${pickHint}`;
+    } else if (node) {
+      const needsAxe = node.kind !== 'rock' && team.letters < 1;
+      const behindBrush = node.kind === 'tree' && resources.brushStanding();
+      const m: MaterialId = node.kind === 'rock' ? 'stein' : 'holz';
+      const pickHint = pile && pile.count > 0 ? ` · E: ${pile.count} ${MATERIAL[pile.material].name} aufheben` : '';
+      if (needsAxe) hint = 'Dafür brauchst du eine Axt (Zunftbrief der Feldsteinmauer)';
+      else if (behindBrush) hint = 'Erst das Gestrüpp roden';
+      else if (node.kind !== 'brush' && resources.pileRoom(m) <= 0) hint = `Haufen voll${pickHint || ' – am Haufen aufheben'}`;
+      else {
+        hint = `Klicken: ${node.kind === 'rock' ? 'abbauen' : node.kind === 'tree' ? 'fällen' : 'roden'}${pickHint}`;
         if (mouseDown && swingTimer <= 0) {
           swingTimer = TUNING.swingCooldown;
-          player.face(quarry);
+          player.face(new THREE.Vector3(node.x, 0, node.z));
           player.swingPick();
-          miningSwing = true; // counted when the pick lands (player.onImpact)
+          miningNode = node.id; // counted when the pick lands (player.onImpact)
         }
       }
     } else if (nearWorkshop() && carried === 0) {
-      hint = 'E: Bauhütte – Werkzeuge, Verbesserungen, Skillbaum';
-    } else if (player.feet.distanceTo(quarryPile.position) < 2.5 && quarryPile.count > 0) {
-      hint = `E: ${quarryPile.count} Steine aufheben`;
+      hint = 'E: Bauhütte – Werte, Werkzeuge, Skillbaum';
+    } else if (carryM === 'holz' && carried > 0 && resourceView.sawAt(player.feet.x, player.feet.z, 1.2)) {
+      hint = 'E: Stämme zu Brettern sägen';
+    } else if (pile && carried > 0 && carryM === pile.material && construction.placeable(carryM).length === 0) {
+      hint = `E: ${MATERIAL[carryM].name} zurücklegen`;
+    } else if (pile && pile.count > 0 && (carried === 0 || carryM === pile.material) && freeTE() >= weightOf(pile.material)) {
+      hint = `E: ${MATERIAL[pile.material].name} aufheben (${pile.count} da)`;
+    } else if (nearLocked) {
+      hint = `${planOf(b).name}: kommt mit der nächsten Etappe`;
     } else if (carried === 0 && nearestLantern() >= 0) {
       hint = 'E: Laterne aufheben';
+    } else if (carried > 0 && carryM && construction.placeable(carryM).length === 0) {
+      hint = `Hier wird gerade kein ${MATERIAL[carryM].name} gebraucht – E am Haufen: zurücklegen`;
     } else if (carried > 0) {
-      hint = pointerLock ? 'Zu einer Lücke drehen' : 'Mit der Maus auf eine Lücke zeigen';
+      hint = pointerLock ? 'Zu einem leuchtenden Platz drehen' : 'Mit der Maus auf einen leuchtenden Platz zeigen';
+    } else if (construction.locked()) {
+      hint = 'Etappe 1 geschafft – mehr kommt mit der nächsten Etappe';
     } else {
-      hint = 'Keine Steine – am Fels abbauen';
+      const need = construction.neededMaterials().map((m) => MATERIAL[m].name).join(', ');
+      hint = `Gebraucht: ${need} – an den Abbauorten holen`;
     }
-    site.setHighlight(target);
-    site.updateGhosts();
-    player.setCarried(carried);
+    castleSite.setHighlight(target);
+    castleSite.update();
+    player.setCarried(carried, shapeOf(carryM));
     if (heldLantern >= 0) myFig.pick.visible = false;
     effects.update(dt);
-    rockShake = Math.max(0, rockShake - dt);
-    rock.position.set(quarry.x + Math.sin(rockShake * 90) * rockShake * 0.25, quarry.y, quarry.z + Math.cos(rockShake * 70) * rockShake * 0.2);
 
     for (const o of others.values()) {
       const r = o.fig.root;
@@ -1056,7 +1195,7 @@ async function main(): Promise<void> {
       o.fig.legL.rotation.x = s;
       o.fig.legR.rotation.x = -s;
       const c = o.pose.carry ?? 0;
-      showCarry(o.fig, c);
+      showCarry(o.fig, c, o.pose.carryKind ?? 'stone');
       if ((o.pose.lantern ?? -1) >= 0) o.fig.pick.visible = false;
       o.fig.armL.rotation.set(c > 0 ? -1.0 : -s * 0.8, 0, c > 0 ? -0.22 : 0);
       o.fig.armR.rotation.set(c > 0 ? -1.0 : s * 0.8, 0, c > 0 ? 0.22 : 0);
@@ -1076,17 +1215,24 @@ async function main(): Promise<void> {
     poseTimer -= dt;
     if (poseTimer <= 0) {
       poseTimer = 0.08;
-      net.send('pose', { x: player.feet.x, y: player.feet.y, z: player.feet.z, yaw: player.yaw, carry: carried, lantern: heldLantern, strike: player.strikeT });
+      net.send('pose', { x: player.feet.x, y: player.feet.y, z: player.feet.z, yaw: player.yaw, carry: carried, carryKind: shapeOf(carryM), lantern: heldLantern, strike: player.strikeT });
     }
 
-    ui.progress.textContent = `${site.state.count} / ${site.state.total}`;
+    const plan = castle.buildings[b - 1];
+    if (plan) {
+      const k = construction.activeSection(b);
+      const sec = plan.sections[Math.min(k, plan.sections.length - 1)];
+      const inSec = construction.placed(b).slice(sec.from, sec.to + 1).filter(Boolean).length;
+      ui.building.textContent = plan.name;
+      ui.progress.textContent = construction.locked() ? 'kommt mit der nächsten Etappe' : `Abschnitt ${Math.min(k + 1, plan.sections.length)}/${plan.sections.length}: ${sec.name} · ${inSec}/${sec.to - sec.from + 1}`;
+    }
     ui.gold.textContent = `${Math.floor(team.gold + 1e-9)}`;
-    ui.carry.textContent = `${carried} / ${team.stat('carry')}`;
-    const next = marks.find((m) => m > site.state.count);
-    ui.milestone.textContent = next ? `nächste in ${next - site.state.count}` : 'alle erhalten';
+    ui.carryName.textContent = carryM ? `Tragen: ${MATERIAL[carryM].name}` : 'Tragen';
+    ui.carry.textContent = `${carried * weightOf(carryM)} / ${carryCap()} TE`;
+    ui.milestone.textContent = `Zunftbriefe ${team.letters}`;
     ui.rolls.textContent = `${team.rolls}`;
     ui.hint.textContent = hint;
-    const k = holdSlot >= 0 ? holdTime / team.stat('place') : 0;
+    const k = sawTimer >= 0 ? 1 - sawTimer / TUNING.sawTime : holdSlot >= 0 ? holdTime / team.stat('place') : 0;
     ui.ring.style.background = k > 0 ? `conic-gradient(#ffd166 ${k * 360}deg, rgba(255,255,255,.18) 0)` : 'none';
     ui.ring.style.mask = 'radial-gradient(circle, transparent 15px, #000 16px)';
     ui.ring.style.left = `${(cursor.x * 0.5 + 0.5) * innerWidth}px`;
@@ -1100,6 +1246,7 @@ async function main(): Promise<void> {
       F.view.camera.lookAt(closeup[1]);
       F.view.camera.updateMatrixWorld();
     }
+    updateMarkers();
     markers.update(F.view.camera, document.body.classList.contains('started') && !shop.isOpen && !cheatMenu.isOpen);
     world.pipeline.render();
     // the first frames compile the shaders; only then is the game really ready

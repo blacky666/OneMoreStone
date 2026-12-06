@@ -89,3 +89,15 @@ test('decode of garbage starts fresh at building 1', () => {
   expect(Construction.decode(castle, 'xyz').building).toBe(1);
   expect(Construction.decode(castle, '').building).toBe(1);
 });
+
+test('assign takes over building and placed blocks of another state', () => {
+  const a = new Construction(castle);
+  const b = new Construction(castle);
+  b.completeCurrent();
+  b.buildTo(0.3);
+  a.assign(b);
+  expect(a.building).toBe(2);
+  expect(a.placed(2)).toEqual(b.placed(2));
+  b.place(b.placeable(b.neededMaterials()[0])[0]);
+  expect(a.count(2)).not.toBe(b.count(2));
+});

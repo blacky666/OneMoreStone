@@ -20,6 +20,7 @@ export const TUNING = {
   playerRadius: 0.35, // m
   autosave: 60, // s, TESTWERT
   workshopReach: 3.2, // m from the shed centre where E opens the shop, TESTWERT
+  workshopHalf: 2.9, // m, half extent of the Bauhütte incl. the stones beside it (measured: WORKSHOP_COLLIDERS 2.45 + 0.45)
   // ---- concept "Stein für Stein" (Konzept rev 171) ----
   strikeBase: 1, // damage per strike at level 0 ("+1 Schaden pro Schlag" per level), TESTWERT (Konzept rev 171)
   toolSpeed: 1.5, // each tool tier speeds up mining by this factor, TESTWERT (Konzept rev 171)
@@ -49,6 +50,7 @@ export const TUNING = {
   ladders: {} as Record<number, { x: number; z: number; yaw: number; top: number }[]>,
   fenceMargin: 0.6, // m around the footprint of the current building, TESTWERT (own choice)
   fenceStep: 2, // m between the posts, TESTWERT (own choice)
+  luckGold: 5, // a gem (Glück) pays this many stones' gold; concept: 'Edelstein = Bonusgold' without an amount, TESTWERT (own choice)
   pathStep: 1.5, // m between the glowing dots to the next building site, TESTWERT (own choice)
 } as const;
 

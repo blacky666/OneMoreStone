@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import type { Castle } from './blueprint';
 import { Construction } from './construction';
-import { decodeState, encodeState } from './gameState';
+import { decodeState, encodeState, freshResources } from './gameState';
 import { occupancy, Resources } from './resources';
 import { Team } from './team';
 
@@ -30,4 +30,19 @@ test('a broken state message gives a fresh game, no crash', () => {
   expect(d.construction.building).toBe(1);
   expect(d.team.gold).toBe(0);
   expect(d.resources.nodes.length).toBeGreaterThan(0);
+});
+
+test('mining sites keep clear of the start, the water and the map edge', async () => {
+  const { MAP } = await import('../config');
+  const { distToRiver, ponds, RIM, river } = await import('../folio/waterBodies');
+  for (let b = 1; b <= 13; b++) {
+    const r = freshResources(castle, b);
+    const spots = [...r.nodes, ...r.piles.filter((p) => p.x !== 0 || p.z !== 0), r.workshop, ...(r.sawHorse ? [r.sawHorse] : [])];
+    for (const s of spots) {
+      expect(Math.hypot(s.x - MAP.start.x, s.z - MAP.start.z), `b${b} start`).toBeGreaterThan(6);
+      expect(distToRiver(s.x, s.z), `b${b} river`).toBeGreaterThan(river().width / 2 + RIM);
+      for (const p of ponds()) expect(Math.hypot(s.x - p.x, s.z - p.z), `b${b} pond`).toBeGreaterThan(Math.max(p.rx, p.rz) + RIM);
+      expect(Math.max(Math.abs(s.x), Math.abs(s.z)), `b${b} edge`).toBeLessThan(88);
+    }
+  }
 });

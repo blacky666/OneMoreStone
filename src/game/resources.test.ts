@@ -54,13 +54,13 @@ test('a full pile takes no more stones from the rock', () => {
   expect(r.hit(rock(r).id, 2, false)).toBeNull();
 });
 
-test('saw turns 1 log into 3 planks', () => {
+test('saw turns 1 log from the hands into 3 planks on the plank heap', () => {
   const r = fresh(2);
-  pile(r, 'holz').count = 1;
   expect(r.saw()).toBe(true);
-  expect(pile(r, 'holz').count).toBe(0);
   expect(pile(r, 'brett').count).toBe(3);
+  pile(r, 'brett').count = 28;
   expect(r.saw()).toBe(false);
+  expect(fresh(1).saw()).toBe(false);
 });
 
 test('trees behind brush cannot be cut until the brush is gone', () => {
@@ -127,4 +127,16 @@ test('json round trip', () => {
   pile(r, 'brett').count = 4;
   const d = Resources.decode(castle, JSON.parse(JSON.stringify(r.encode())));
   expect(d.encode()).toEqual(r.encode());
+});
+
+test('the whole Bauhütte (±WORKSHOP_HALF m) stands clear of the blocks, not only its centre', () => {
+  for (let b = 1; b <= 13; b++) {
+    const occ = occupancy(castle, b, 3);
+    const r = new Resources(castle);
+    r.layout(b, occ);
+    const h = TUNING.workshopHalf;
+    expect(h).toBeGreaterThan(2);
+    const c = Math.cos(r.workshop.yaw), sn = Math.sin(r.workshop.yaw);
+    for (const [ox, oz] of [[-h, -h], [h, -h], [h, h], [-h, h]]) expect(occ(r.workshop.x + ox * c + oz * sn, r.workshop.z - ox * sn + oz * c), `building ${b}`).toBe(false);
+  }
 });

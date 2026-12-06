@@ -97,6 +97,12 @@ export class Construction {
     return { section, building };
   }
 
+  // Takes over another state (save game, host state) so that views holding this object stay valid.
+  assign(o: Construction): void {
+    this.building = o.building;
+    this.done = o.done.map((p) => [...p]);
+  }
+
   // Test menu: the current building to the given share (in building order).
   buildTo(share: number): void {
     const p = this.placed(this.building);

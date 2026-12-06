@@ -129,7 +129,8 @@ export class Resources {
       nodes.push({ id: 20, kind: 'brush', ...wood.pts[TUNING.treesPerSite], hp: brushWasCleared ? 0 : TUNING.brushHp, left: brushWasCleared ? 0 : 1, regrow: 0 });
       Object.assign(this.pile('holz')!, wood.pts[TUNING.treesPerSite + 1]);
     }
-    const ws = this.place(c, TUNING.siteDistance - 3, [[0, 0]], blocked, used);
+    const h = TUNING.workshopHalf;
+    const ws = this.place(c, TUNING.siteDistance - 3, [[0, 0], [-h, -h], [h, -h], [h, h], [-h, h]], blocked, used);
     this.workshop = { ...ws.pts[0], yaw: ws.yaw };
     this.nodes = nodes;
   }
@@ -191,11 +192,9 @@ export class Resources {
     return k;
   }
 
-  // Saw horse: one log from the wood heap becomes planks on the plank heap.
+  // Saw horse: one log the player brings in becomes planks on the plank heap beside it.
   saw(): boolean {
-    const logs = this.pile('holz');
-    if (!this.sawHorse || !logs || logs.count < 1 || this.pileRoom('brett') < TUNING.sawPlanks) return false;
-    logs.count--;
+    if (!this.sawHorse || this.pileRoom('brett') < TUNING.sawPlanks) return false;
     this.pile('brett')!.count += TUNING.sawPlanks;
     return true;
   }

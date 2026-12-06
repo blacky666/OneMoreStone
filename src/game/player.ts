@@ -3,7 +3,7 @@ import { TUNING } from '../config';
 import { surfaceAt, walkable } from './shore';
 import { stepCrossed } from '../audio/sfxLogic';
 import { STRAFE, strafeMove, turnToward } from './strafe';
-import type { Box, Ladder } from '../world/site';
+import type { Box, Ladder } from '../world/castleSite';
 
 const STEP = 0.45; // m, highest step the figure walks up (UE default MaxStepHeight)
 const HEIGHT = 1.8;
