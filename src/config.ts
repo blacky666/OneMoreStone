@@ -20,7 +20,25 @@ export const TUNING = {
   playerRadius: 0.35, // m
   autosave: 60, // s, TESTWERT
   workshopReach: 3.2, // m from the shed centre where E opens the shop, TESTWERT
+  // ---- concept "Stein für Stein" (Konzept rev 171) ----
+  strikeBase: 1, // damage per strike at level 0 ("+1 Schaden pro Schlag" per level), TESTWERT (Konzept rev 171)
+  toolSpeed: 1.5, // each tool tier speeds up mining by this factor, TESTWERT (Konzept rev 171)
+  placeMin: 0.2, // s, lower limit of the place time, TESTWERT (Konzept rev 171)
+  moveCap: 2, // Lauftempo upgrades at most double the speed (+100 %), TESTWERT (Konzept rev 171)
+  // Tool tier prices are not in the concept. TESTWERT: Verstärkt ≈ half, Meisterlich ≈ all the gold the material's
+  // building pays without bonuses (Feldsteinmauer 82, Holzfällerhütte 267).
+  toolCost: { pick: [41, 82], axe: [134, 267] },
 } as const;
+
+// The six stats (concept table "Die sechs Werte"): price of level n = baseCost * rate^n. TESTWERT (Konzept rev 171).
+export const STAT_DEFS = [
+  { id: 'strike', name: 'Schlagkraft', baseCost: 10, rate: 1.15 },
+  { id: 'carry', name: 'Tragkraft', baseCost: 25, rate: 1.25 },
+  { id: 'move', name: 'Lauftempo', baseCost: 20, rate: 1.18 },
+  { id: 'place', name: 'Setztempo', baseCost: 15, rate: 1.15 },
+  { id: 'goldYield', name: 'Goldertrag', baseCost: 50, rate: 1.18 },
+  { id: 'luck', name: 'Glück', baseCost: 100, rate: 1.25 },
+] as const;
 
 // Metres per blueprint block. The concept says 0.6 m with a figure of 2.7 blocks; the user keeps the figure at 1.8 m
 // (06.12.), so the ratio stays and the block grows: 1.8 / 2.7 m.
