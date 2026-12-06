@@ -48,9 +48,9 @@ describe('ambience levels', () => {
     expect(ambience({ started: true, paused: true, wind: 1, leaves: 1 })).toBe(0);
   });
 
-  it('leaves follow the nearest tree and the wind, half the first test level (user 06.12.)', () => {
-    expect(ambience({ started: true, paused: false, wind: 1, leaves: 1 })).toBeCloseTo(0.35);
-    expect(ambience({ started: true, paused: false, wind: 0.1, leaves: 1 })).toBeCloseTo(0.1475);
+  it('leaves follow the nearest tree and the wind (user 06.12.: half the first test level, then 20 % quieter)', () => {
+    expect(ambience({ started: true, paused: false, wind: 1, leaves: 1 })).toBeCloseTo(0.28);
+    expect(ambience({ started: true, paused: false, wind: 0.1, leaves: 1 })).toBeCloseTo(0.118);
     expect(ambience({ started: true, paused: false, wind: 1, leaves: 0 })).toBe(0);
   });
 });

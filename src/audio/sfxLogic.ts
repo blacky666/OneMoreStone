@@ -25,9 +25,9 @@ export function leavesLevel(x: number, z: number, trees: { x: number; z: number 
 }
 
 // Loudness of the ambience: only the rustling leaves (user 06.12.: the wind can stay out, the leaves are enough, and
-// 50 % quieter than the first test). Silent on the start screen and in the pause menu (only the music there).
+// 50 % quieter than the first test, then 20 % quieter again). Silent on the start screen and in the pause menu (only the music there).
 // wind = folio's wind strength 0.1..1, leaves = leavesLevel of the nearest tree. Levels TESTWERT.
 export function ambience(o: { started: boolean; paused: boolean; wind: number; leaves: number }): number {
   if (!o.started || o.paused) return 0;
-  return o.leaves * (0.125 + 0.225 * o.wind);
+  return o.leaves * (0.1 + 0.18 * o.wind);
 }

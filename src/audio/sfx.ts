@@ -7,16 +7,17 @@ import { pickVariant } from './sfxLogic';
 type Shot = 'pick_hit' | 'rock_crack' | 'stone_to_pile' | 'stone_pickup' | 'stone_place' | 'milestone' | 'step_grass' | 'step_dirt' | 'buy_coins';
 type Loop = 'leaves_rustle';
 
-// variants per sound (files <name>_01 …) and mix level, TESTWERT each
+// variants per sound (files <name>_01 …) and mix level, TESTWERT each (user 06.12.: pick fits; rock break and stone
+// onto the heap quieter, here halved; steps 20 % quieter)
 const SHOTS: Record<Shot, { variants: number; gain: number }> = {
   pick_hit: { variants: 5, gain: 0.7 },
-  rock_crack: { variants: 3, gain: 0.8 },
-  stone_to_pile: { variants: 4, gain: 0.5 },
+  rock_crack: { variants: 3, gain: 0.4 },
+  stone_to_pile: { variants: 4, gain: 0.25 },
   stone_pickup: { variants: 3, gain: 0.6 },
   stone_place: { variants: 4, gain: 0.7 },
   milestone: { variants: 1, gain: 0.6 },
-  step_grass: { variants: 6, gain: 0.25 },
-  step_dirt: { variants: 6, gain: 0.25 },
+  step_grass: { variants: 6, gain: 0.2 },
+  step_dirt: { variants: 6, gain: 0.2 },
   buy_coins: { variants: 2, gain: 0.6 },
 };
 // Loop length in seconds as convert_sfx.py printed it; the mp3 starts with the encoder delay (ffprobe start_time).
