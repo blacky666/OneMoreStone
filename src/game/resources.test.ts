@@ -1,0 +1,130 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { TUNING } from '../config';
+import { blockCenter, type Castle } from './blueprint';
+import { Resources, occupancy } from './resources';
+
+const castle = JSON.parse(readFileSync('public/castle.json', 'utf8')) as Castle;
+const free = () => false;
+const fresh = (building = 1): Resources => {
+  const r = new Resources(castle);
+  r.layout(building, free);
+  return r;
+};
+const rock = (r: Resources) => r.nodes.find((n) => n.kind === 'rock')!;
+const pile = (r: Resources, m: string) => r.piles.find((p) => p.material === m)!;
+
+test('two strikes of 1 damage finish a stone onto the stone pile', () => {
+  const r = fresh();
+  expect(r.hit(rock(r).id, 1, false)).toBeNull();
+  expect(r.hit(rock(r).id, 1, false)).toBe('stein');
+  expect(pile(r, 'stein').count).toBe(1);
+});
+
+test('a rock regrows 60 s after its 10th stone', () => {
+  const r = fresh();
+  const n = rock(r);
+  for (let i = 0; i < TUNING.rockStones; i++) r.hit(n.id, 2, false);
+  expect(n.regrow).toBe(60);
+  expect(r.hit(n.id, 2, false)).toBeNull();
+  r.update(59);
+  expect(n.regrow).toBeGreaterThan(0);
+  r.update(1);
+  expect(n.regrow).toBe(0);
+  expect(r.hit(n.id, 2, false)).toBe('stein');
+});
+
+test('take gives only whole pieces: logs weigh 2, 3 TE free -> 1 log', () => {
+  const r = fresh(2);
+  pile(r, 'holz').count = 5;
+  expect(r.take('holz', 3)).toBe(1);
+  expect(pile(r, 'holz').count).toBe(4);
+});
+
+test('pile holds 30 TE: 15 logs at most', () => {
+  const r = fresh(2);
+  expect(r.put('holz', 20)).toBe(15);
+  expect(r.pileRoom('holz')).toBe(0);
+});
+
+test('a full pile takes no more stones from the rock', () => {
+  const r = fresh();
+  pile(r, 'stein').count = 30;
+  expect(r.pileRoom('stein')).toBe(0);
+  expect(r.hit(rock(r).id, 2, false)).toBeNull();
+});
+
+test('saw turns 1 log into 3 planks', () => {
+  const r = fresh(2);
+  pile(r, 'holz').count = 1;
+  expect(r.saw()).toBe(true);
+  expect(pile(r, 'holz').count).toBe(0);
+  expect(pile(r, 'brett').count).toBe(3);
+  expect(r.saw()).toBe(false);
+});
+
+test('trees behind brush cannot be cut until the brush is gone', () => {
+  const r = fresh(2);
+  const tree = r.nodes.find((n) => n.kind === 'tree')!;
+  const brush = r.nodes.find((n) => n.kind === 'brush')!;
+  expect(r.hit(tree.id, 99, false)).toBeNull();
+  for (let i = 0; i < TUNING.brushHp; i++) r.hit(brush.id, 1, false);
+  expect(r.brushStanding()).toBe(false);
+  for (let i = 0; i < TUNING.treeHp - 1; i++) expect(r.hit(tree.id, 1, false)).toBeNull();
+  expect(r.hit(tree.id, 1, false)).toBe('holz');
+});
+
+test('no forest at building 1, forest and saw horse from building 2', () => {
+  expect(fresh(1).nodes.some((n) => n.kind === 'tree')).toBe(false);
+  const r = fresh(2);
+  expect(r.nodes.filter((n) => n.kind === 'tree')).toHaveLength(TUNING.treesPerSite);
+  expect(r.sawHorse).not.toBeNull();
+});
+
+test('layout keeps nodes, piles, workshop and saw horse 3 m from the blocks of every building up to the current one', () => {
+  for (let b = 1; b <= 13; b++) {
+    const occ = occupancy(castle, b, 3);
+    const r = new Resources(castle);
+    r.layout(b, occ);
+    const spots = [...r.nodes, ...r.piles, r.workshop, ...(r.sawHorse ? [r.sawHorse] : [])];
+    for (const s of spots) expect(occ(s.x, s.z), `building ${b} spot ${s.x.toFixed(1)},${s.z.toFixed(1)}`).toBe(false);
+  }
+});
+
+test('occupancy sees a block of the Feldsteinmauer', () => {
+  const c = blockCenter(castle.buildings[0].blocks[0]);
+  expect(occupancy(castle, 1, 3)(c.x, c.z)).toBe(true);
+  expect(occupancy(castle, 1, 3)(c.x + 40, c.z)).toBe(false);
+});
+
+test('the nodes lie about 15 m from the building', () => {
+  const r = fresh(1);
+  const f = castle.buildings[0].blocks.map(blockCenter);
+  const cx = f.reduce((s, p) => s + p.x, 0) / f.length;
+  const cz = f.reduce((s, p) => s + p.z, 0) / f.length;
+  const d = Math.hypot(rock(r).x - cx, rock(r).z - cz);
+  expect(d).toBeGreaterThan(10);
+  expect(d).toBeLessThan(25);
+});
+
+test('layout for the next building moves nodes and keeps pile contents', () => {
+  const r = fresh(1);
+  pile(r, 'stein').count = 7;
+  const before = rock(r).x + rock(r).z;
+  r.layout(2, free);
+  expect(rock(r).x + rock(r).z).not.toBeCloseTo(before);
+  expect(pile(r, 'stein').count).toBe(7);
+});
+
+test('double yield gives two stones per finish', () => {
+  const r = fresh();
+  r.hit(rock(r).id, 2, true);
+  expect(pile(r, 'stein').count).toBe(2);
+});
+
+test('json round trip', () => {
+  const r = fresh(2);
+  pile(r, 'brett').count = 4;
+  const d = Resources.decode(castle, JSON.parse(JSON.stringify(r.encode())));
+  expect(d.encode()).toEqual(r.encode());
+});

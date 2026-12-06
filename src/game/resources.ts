@@ -1,0 +1,225 @@
+// Mining sites and heaps (concept "Abbauorte", "Lieferkette"): rocks (pickaxe, from building 1), trees behind brush
+// (axe, from building 2), a heap per material beside them, the Bauhütte and, from building 2, the saw horse beside the
+// Holzfällerhütte. When a building is finished the sites wander to the next one (user 06.12.); heap contents move along.
+// Pure logic: no three.js, positions in metres on the ground.
+import { BLOCK, TUNING } from '../config';
+import { MATERIAL, blockCenter, type Castle, type MaterialId } from './blueprint';
+
+export type NodeKind = 'rock' | 'tree' | 'brush';
+
+export interface Node {
+  id: number;
+  kind: NodeKind;
+  x: number;
+  z: number;
+  hp: number; // damage left until the next piece
+  left: number; // pieces left until it regrows (brush: 1 while standing, 0 when cleared)
+  regrow: number; // s until it stands again, 0 = standing
+}
+
+export interface PileState {
+  material: MaterialId;
+  x: number;
+  z: number;
+  count: number; // pieces
+}
+
+export interface Spot {
+  x: number;
+  z: number;
+  yaw: number; // facing the building
+}
+
+export interface ResourcesJson {
+  building: number;
+  nodes: Node[];
+  piles: PileState[];
+  workshop: Spot;
+  sawHorse: Spot | null;
+}
+
+type Blocked = (x: number, z: number) => boolean;
+
+// Ground cells within `margin` metres of any block of buildings 1..upTo (2 m grid, exact enough for spacing sites).
+export function occupancy(castle: Castle, upTo: number, margin: number): Blocked {
+  const cell = 2;
+  const set = new Set<string>();
+  for (const plan of castle.buildings.slice(0, upTo)) {
+    for (const b of plan.blocks) {
+      const c = blockCenter(b);
+      const r = margin + (Math.max(b.s[0], b.s[2]) * BLOCK) / 2;
+      for (let x = Math.floor((c.x - r) / cell); x <= Math.floor((c.x + r) / cell); x++)
+        for (let z = Math.floor((c.z - r) / cell); z <= Math.floor((c.z + r) / cell); z++) set.add(`${x},${z}`);
+    }
+  }
+  return (x, z) => set.has(`${Math.floor(x / cell)},${Math.floor(z / cell)}`);
+}
+
+// Local layouts (metres, +z towards the building).
+const ROCKS = [[-3.2, 0], [0, -1.2], [3.2, 0]] as const;
+const TREES = [[-4, -2.5], [0, -2.5], [4, -2.5], [-4, -6.5], [0, -6.5], [4, -6.5]] as const;
+const CLUSTER_GAP = 6; // m between groups, TESTWERT
+
+export class Resources {
+  building = 1;
+  nodes: Node[] = [];
+  piles: PileState[] = [];
+  workshop: Spot = { x: 0, z: 0, yaw: 0 };
+  sawHorse: Spot | null = null;
+
+  constructor(readonly castle: Castle) {
+    for (const m of ['stein', 'holz', 'brett'] as MaterialId[]) this.piles.push({ material: m, x: 0, z: 0, count: 0 });
+  }
+
+  pile(m: MaterialId): PileState | undefined {
+    return this.piles.find((p) => p.material === m);
+  }
+
+  private centre(building: number): { x: number; z: number } {
+    const plan = this.castle.buildings[Math.min(building, this.castle.buildings.length) - 1];
+    let x = 0;
+    let z = 0;
+    for (const b of plan.blocks) {
+      const c = blockCenter(b);
+      x += c.x;
+      z += c.z;
+    }
+    return { x: x / plan.blocks.length, z: z / plan.blocks.length };
+  }
+
+  // Finds a free place for a group of points (local offsets, +z towards `from`) on rings around `from`.
+  private place(from: { x: number; z: number }, radius: number, offsets: readonly (readonly [number, number])[], blocked: Blocked, used: { x: number; z: number }[]): { pts: { x: number; z: number }[]; yaw: number } {
+    for (let r = radius; r < radius + 90; r += 3) {
+      for (let k = 0; k < 24; k++) {
+        const a = (k * Math.PI) / 12; // 0 = south of the building, then round
+        const cx = from.x + Math.sin(a) * r;
+        const cz = from.z + Math.cos(a) * r;
+        const yaw = Math.atan2(from.x - cx, from.z - cz); // local +z towards the building
+        const sin = Math.sin(yaw);
+        const cos = Math.cos(yaw);
+        const pts = offsets.map(([ox, oz]) => ({ x: cx + ox * cos + oz * sin, z: cz - ox * sin + oz * cos }));
+        if (pts.some((p) => blocked(p.x, p.z) || used.some((u) => Math.hypot(u.x - p.x, u.z - p.z) < CLUSTER_GAP))) continue;
+        used.push(...pts);
+        return { pts, yaw };
+      }
+    }
+    throw new Error('no free place for mining sites');
+  }
+
+  // Puts the sites around building `building` (the current one). `blocked` says where they must not stand.
+  layout(building: number, blocked: Blocked): void {
+    this.building = building;
+    const c = this.centre(building);
+    const used: { x: number; z: number }[] = [];
+    if (this.sawHorse) used.push(this.sawHorse, this.pile('brett')!);
+    if (building >= 2 && !this.sawHorse) {
+      // beside the Holzfällerhütte, stays there (concept: "Sägebock in der Holzfällerhütte")
+      const s = this.place(this.centre(2), 5, [[0, 0], [2, 0]], blocked, used);
+      this.sawHorse = { ...s.pts[0], yaw: s.yaw };
+      Object.assign(this.pile('brett')!, s.pts[1]);
+    }
+    const rocks = this.place(c, TUNING.siteDistance, [...ROCKS.slice(0, TUNING.rocksPerSite), [0, 3]], blocked, used);
+    const nodes: Node[] = rocks.pts.slice(0, -1).map((p, i) => ({ id: i, kind: 'rock', ...p, hp: TUNING.rockHp, left: TUNING.rockStones, regrow: 0 }));
+    Object.assign(this.pile('stein')!, rocks.pts.at(-1));
+    if (building >= 2) {
+      const wood = this.place(c, TUNING.siteDistance, [...TREES.slice(0, TUNING.treesPerSite), [0, 1.5], [0, 4.5]], blocked, used);
+      const trees = wood.pts.slice(0, TUNING.treesPerSite);
+      trees.forEach((p, i) => nodes.push({ id: 10 + i, kind: 'tree', ...p, hp: TUNING.treeHp, left: TUNING.treeLogs, regrow: 0 }));
+      const brushWasCleared = this.nodes.some((n) => n.kind === 'brush' && n.left === 0);
+      nodes.push({ id: 20, kind: 'brush', ...wood.pts[TUNING.treesPerSite], hp: brushWasCleared ? 0 : TUNING.brushHp, left: brushWasCleared ? 0 : 1, regrow: 0 });
+      Object.assign(this.pile('holz')!, wood.pts[TUNING.treesPerSite + 1]);
+    }
+    const ws = this.place(c, TUNING.siteDistance - 3, [[0, 0]], blocked, used);
+    this.workshop = { ...ws.pts[0], yaw: ws.yaw };
+    this.nodes = nodes;
+  }
+
+  brushStanding(): boolean {
+    return this.nodes.some((n) => n.kind === 'brush' && n.left > 0);
+  }
+
+  // Free room on the heap of m in whole pieces.
+  pileRoom(m: MaterialId): number {
+    const p = this.pile(m);
+    if (!p) return 0;
+    const w = MATERIAL[m].weight;
+    return Math.max(0, Math.floor((TUNING.pileCapacity - p.count * w) / w));
+  }
+
+  // One strike; returns the material when a piece was finished and laid on its heap (two with `double`, if room).
+  hit(id: number, damage: number, double: boolean): MaterialId | null {
+    const n = this.nodes.find((x) => x.id === id);
+    if (!n || n.regrow > 0 || n.left <= 0) return null;
+    if (n.kind === 'brush') {
+      n.hp -= damage;
+      if (n.hp <= 0) n.left = 0;
+      return null;
+    }
+    if (n.kind === 'tree' && this.brushStanding()) return null;
+    const m: MaterialId = n.kind === 'rock' ? 'stein' : 'holz';
+    if (this.pileRoom(m) <= 0) return null;
+    n.hp -= damage;
+    if (n.hp > 0) return null;
+    n.hp = n.kind === 'rock' ? TUNING.rockHp : TUNING.treeHp;
+    n.left--;
+    if (n.left <= 0) n.regrow = n.kind === 'rock' ? TUNING.rockRegrow : TUNING.treeRegrow;
+    this.pile(m)!.count += Math.min(double ? 2 : 1, this.pileRoom(m));
+    return m;
+  }
+
+  update(dt: number): void {
+    for (const n of this.nodes) {
+      if (n.regrow <= 0) continue;
+      n.regrow = Math.max(0, n.regrow - dt);
+      if (n.regrow === 0) n.left = n.kind === 'rock' ? TUNING.rockStones : TUNING.treeLogs;
+    }
+  }
+
+  // Takes whole pieces that fit into `freeTE` carry units.
+  take(m: MaterialId, freeTE: number): number {
+    const p = this.pile(m);
+    if (!p) return 0;
+    const n = Math.max(0, Math.min(p.count, Math.floor(freeTE / MATERIAL[m].weight)));
+    p.count -= n;
+    return n;
+  }
+
+  // Lays pieces back; returns how many the heap took.
+  put(m: MaterialId, n: number): number {
+    const k = Math.max(0, Math.min(n, this.pileRoom(m)));
+    if (k > 0) this.pile(m)!.count += k;
+    return k;
+  }
+
+  // Saw horse: one log from the wood heap becomes planks on the plank heap.
+  saw(): boolean {
+    const logs = this.pile('holz');
+    if (!this.sawHorse || !logs || logs.count < 1 || this.pileRoom('brett') < TUNING.sawPlanks) return false;
+    logs.count--;
+    this.pile('brett')!.count += TUNING.sawPlanks;
+    return true;
+  }
+
+  encode(): ResourcesJson {
+    return {
+      building: this.building,
+      nodes: this.nodes.map((n) => ({ ...n })),
+      piles: this.piles.map((p) => ({ ...p })),
+      workshop: { ...this.workshop },
+      sawHorse: this.sawHorse ? { ...this.sawHorse } : null,
+    };
+  }
+
+  static decode(castle: Castle, j: ResourcesJson): Resources {
+    const r = new Resources(castle);
+    r.building = j.building;
+    r.nodes = j.nodes.map((n) => ({ ...n }));
+    for (const p of j.piles) {
+      const own = r.pile(p.material);
+      if (own) Object.assign(own, p);
+    }
+    r.workshop = { ...j.workshop };
+    r.sawHorse = j.sawHorse ? { ...j.sawHorse } : null;
+    return r;
+  }
+}

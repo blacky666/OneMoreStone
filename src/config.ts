@@ -30,6 +30,20 @@ export const TUNING = {
   toolCost: { pick: [41, 82], axe: [134, 267] },
   placeWindow: 6, // per material, this many next free blocks of the active section glow and can be set; TESTWERT (own choice)
   lastBuilding: 2, // stage 1 can build up to here; the next building is shown but locked
+  // Mining sites (concept "Abbauorte"); they wander to each new building.
+  rockHp: 2, // damage per stone ("1,0 s pro Stein (2 Schläge)"), TESTWERT (Konzept rev 171)
+  rockStones: 10, // stones per rock before it regrows, TESTWERT (own choice, not in the concept)
+  rockRegrow: 60, // s, TESTWERT (Konzept rev 171)
+  rocksPerSite: 3, // TESTWERT (own choice)
+  treeHp: 3, // damage per log ("1,6 s pro Balken" at a 0.6 s swing), TESTWERT (Konzept rev 171, rounded)
+  treeLogs: 2, // logs per tree before it regrows, TESTWERT (own choice)
+  treeRegrow: 180, // s, TESTWERT (Konzept rev 171)
+  treesPerSite: 6, // TESTWERT (own choice)
+  brushHp: 3, // axe strikes to clear the brush in front of the wood, TESTWERT (own choice)
+  pileCapacity: 30, // carry units per heap, TESTWERT (Konzept rev 171)
+  siteDistance: 15, // m from the building to its mining sites, TESTWERT (Konzept rev 171)
+  sawTime: 1.5, // s for 1 log -> 3 planks at the saw horse (player), TESTWERT (Konzept rev 171)
+  sawPlanks: 3, // TESTWERT (Konzept rev 171)
 } as const;
 
 // The six stats (concept table "Die sechs Werte"): price of level n = baseCost * rate^n. TESTWERT (Konzept rev 171).
