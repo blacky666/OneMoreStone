@@ -20,6 +20,7 @@ export const TUNING = {
   playerRadius: 0.35, // m
   autosave: 60, // s, TESTWERT
   workshopReach: 3.2, // m from the shed centre where E opens the shop, TESTWERT
+  requestTimeout: 2, // s a guest waits for the host's answer to take/put/place/saw, TESTWERT (own choice)
   workshopHalf: 2.9, // m, half extent of the Bauhütte incl. the stones beside it (measured: WORKSHOP_COLLIDERS 2.45 + 0.45)
   // ---- concept "Stein für Stein" (Konzept rev 171) ----
   strikeBase: 1, // damage per strike at level 0 ("+1 Schaden pro Schlag" per level), TESTWERT (Konzept rev 171)

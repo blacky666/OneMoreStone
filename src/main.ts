@@ -5,6 +5,7 @@ import { MATERIAL, footprint, loadCastle, type MaterialId } from './game/bluepri
 import { Construction, type PlaceEvent } from './game/construction';
 import { decodeState, encodeState, freshResources, siteBlocked } from './game/gameState';
 import { Resources } from './game/resources';
+import { Pending, sawKeepsGoing } from './game/hands';
 import { Team, goldForBlock, toolTierOpen, type StatTrack, type ToolId } from './game/team';
 import { CastleSite } from './world/castleSite';
 import { ResourceView } from './world/resourceView';
@@ -257,6 +258,7 @@ async function main(): Promise<void> {
   let miningNode: number | null = null; // the node the current swing will hit
   let sawTimer = -1; // s left at the saw horse, -1 = not sawing
   let buyPending = false; // guest: something was requested from the host
+  const request = new Pending(TUNING.requestTimeout); // guest: one take/put/place/saw at a time
   let worldDirty = false; // host: mining sites or heaps changed since the last 'world' message
   const weightOf = (m: MaterialId | null): number => (m ? MATERIAL[m].weight || 1 : 1);
   const carryCap = (): number => team.stat('carry');
@@ -387,11 +389,14 @@ async function main(): Promise<void> {
   };
 
   net.on('place', (d, from) => {
-    if (net.isHost) hostPlace(d.i, d.m, from);
+    if (net.isHost && !hostPlace(d.i, d.m, from)) net.send('given', { m: d.m, n: 0 }, from); // refused: free the guest
   });
   net.on('placed', (d) => {
     if (net.isHost) return;
-    if (d.by === net.selfId) setHands(carryM, carried - 1);
+    if (d.by === net.selfId) {
+      request.done();
+      setHands(carryM, carried - 1);
+    }
     if (construction.building === d.b) construction.place(d.i);
     showPlaced(d.b, d.i, d.by);
     castleSite.update();
@@ -427,30 +432,28 @@ async function main(): Promise<void> {
   net.on('take', (d, from) => {
     if (!net.isHost) return;
     const n = resources.take(d.m, d.free);
-    if (n > 0) {
-      net.send('given', { m: d.m, n }, from);
-      worldDirty = true;
-    }
+    net.send('given', { m: d.m, n }, from);
+    if (n > 0) worldDirty = true;
   });
   net.on('put', (d, from) => {
     if (!net.isHost) return;
     const n = resources.put(d.m, d.n);
-    if (n > 0) {
-      net.send('given', { m: d.m, n: -n }, from);
-      worldDirty = true;
-    }
+    net.send('given', { m: d.m, n: -n }, from);
+    if (n > 0) worldDirty = true;
   });
   net.on('given', (d) => {
     if (net.isHost) return;
+    request.done();
+    if (d.n === 0) return; // refused (heap empty or full, block taken)
+    if (d.n < 0 && carryM !== d.m) return;
     setHands(d.m, (carryM === d.m ? carried : 0) + d.n);
     sfx.play('stone_pickup');
   });
   net.on('saw', (_d, from) => {
     if (!net.isHost) return;
-    if (resources.saw()) {
-      net.send('given', { m: 'holz', n: -1 }, from);
-      worldDirty = true;
-    }
+    const ok = resources.saw();
+    net.send('given', { m: 'holz', n: ok ? -1 : 0 }, from);
+    if (ok) worldDirty = true;
   });
   net.on('buy', (d) => {
     if (!net.isHost) return;
@@ -688,7 +691,7 @@ async function main(): Promise<void> {
           worldDirty = true;
           sfx.play('stone_pickup');
         }
-      } else net.send('put', { m, n: carried });
+      } else if (request.start()) net.send('put', { m, n: carried });
       return true;
     }
     if (p.count === 0 || (carried > 0 && carryM !== m)) return false;
@@ -699,7 +702,7 @@ async function main(): Promise<void> {
         worldDirty = true;
         sfx.play('stone_pickup');
       }
-    } else net.send('take', { m, free: freeTE() });
+    } else if (request.start()) net.send('take', { m, free: freeTE() });
     return true;
   };
   window.addEventListener('keydown', (e) => {
@@ -1054,6 +1057,7 @@ async function main(): Promise<void> {
       f.root.updateMatrixWorld(true);
     }
     resources.update(dt);
+    request.update(realDt);
     resourceView.sync(resources);
     resourceView.update(dt);
     if (net.isHost && worldDirty) {
@@ -1100,18 +1104,25 @@ async function main(): Promise<void> {
     const node = carried === 0 && heldLantern < 0 && player.feet.y < 0.3 ? resourceView.nodeAt(player.feet.x, player.feet.z, TUNING.reach) : null;
     const pile = pileNear();
     const nearLocked = construction.locked() && b <= castle.buildings.length && centreOf(b).distanceTo(player.feet.clone().setY(0)) < 9;
+    // leaving the saw horse or changing hands cancels sawing (review fix)
+    if (sawTimer >= 0 && !sawKeepsGoing({ carryM, carried, atSaw: resourceView.sawAt(player.feet.x, player.feet.z, 1.2) })) sawTimer = -1;
     if (sawTimer >= 0) {
       hint = 'Sägen …';
       sawTimer -= dt;
       if (sawTimer < 0) {
+        let ok = false;
         if (net.isHost) {
-          if (resources.saw()) {
+          ok = resources.saw();
+          if (ok) {
             setHands('holz', carried - 1);
             worldDirty = true;
             sfx.play('stone_to_pile');
           } else showToast('Der Bretterhaufen ist voll');
-        } else net.send('saw', {});
-        if (carryM === 'holz' && carried > 1) sawTimer = TUNING.sawTime; // the next log
+        } else if (request.start()) {
+          net.send('saw', {});
+          ok = carried > 1; // the guest's hands drop when the host answers
+        }
+        if (ok && carryM === 'holz' && carried > (net.isHost ? 0 : 1)) sawTimer = TUNING.sawTime; // the next log
       }
     } else if (target >= 0) {
       hint = `Halten: ${MATERIAL[carryM!].name} setzen`;
@@ -1128,7 +1139,7 @@ async function main(): Promise<void> {
           if (net.isHost) {
             const m = carryM!;
             if (hostPlace(target, m, net.selfId)) setHands(m, carried - 1);
-          } else {
+          } else if (request.start()) {
             net.send('place', { i: target, m: carryM! });
           }
         }
