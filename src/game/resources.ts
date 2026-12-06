@@ -57,7 +57,7 @@ export function occupancy(castle: Castle, upTo: number, margin: number): Blocked
 
 // Local layouts (metres, +z towards the building).
 const ROCKS = [[-3.2, 0], [0, -1.2], [3.2, 0]] as const;
-const TREES = [[-4, -2.5], [0, -2.5], [4, -2.5], [-4, -6.5], [0, -6.5], [4, -6.5]] as const;
+const TREES = [[-6, -2.5], [-2, -2.5], [2, -2.5], [6, -2.5], [-6, -6.5], [-2, -6.5], [2, -6.5], [6, -6.5]] as const;
 const CLUSTER_GAP = 6; // m between groups, TESTWERT
 
 export class Resources {

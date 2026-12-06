@@ -47,8 +47,8 @@ export type CarryKind = 'stone' | 'log' | 'plank' | 'other';
 export const MATERIAL: Record<MaterialId, { name: string; weight: number; kind: CarryKind }> = {
   stein: { name: 'Bruchstein', weight: 1, kind: 'stone' },
   stein_d: { name: 'Bruchstein', weight: 1, kind: 'stone' },
-  holz: { name: 'Holz', weight: 2, kind: 'log' },
-  balken: { name: 'Balken', weight: 2, kind: 'log' },
+  holz: { name: 'Holz', weight: 1.5, kind: 'log' }, // Konzept rev 203: 2 logs fit the start hands (3 TE)
+  balken: { name: 'Balken', weight: 1.5, kind: 'log' },
   brett: { name: 'Bretter', weight: 1, kind: 'plank' },
   lehm: { name: 'Lehm', weight: 1, kind: 'other' },
   feuer: { name: 'Glut', weight: 0, kind: 'other' },

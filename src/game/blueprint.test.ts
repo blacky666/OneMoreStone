@@ -10,9 +10,9 @@ const raw = readFileSync('public/castle.json', 'utf8');
 const castle = JSON.parse(raw) as Castle;
 
 describe('castle.json', () => {
-  test('castle has 13 buildings, 20016 blocks, 81 sections', () => {
+  test('castle has 13 buildings, 19996 blocks, 81 sections (Konzept rev 203)', () => {
     expect(castle.buildings).toHaveLength(13);
-    expect(castle.buildings.reduce((n, b) => n + b.blocks.length, 0)).toBe(20016);
+    expect(castle.buildings.reduce((n, b) => n + b.blocks.length, 0)).toBe(19996);
     expect(castle.buildings.reduce((n, b) => n + b.sections.length, 0)).toBe(81);
   });
 

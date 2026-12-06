@@ -22,3 +22,8 @@ test('only the unbuilt blocks of the current building show an outline', () => {
   expect(ghostVisible(3, 2, false)).toBe(false);
   expect(ghostVisible(1, 2, false)).toBe(false);
 });
+
+test('a roof block 3.9 m up in the middle of a building is reachable from inside (concept: every building is walkable)', () => {
+  const plan = { ...castle.buildings[1], blocks: [...castle.buildings[1].blocks.slice(0, 20), { m: 'balken' as const, p: [-30, 5.82, 12] as [number, number, number], s: [6.2, 0.36, 0.42] as [number, number, number], r: [0, 0, 0] as [number, number, number], c: '#888' }] };
+  expect(reachable(plan, []).at(-1)).toBe(true);
+});

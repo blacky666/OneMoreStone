@@ -1,5 +1,3 @@
-// Copied unchanged from the artifact "Stein für Stein – Baupläne" (claude.ai, slug d6243c1c-1b67-41f8-a6c9-7f29d3d67a74,
-// version 1796560722-d041): the <script> body up to generateBlueprints()'s end. Do not edit; re-copy on a new version.
 // ---- Baukasten (style.js) ----
 // Stein für Stein – Bauteile im Stil der Vorlage (handgemachter Low-Poly-Look)
 // Jedes Bauteil: { m, p:[x,y,z], s:[sx,sy,sz], r:[rx,ry,rz] (Euler, Reihenfolge YXZ), sec }
@@ -372,12 +370,12 @@ function feldsteinmauer(K) {
 // ---------- 2 Holzfällerhütte (Blockhaus) ----------
 function huette(K) {
   const [cx, cz] = L.huette, x0 = cx - 2.5, x1 = cx + 2.5, z0 = cz - 2, z1 = cz + 2;
-  K.section(0); K.rectWalls({ x0, z0, x1, z1, courses: 1, h: 0.5, depth: 0.8, minL: 0.85, maxL: 1.25, y0: 0 });
+  K.section(0); K.rectWalls({ x0, z0, x1, z1, courses: 1, h: 0.5, depth: 0.8, minL: 0.85, maxL: 1.25, y0: 0, open: { S: [{ u0: 1.9, u1: 3.1, y0: 0, y1: 1 }] } });
   K.section(1);
-  const door = [{ u0: 1.9, u1: 3.1, y0: 0, y1: 2.6 }];
-  K.logWall(x0, z1, x1, z1, 0.5, 6, 0.42, door); K.logWall(x1, z1, x1, z0, 0.5, 6, 0.42);
-  K.logWall(x1, z0, x0, z0, 0.5, 6, 0.42); K.logWall(x0, z0, x0, z1, 0.5, 6, 0.42);
-  K.section(2); K.roof({ cx, cz, w: 4, l: 5, eaveY: 3.05, pitch: 0.66, over: 0.6, overL: 0.5, axis: 'x', gm: 'holz', bw0: 1.3, bw1: 1.9, rowL: 1.05 });
+  const door = [{ u0: 1.9, u1: 3.1, y0: 0, y1: 3.4 }];
+  K.logWall(x0, z1, x1, z1, 0.5, 8, 0.42, door); K.logWall(x1, z1, x1, z0, 0.5, 8, 0.42);
+  K.logWall(x1, z0, x0, z0, 0.5, 8, 0.42); K.logWall(x0, z0, x0, z1, 0.5, 8, 0.42);
+  K.section(2); K.roof({ cx, cz, w: 4, l: 5, eaveY: 3.95, pitch: 0.66, over: 0.6, overL: 0.5, axis: 'x', gm: 'holz', bw0: 1.3, bw1: 1.9, rowL: 1.05 });
 }
 // ---------- 3 Brunnen ----------
 function brunnen(K) {
@@ -476,7 +474,7 @@ function schmiede(K) {
   K.stack(x0 + 1.0, z0 + 0.4, 0, 18, 1.8, 'stein'); K.stack(x0 + 1.0, z0 + 0.4, 18 * 0.62, 1, 2.1, 'stein', 0.5);
   K.section(2);
   const win = { u0: 3.0, u1: 4.3, y0: 1.6, y1: 3.0 };
-  K.rectWalls({ x0, z0, x1, z1, courses: C, h: H, skip: ['S'], minL: 0.7, maxL: 1.3, open: { W: [win], E: [{ u0: 4.3, u1: 5.5, y0: 0, y1: 2.8 }] } });
+  K.rectWalls({ x0, z0, x1, z1, courses: C, h: H, skip: ['S'], minL: 0.7, maxL: 1.3, open: { W: [win], E: [{ u0: 4.3, u1: 5.5, y0: 0, y1: 3.0 }] } });
   const wz = z1 - 3.65;
   K.put('holz', [x0 - 0.05, 1.52, wz], [1.05, 0.2, 1.55]); K.put('holz', [x0 - 0.05, 3.08, wz], [1.05, 0.2, 1.55]);
   for (const s of [-1, 1]) K.put('holz', [x0 - 0.05, 2.3, wz + s * 0.7], [1.05, 1.6, 0.2]);
@@ -526,7 +524,7 @@ function kapelle(K) {
   K.roundWall({ cx: x1, cz, r: 3.2, y0: -0.05, courses: 1, h: 0.45, depth: 1.2, minL: 1.0, maxL: 1.4, m: 'stein_d', openings: [{ a0: Math.PI / 2 + 0.2, a1: 3 * Math.PI / 2 - 0.2, y0: -1, y1: 9 }] });
   K.planks(x0 + 0.5, z0 + 0.5, x1 - 0.5, z1 - 0.5, 0.45, false, 'brett');
   K.section(1);
-  K.rectWalls({ x0, z0, x1, z1, courses: C, h: H, y0: 0.4, minL: 0.85, maxL: 1.4, m: 'quader', skip: ['E'], open: { S: [...wins, { u0: 0.9, u1: 2.1, y0: 0, y1: 3.2 }], N: wins } });
+  K.rectWalls({ x0, z0, x1, z1, courses: C, h: H, y0: 0.4, minL: 0.85, maxL: 1.4, m: 'quader', skip: ['E'], open: { S: [...wins, { u0: 0.9, u1: 2.1, y0: 0, y1: 3.6 }], N: wins } });
   for (const s of [-1, 1]) for (const u of [2.2, 6.2, 10.2, 13.2]) K.stack(x0 + u, cz + s * (4 + 0.55), 0, 6, 0.75, 'quader', 0.66);
   archOver(K, x0 + 1.5, z1, 3.4, 0.6, 0, 7, 'quader');
   K.roof({ cx, cz, w: 8, l: 14, eaveY: 0.4 + C * H, pitch: 0.72, over: 0.8, overL: 0.6, axis: 'x', m: 'ziegel', gm: 'quader' });
@@ -535,7 +533,7 @@ function kapelle(K) {
   K.coneRoof({ cx: x1, cz, r: 3.4, y0: 0.4 + 9 * H, height: 2.6, m: 'ziegel', over: 0.4 });
   K.section(3);
   const tx = x0 - 2.5;
-  K.rectWalls({ x0: tx - 2.5, z0: cz - 2.5, x1: tx + 2.5, z1: cz + 2.5, courses: 23, h: H, y0: 0, minL: 0.9, maxL: 1.4, m: 'quader', open: { S: [{ u0: 1.9, u1: 3.1, y0: 0, y1: 2.6 }, { u0: 1.8, u1: 3.2, y0: 12.9, y1: 14.6 }], N: [{ u0: 1.8, u1: 3.2, y0: 12.9, y1: 14.6 }], W: [{ u0: 1.8, u1: 3.2, y0: 12.9, y1: 14.6 }], E: [{ u0: 1.8, u1: 3.2, y0: 12.9, y1: 14.6 }] } });
+  K.rectWalls({ x0: tx - 2.5, z0: cz - 2.5, x1: tx + 2.5, z1: cz + 2.5, courses: 23, h: H, y0: 0, minL: 0.9, maxL: 1.4, m: 'quader', open: { S: [{ u0: 1.9, u1: 3.1, y0: 0, y1: 3.0 }, { u0: 1.8, u1: 3.2, y0: 12.9, y1: 14.6 }], N: [{ u0: 1.8, u1: 3.2, y0: 12.9, y1: 14.6 }], W: [{ u0: 1.8, u1: 3.2, y0: 12.9, y1: 14.6 }], E: [{ u0: 1.8, u1: 3.2, y0: 12.9, y1: 14.6 }] } });
   K.rectWalls({ x0: tx - 2.65, z0: cz - 2.65, x1: tx + 2.65, z1: cz + 2.65, courses: 1, h: 0.5, depth: 1.0, y0: 16.1, minL: 0.9, maxL: 1.3, m: 'quader' });
   pyramidRoof(K, tx, cz, 2.5, 16.6, 4.2, 'ziegel', 0.5);
   K.section(4);
@@ -562,7 +560,7 @@ function torhaus(K) {
   for (const zz of [z0, z1]) archOver(K, ox, zz, 5.6, 2.0, 0, 9, 'quader', 1.25);
   lowSide(6, 8 * H);
   for (const s of [-1, 1]) K.wall({ x0: ox + s * 2.4, z0: z0 + 1.3, x1: ox + s * 2.4, z1: z1 - 1.3, courses: 6, h: H, y0: 8 * H, depth: 0.9, m: 'stein' });
-  for (const s of [-1, 1]) { const t = tw(s); K.roundWall({ cx: t.cx, cz: t.cz, r: 3.0, y0: 10 * H, courses: 11, h: H, depth: 1.0, minL: 0.9, maxL: 1.3, m: 'quader', openings: [{ a0: t.ang - 0.34, a1: t.ang + 0.34, y0: yt, y1: yt + 2.3 }] }); }
+  for (const s of [-1, 1]) { const t = tw(s); K.roundWall({ cx: t.cx, cz: t.cz, r: 3.0, y0: 10 * H, courses: 11, h: H, depth: 1.0, minL: 0.9, maxL: 1.3, m: 'quader', openings: [{ a0: t.ang - 0.34, a1: t.ang + 0.34, y0: yt, y1: yt + 3.0 }] }); }
   K.section(2);
   for (let i = -3; i <= 3; i++) K.put('eisen', [ox + i * 0.62, 3.2, z1 + 0.4], [0.12, 4.0, 0.12]);
   for (const y of [1.6, 3.0, 4.4]) K.put('eisen', [ox, y, z1 + 0.4], [4.0, 0.12, 0.12]);
@@ -599,7 +597,7 @@ function bergfried(K) {
   K.section(2); K.planks(x0 + 1.6, z0 + 1.6, x1 - 1.6, z1 - 1.6, y, true, 'brett'); ring2(y, 6, { E: [{ u0: 5, u1: 6, y0: y + 1, y1: y + 2.4 }] }); y += 6 * H;
   const ladderUp = (ya, yb, k) => K.ladder(x0 + 2.4 + (k % 2) * 6, z0 + 2.4, ya + 0.1, yb + 0.2, 0, 0.75);
   ladderUp(y - 6 * H, y, 0);
-  const door = { u0: 4.8, u1: 6.2, y0: y, y1: y + 2.6 };
+  const door = { u0: 4.8, u1: 6.2, y0: y, y1: y + 3.0 };
   K.section(3); ring2(y, 5, { E: [door] }); archOver(K, x1, cz, y + 2.55, 0.65, Math.PI / 2, 7, 'grossquader');
   K.put('stein_d', [x1 - 0.2, y + 1.1, cz], [0.4, 2.1, 1.25]);
   K.planks(x1 + 0.5, cz - 1.6, x1 + 2.3, cz + 1.6, y - 0.1, true, 'brett'); K.railing([[x1 + 0.5, cz - 1.6], [x1 + 2.3, cz - 1.6]], y); K.railing([[x1 + 0.5, cz + 1.6], [x1 + 2.3, cz + 1.6]], y);
@@ -648,7 +646,7 @@ function ringmauer(K) {
   let sec = 4;
   for (const [key, [tx, tz]] of Object.entries(L.towers)) {
     K.section(sec++);
-    const openings = towerDirs[key].map(a => ({ a0: a - 0.32, a1: a + 0.32, y0: top, y1: top + 2.3 }));
+    const openings = towerDirs[key].map(a => ({ a0: a - 0.32, a1: a + 0.32, y0: top, y1: top + 3.0 }));
     K.roundWall({ cx: tx, cz: tz, r: R, y0: 0, courses: tC, h: tH, depth: 1.2, minL: 1.2, maxL: 1.6, m: 'stein', openings });
     K.planks(tx - 2.6, tz - 2.6, tx + 2.6, tz + 2.6, top + 0.02, true, 'brett');
     K.planks(tx - 2.6, tz - 2.6, tx + 2.6, tz + 2.6, tTop - 0.05, false, 'brett');
@@ -744,24 +742,24 @@ function grosseBurg(K, yHoch) {
   const H = 0.7, wins = (yy) => [3, 7, 11, 15, 19, 23].map(u => ({ u0: u, u1: u + 1.1, y0: yy + 1.3, y1: yy + 3.1 }));
   const two = (y0, cn, open) => { K.rectWalls({ x0, z0, x1, z1, courses: cn, h: H, y0, depth: 1.0, minL: 1.0, maxL: 1.5, m: 'grossquader', open });
     K.rectWalls({ x0: x0 + 1.05, z0: z0 + 1.05, x1: x1 - 1.05, z1: z1 - 1.05, courses: cn, h: H, y0, depth: 0.9, minL: 1.0, maxL: 1.5, m: 'stein', open: Object.fromEntries(Object.entries(open).map(([k, v]) => [k, v.map(o => ({ ...o, u0: o.u0 - 1.05, u1: o.u1 - 1.05 }))])) }); };
-  K.section(2); two(0.5, 8, { S: [...wins(0.5).filter((w, i) => i !== 3), { u0: 15, u1: 17, y0: 0, y1: 3.2 }], N: wins(0.5) });
+  K.section(2); two(0.5, 8, { S: [...wins(0.5).filter((w, i) => i !== 3), { u0: 15, u1: 17, y0: 0, y1: 3.6 }], N: wins(0.5) });
   archOver(K, px + 2, z1, 3.4, 1.0, 0, 7, 'grossquader');
   const yR = 0.5 + 8 * H;
-  K.section(3); K.planks(x0 + 1.6, z0 + 1.6, x1 - 1.6, z1 - 1.6, yR, false, 'brett'); two(yR, 8, { S: wins(yR), N: wins(yR), W: [{ u0: 6.3, u1: 7.7, y0: yR, y1: yR + 2.6 }] });
+  K.section(3); K.planks(x0 + 1.6, z0 + 1.6, x1 - 1.6, z1 - 1.6, yR, false, 'brett'); two(yR, 8, { S: wins(yR), N: wins(yR), W: [{ u0: 6.3, u1: 7.7, y0: yR, y1: yR + 3.0 }] });
   for (let k = 0; k < 13; k++) K.put('holz', [x0 + 2.2 + k * 0.5, 0.5 + (k + 1) * (yR - 0.5) / 13 - 0.1, z0 + 2.4], [0.5, 0.2, 1.3]);  // Innentreppe zum Rittersaal
   for (const w of wins(yR)) for (const zz of [z0, z1]) for (let k = 0; k < 2; k++) K.put('glas', [x0 + (w.u0 + w.u1) / 2, w.y0 + 0.45 + k * 0.9, zz], [1.0, 0.85, 0.25], [0, 0, 0], { c: K.pick(['#3f7fd0', '#d94a3a', '#e8b93a', '#3fae6a']), bevel: 0.03 });
   const yT = yR + 8 * H;
   // Küche
   K.section(4);
   const kx = x1 + 7, kz = pz;
-  K.rectWalls({ x0: kx - 3, z0: kz - 3, x1: kx + 3, z1: kz + 3, courses: 7, h: H, minL: 0.8, maxL: 1.2, open: { S: [{ u0: 2.4, u1: 3.6, y0: 0, y1: 2.6 }], E: [{ u0: 2.5, u1: 3.5, y0: 1.8, y1: 3.0 }] } });
+  K.rectWalls({ x0: kx - 3, z0: kz - 3, x1: kx + 3, z1: kz + 3, courses: 7, h: H, minL: 0.8, maxL: 1.2, open: { S: [{ u0: 2.4, u1: 3.6, y0: 0, y1: 3.0 }], E: [{ u0: 2.5, u1: 3.5, y0: 1.8, y1: 3.0 }] } });
   K.roof({ cx: kx, cz: kz, w: 6, l: 6, eaveY: 7 * H, pitch: 0.65, over: 0.6, overL: 0.5, axis: 'z', m: 'brett', gm: 'holz' });
   K.stack(kx - 2.2, kz - 2.2, 0, 13, 1.4, 'ziegel', 0.62);
   // Stallungen
   K.section(5);
   const [hx, hz] = L.huette, sx0 = hx - 6, sx1 = hx + 6, sz0 = hz + 4, sz1 = hz + 9;
   K.rectWalls({ x0: sx0, z0: sz0, x1: sx1, z1: sz1, courses: 1, h: 0.5, depth: 0.8, minL: 1.0, maxL: 1.4, skip: ['E'] });
-  K.logWall(sx0, sz1, sx1, sz1, 0.5, 7, 0.42); K.logWall(sx0, sz0, sx0, sz1, 0.5, 7, 0.42); K.logWall(sx1, sz1, sx1, sz0 + 0.6, 0.5, 7, 0.42, [{ u0: 1.0, u1: 3.4, y0: 0, y1: 2.6 }]);
+  K.logWall(sx0, sz1, sx1, sz1, 0.5, 7, 0.42); K.logWall(sx0, sz0, sx0, sz1, 0.5, 7, 0.42); K.logWall(sx1, sz1, sx1, sz0 + 0.6, 0.5, 7, 0.42, [{ u0: 1.0, u1: 3.4, y0: 0, y1: 3.0 }]);
   for (let x = sx0 + 2; x < sx1; x += 2) K.post(x, sz0, 0, 3.4, 0.32);
   K.roof({ cx: hx, cz: (sz0 + sz1) / 2, w: 5, l: 12, eaveY: 3.45, pitch: 0.62, over: 0.6, overL: 0.5, axis: 'x', m: 'schiefer', gm: 'holz' });
   for (let i = 0; i < 6; i++) K.put('holz', [sx0 + 1.5 + i * 1.6, 0.45, sz0 + 2.5], [1.2, 0.9, 1.0], [0, K.rand(-.2, .2), 0], { c: '#e1c46a', bevel: 0.2 });

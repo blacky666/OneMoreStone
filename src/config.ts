@@ -27,21 +27,19 @@ export const TUNING = {
   toolSpeed: 1.5, // each tool tier speeds up mining by this factor, TESTWERT (Konzept rev 171)
   placeMin: 0.2, // s, lower limit of the place time, TESTWERT (Konzept rev 171)
   moveCap: 2, // Lauftempo upgrades at most double the speed (+100 %), TESTWERT (Konzept rev 171)
-  // Tool tier prices are not in the concept. TESTWERT: Verstärkt ≈ half, Meisterlich ≈ all the gold the material's
-  // building pays without bonuses (Feldsteinmauer 82, Holzfällerhütte 267).
-  toolCost: { pick: [41, 82], axe: [134, 267] },
-  placeWindow: 6, // per material, this many next free blocks of the active section glow and can be set; TESTWERT (own choice)
+  toolCost: [40, 200], // Verstärkt / Meisterlich = this times the Baulohn of the building the tool comes with, TESTWERT (Konzept rev 203)
+  placeWindow: 6, // per material, this many next free blocks of the active section glow and can be set; TESTWERT (Konzept rev 203)
   lastBuilding: 2, // stage 1 can build up to here; the next building is shown but locked
   // Mining sites (concept "Abbauorte"); they wander to each new building.
   rockHp: 2, // damage per stone ("1,0 s pro Stein (2 Schläge)"), TESTWERT (Konzept rev 171)
-  rockStones: 10, // stones per rock before it regrows, TESTWERT (own choice, not in the concept)
+  rockStones: 10, // stones per rock before it regrows, TESTWERT (Konzept rev 203)
   rockRegrow: 60, // s, TESTWERT (Konzept rev 171)
-  rocksPerSite: 3, // TESTWERT (own choice)
+  rocksPerSite: 3, // TESTWERT (Konzept rev 203)
   treeHp: 3, // damage per log ("1,6 s pro Balken" at a 0.6 s swing), TESTWERT (Konzept rev 171, rounded)
-  treeLogs: 2, // logs per tree before it regrows, TESTWERT (own choice)
-  treeRegrow: 180, // s, TESTWERT (Konzept rev 171)
-  treesPerSite: 6, // TESTWERT (own choice)
-  brushHp: 3, // axe strikes to clear the brush in front of the wood, TESTWERT (own choice)
+  treeLogs: 3, // logs per tree before it regrows, TESTWERT (Konzept rev 203)
+  treeRegrow: 90, // s, TESTWERT (Konzept rev 203)
+  treesPerSite: 8, // TESTWERT (Konzept rev 203)
+  brushHp: 3, // axe strikes to clear the brush in front of the wood, TESTWERT (Konzept rev 203)
   pileCapacity: 30, // carry units per heap, TESTWERT (Konzept rev 171)
   siteDistance: 15, // m from the building to its mining sites, TESTWERT (Konzept rev 171)
   sawTime: 1.5, // s for 1 log -> 3 planks at the saw horse (player), TESTWERT (Konzept rev 171)
@@ -51,7 +49,9 @@ export const TUNING = {
   ladders: {} as Record<number, { x: number; z: number; yaw: number; top: number }[]>,
   fenceMargin: 0.6, // m around the footprint of the current building, TESTWERT (own choice)
   fenceStep: 2, // m between the posts, TESTWERT (own choice)
-  luckGold: 5, // a gem (Glück) pays this many stones' gold; concept: 'Edelstein = Bonusgold' without an amount, TESTWERT (own choice)
+  luckGold: 5, // a gem (Glück) pays this many stones' gold, TESTWERT (Konzept rev 203)
+  splinterEvery: 10, // every 10th luck find is a Rollen-Splitter, TESTWERT (Konzept rev 203)
+  splintersPerRoll: 5, // splinters for one Meisterrolle, TESTWERT (Konzept rev 203)
 } as const;
 
 // The six stats (concept table "Die sechs Werte"): price of level n = baseCost * rate^n. TESTWERT (Konzept rev 171).

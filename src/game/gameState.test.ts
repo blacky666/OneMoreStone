@@ -46,3 +46,19 @@ test('mining sites keep clear of the start, the water and the map edge', async (
     }
   }
 });
+
+test('a save from older blueprints (other block count) starts a fresh game as a whole, not with old gold and letters', () => {
+  const c = new Construction(castle);
+  c.completeCurrent();
+  c.buildTo(0.4);
+  const team = Team.from({ gold: 99, rolls: 2, letters: 1, levels: {}, tools: {}, skills: [] });
+  const msg = JSON.parse(JSON.stringify(encodeState(c, team, freshResources(castle, 2))));
+  const parts = msg.construction.split('|');
+  parts[2] = parts[2].slice(0, 98); // the Holzfällerhütte had 98 blocks before Konzept rev 203
+  msg.construction = parts.join('|');
+  const d = decodeState(castle, msg);
+  expect(d.construction.building).toBe(1);
+  expect(d.team.gold).toBe(0);
+  expect(d.team.letters).toBe(0);
+  expect(d.resources.building).toBe(1);
+});

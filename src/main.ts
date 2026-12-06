@@ -304,8 +304,15 @@ async function main(): Promise<void> {
     const pile = resources.pile(m)!;
     effects.fly(new THREE.Vector3(n.x, 1.2, n.z), () => new THREE.Vector3(pile.x, 0.6, pile.z), () => sfx.play('stone_to_pile', heard(new THREE.Vector3(pile.x, 0, pile.z))));
     if (Math.random() < team.stat('luck')) {
-      team.gold += goldForBlock(construction.building, 'stein', team) * TUNING.luckGold;
-      showToast('Edelstein gefunden!');
+      const kind = team.find();
+      if (kind === 'gem') {
+        team.gold += goldForBlock(construction.building, 'stein', team) * TUNING.luckGold;
+        showToast('Edelstein gefunden!');
+      } else if (kind === 'splinter') showToast(`Rollen-Splitter gefunden! (${team.splinters}/${TUNING.splintersPerRoll})`);
+      else {
+        showToast('Fünf Splitter: Meisterrolle erhalten!');
+        sfx.play('milestone');
+      }
       sendTeam();
     }
   }
@@ -1239,7 +1246,7 @@ async function main(): Promise<void> {
     }
     ui.gold.textContent = `${Math.floor(team.gold + 1e-9)}`;
     ui.carryName.textContent = carryM ? `Tragen: ${MATERIAL[carryM].name}` : 'Tragen';
-    ui.carry.textContent = `${carried * weightOf(carryM)} / ${carryCap()} TE`;
+    ui.carry.textContent = `${(carried * weightOf(carryM)).toLocaleString("de-DE")} / ${carryCap().toLocaleString("de-DE")} TE`;
     ui.milestone.textContent = `Zunftbriefe ${team.letters}`;
     ui.rolls.textContent = `${team.rolls}`;
     ui.hint.textContent = hint;

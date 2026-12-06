@@ -123,17 +123,23 @@ export class Construction {
     return [String(this.building), ...this.done.map((p) => (p.some(Boolean) ? p.map((x) => (x ? '1' : '0')).join('') : ''))].join('|');
   }
 
-  static decode(castle: Castle, s: string): Construction {
-    const c = new Construction(castle);
+  // Whether an encoded progress fits these blueprints (a save from older blueprints does not).
+  static fits(castle: Castle, s: unknown): boolean {
     const parts = typeof s === 'string' ? s.split('|') : [];
     const b = Number(parts[0]);
-    if (parts.length !== castle.buildings.length + 1 || !Number.isInteger(b) || b < 1 || b > castle.buildings.length + 1) return c;
+    if (parts.length !== castle.buildings.length + 1 || !Number.isInteger(b) || b < 1 || b > castle.buildings.length + 1) return false;
+    return castle.buildings.every((plan, k) => !parts[k + 1] || parts[k + 1].length === plan.blocks.length);
+  }
+
+  static decode(castle: Castle, s: string): Construction {
+    const c = new Construction(castle);
+    if (!Construction.fits(castle, s)) return c;
+    const parts = s.split('|');
     for (let k = 0; k < castle.buildings.length; k++) {
       const bits = parts[k + 1];
-      if (bits && bits.length !== c.done[k].length) return new Construction(castle);
       for (let i = 0; i < bits.length; i++) c.done[k][i] = bits[i] === '1';
     }
-    c.building = b;
+    c.building = Number(parts[0]);
     return c;
   }
 }

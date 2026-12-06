@@ -26,16 +26,14 @@ export interface Ladder {
 type LadderSpot = { x: number; z: number; yaw: number; top: number };
 const CHEST = 1.2; // m, Player.chest above the feet
 
-// Pure: whether each block's centre can be reached from the ground outside the footprint or from a ladder top (same
-// distance rule as findTarget: chest to centre within reach + pickRadius).
+// Pure: whether each block's centre can be reached from the ground (around the building or inside it: concept "Jedes
+// Gebäude ist innen begehbar") or from a ladder top (same distance rule as findTarget: chest to centre within reach +
+// pickRadius).
 export function reachable(plan: BuildingPlan, ladders: readonly LadderSpot[]): boolean[] {
-  const f = footprint(plan);
   const lim = TUNING.reach + TUNING.pickRadius;
   return plan.blocks.map((b) => {
     const c = blockCenter(b);
-    const inside = c.x > f.minX && c.x < f.maxX && c.z > f.minZ && c.z < f.maxZ;
-    const dh = inside ? Math.min(c.x - f.minX, f.maxX - c.x, c.z - f.minZ, f.maxZ - c.z) : 0;
-    if (Math.hypot(dh, Math.max(0, c.y - CHEST)) <= lim) return true;
+    if (c.y - CHEST <= lim) return true;
     return ladders.some((l) => Math.hypot(c.x - l.x * BLOCK, c.y - (l.top * BLOCK + CHEST), c.z - l.z * BLOCK) <= lim);
   });
 }

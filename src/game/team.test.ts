@@ -1,9 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import type { Castle } from './blueprint';
 import { Team, goldForBlock, toolTierOpen, type TeamJson } from './team';
 
-const castle = JSON.parse(readFileSync('public/castle.json', 'utf8')) as Castle;
 const json = (j: Partial<TeamJson>): TeamJson => ({ gold: 0, rolls: 0, letters: 0, levels: {}, tools: {}, skills: [], ...j });
 
 test('gold: building 1 stone 2, building 2 stone 1.5 and plank 3', () => {
@@ -68,14 +65,12 @@ test('buyTool needs the tier open and the gold', () => {
   expect(t.tools.pick).toBe(1);
 });
 
-test('tool prices: about half and all of the gold of the material building', () => {
-  const total = (n: number) => castle.buildings[n - 1].blocks.reduce((g, b) => g + goldForBlock(n, b.m, new Team()), 0);
+test('tool prices: Verstärkt 40 and Meisterlich 200 times the Baulohn of the building the tool comes with (Konzept rev 203)', () => {
   const t = new Team();
-  expect(total(1)).toBeCloseTo(82);
-  expect(t.toolCost('pick')).toBeCloseTo(total(1) / 2, -1);
-  expect(Team.from(json({ tools: { pick: 1 } })).toolCost('pick')).toBeCloseTo(total(1), -1);
-  expect(t.toolCost('axe')).toBeCloseTo(total(2) / 2, -1);
-  expect(Team.from(json({ tools: { axe: 1 } })).toolCost('axe')).toBeCloseTo(total(2), -1);
+  expect(t.toolCost('pick')).toBeCloseTo(40);
+  expect(Team.from(json({ tools: { pick: 1 } })).toolCost('pick')).toBeCloseTo(200);
+  expect(t.toolCost('axe')).toBeCloseTo(60);
+  expect(Team.from(json({ tools: { axe: 1 } })).toolCost('axe')).toBeCloseTo(300);
   expect(Team.from(json({ tools: { axe: 2 } })).toolCost('axe')).toBe(-1);
 });
 
@@ -92,6 +87,23 @@ test('Feilschen makes stats 10 % cheaper', () => {
 });
 
 test('json round trip', () => {
-  const j = json({ gold: 12.5, rolls: 2, letters: 1, levels: { luck: 1 }, tools: { pick: 2 }, skills: ['feilschen'] });
+  const j = json({ gold: 12.5, rolls: 2, letters: 1, levels: { luck: 1 }, tools: { pick: 2 }, skills: ['feilschen'], finds: 23, splinters: 2 });
   expect(Team.from(j).toJSON()).toEqual(j);
+});
+
+test('luck: every 10th find is a roll splinter, 5 splinters make a Meisterrolle, the others are gems (Konzept rev 203)', () => {
+  const t = new Team();
+  const kinds = Array.from({ length: 50 }, () => t.find());
+  expect(kinds.filter((k) => k === 'gem')).toHaveLength(45);
+  expect(kinds[9]).toBe('splinter');
+  expect(kinds[49]).toBe('roll');
+  expect(t.rolls).toBe(1);
+  expect(t.splinters).toBe(0);
+  expect(Team.from(t.toJSON()).finds).toBe(50);
+});
+
+test('a save without finds and splinters starts both at 0', () => {
+  const t = Team.from(json({}));
+  expect(t.finds).toBe(0);
+  expect(t.splinters).toBe(0);
 });

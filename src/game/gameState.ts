@@ -42,7 +42,9 @@ export function freshResources(castle: Castle, building: number): Resources {
 }
 
 export function decodeState(castle: Castle, m: StateMessage): { construction: Construction; team: Team; resources: Resources } {
-  const construction = Construction.decode(castle, m?.construction);
+  // Progress from older blueprints: start over as a whole, gold and Zunftbriefe belong to that progress.
+  if (!Construction.fits(castle, m?.construction)) return { construction: new Construction(castle), team: new Team(), resources: freshResources(castle, 1) };
+  const construction = Construction.decode(castle, m.construction);
   let team = new Team();
   try {
     if (m?.team && typeof m.team.gold === 'number') team = Team.from({ ...{ levels: {}, tools: {}, skills: [], letters: 0, rolls: 0 }, ...(m.team as Partial<TeamJson>), gold: m.team.gold });

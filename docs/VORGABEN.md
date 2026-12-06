@@ -62,7 +62,7 @@ wirkt wie die Pyramiden-Vorlage mit Burg-Skin · Technik, die bei Tausenden Stei
 
 Grundlage ist ab jetzt das Konzept-Dokument https://claude.ai/artifact/SYax1BDJTtXBYFKb34EkFm (13 Gebäude,
 Zunftbrief + Meisterrollen, 4 Zünfte, Materialkette) mit den Bauplänen aus https://claude.ai/artifact/TShdBwhBJXw1X7wZQu15w9
-(Generator im HTML, 20.016 Steine, 81 gleich große Abschnitte; geprüft rev 171; lokale Kopie in work-files/konzept-stein-fuer-stein/). Wo es Abschnitt 2 und 5 widerspricht, gilt das Konzept. Alle
+(Generator im HTML, 19.996 Steine, 81 gleich große Abschnitte; geprüft rev 203, Baupläne-Version 1796582103-0222; lokale Kopie in work-files/konzept-stein-fuer-stein/). Wo es Abschnitt 2 und 5 widerspricht, gilt das Konzept. Alle
 Zahlen des Konzepts sind **TESTWERTE** (sagt es selbst). Entscheidungen des Nutzers zum Abgleich:
 
 1. **Koop bleibt** (2 Spieler, gemeinsame Kasse), auch wenn das Konzept ihn nicht erwähnt.
@@ -82,6 +82,7 @@ Zahlen des Konzepts sind **TESTWERTE** (sagt es selbst). Entscheidungen des Nutz
 11. **Gold, Werte, Upgrades, Skills** wie im Konzept (Baulohn je Gebäude statt Höhenbonus).
 12. **Helfer versorgen, der Spieler baut** (Nutzer 06.12.): ab Gebäude 3 getrennte Abbauer, Träger und Gesellen (je Werkstatt), Lager am Bauplatz; Gebäude 1–2 baut der Spieler selbst.
 13. **Karte Variante B** (Nutzer 06.12.): Burg in der Kartenmitte (Hofmitte = Ursprung), Teiche und Fluss nach außen; der bisherige Aufbau war nur ein Test. **Umsetzung in Etappen**, jede spielbar und abgenommen (Plan: `.superpowers/specs/2026-12-06-stein-fuer-stein-design.md`).
+14. **Konzept rev 203 nach Etappe 1** (Nutzer 06.12., Abschnitt „Festgelegt in der Umsetzung“): Feldsteinmauer ≈ 3 min gilt; Türen ≥ 3 Blöcke (alle Baupläne neu, Holzfällerhütte 106 Blöcke, Dach von innen erreichbar); Stamm/Balken 1,5 TE (2 Stämme in 3 TE); Wald 8 Bäume × 3 Stämme, nachwachsen 90 s; Felsen 3 × 10 Steine; Gestrüpp 3 Axtschläge; Edelstein = Gold von 5 Steinen, jeder 10. Fund ein Rollen-Splitter, 5 Splitter = 1 Meisterrolle; 6 leuchtende Setzplätze je Material; Werkzeugstufen 40 / 200 × Baulohn (Hacke 40/200, Axt 60/300); nur das aktuelle Gebäude als Umriss, kein Leuchtpfad (Haus-Pfeil). Die Umsetzungs-Entscheidungen aus Etappe 1 (Sägen aus den Händen, Sägebock fest, dunkler Stein = Bruchstein, Bauhütte wandert, keine Leitern an Gebäude 1–2, Brunnen gesperrt) sind bestätigt.
 
 ## 3. Spielablauf-Entscheidungen aus Spieltests
 

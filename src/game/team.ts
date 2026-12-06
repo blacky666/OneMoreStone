@@ -32,6 +32,8 @@ export interface TeamJson {
   levels: Record<string, number>;
   tools: Record<string, number>;
   skills: string[];
+  finds?: number; // luck finds so far (saves before rev 203 lack it)
+  splinters?: number;
 }
 
 export class Team {
@@ -41,6 +43,8 @@ export class Team {
   levels: Record<string, number> = {};
   tools: Record<string, number> = {};
   skills: string[] = [];
+  finds = 0;
+  splinters = 0; // Rollen-Splitter towards the next Meisterrolle
 
   static from(j: TeamJson): Team {
     const t = new Team();
@@ -50,11 +54,13 @@ export class Team {
     t.levels = { ...j.levels };
     t.tools = { ...j.tools };
     t.skills = [...j.skills];
+    t.finds = j.finds ?? 0;
+    t.splinters = j.splinters ?? 0;
     return t;
   }
 
   toJSON(): TeamJson {
-    return { gold: this.gold, rolls: this.rolls, letters: this.letters, levels: { ...this.levels }, tools: { ...this.tools }, skills: [...this.skills] };
+    return { gold: this.gold, rolls: this.rolls, letters: this.letters, levels: { ...this.levels }, tools: { ...this.tools }, skills: [...this.skills], finds: this.finds, splinters: this.splinters };
   }
 
   level(id: string): number {
@@ -83,8 +89,21 @@ export class Team {
   }
 
   // Price of the next tier, -1 at the top.
+  // A luck find while mining: every 10th is a Rollen-Splitter, 5 of them make a Meisterrolle ('roll'); the others are
+  // gems (bonus gold, paid by the caller).
+  find(): 'gem' | 'splinter' | 'roll' {
+    this.finds++;
+    if (this.finds % TUNING.splinterEvery !== 0) return 'gem';
+    this.splinters++;
+    if (this.splinters < TUNING.splintersPerRoll) return 'splinter';
+    this.splinters -= TUNING.splintersPerRoll;
+    this.rolls++;
+    return 'roll';
+  }
+
   toolCost(id: ToolId): number {
-    return TUNING.toolCost[id][this.tool(id)] ?? -1;
+    const f = TUNING.toolCost[this.tool(id)];
+    return f === undefined ? -1 : f * wage(TOOLS.find((t) => t.id === id)!.material);
   }
 
   buyTool(id: ToolId, open: boolean): boolean {
@@ -148,11 +167,15 @@ export class Team {
   }
 }
 
+// Baulohn of a building: L_g = 1.5^(g−1).
+export function wage(building: number): number {
+  return 1.5 ** (building - 1);
+}
+
 // Gold for one placed block: L_g · F_m · (1 + 0.1·L_Goldertrag) · B · (1 + 0.05·R) with L_g = 1.5^(g−1), F_m = 2 for
 // the building's new material, B = product of the gold skills, R = 0 (no prestige yet). Not rounded: the purse keeps
 // fractions, the HUD shows whole gold.
 export function goldForBlock(building: number, m: MaterialId, team: Team): number {
-  const wage = 1.5 ** (building - 1);
   const fm = NEW_MATERIALS[building]?.includes(m) ? 2 : 1;
-  return wage * fm * team.stat('goldYield') * team.stat('goldMul');
+  return wage(building) * fm * team.stat('goldYield') * team.stat('goldMul');
 }

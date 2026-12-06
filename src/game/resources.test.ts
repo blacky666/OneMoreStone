@@ -34,16 +34,17 @@ test('a rock regrows 60 s after its 10th stone', () => {
   expect(r.hit(n.id, 2, false)).toBe('stein');
 });
 
-test('take gives only whole pieces: logs weigh 2, 3 TE free -> 1 log', () => {
+test('take gives only whole pieces: logs weigh 1.5, 3 TE free -> 2 logs, 2 TE free -> 1 log (Konzept rev 203)', () => {
   const r = fresh(2);
   pile(r, 'holz').count = 5;
-  expect(r.take('holz', 3)).toBe(1);
-  expect(pile(r, 'holz').count).toBe(4);
+  expect(r.take('holz', 3)).toBe(2);
+  expect(r.take('holz', 2)).toBe(1);
+  expect(pile(r, 'holz').count).toBe(2);
 });
 
-test('pile holds 30 TE: 15 logs at most', () => {
+test('pile holds 30 TE: 20 logs at most', () => {
   const r = fresh(2);
-  expect(r.put('holz', 20)).toBe(15);
+  expect(r.put('holz', 25)).toBe(20);
   expect(r.pileRoom('holz')).toBe(0);
 });
 
@@ -77,7 +78,10 @@ test('trees behind brush cannot be cut until the brush is gone', () => {
 test('no forest at building 1, forest and saw horse from building 2', () => {
   expect(fresh(1).nodes.some((n) => n.kind === 'tree')).toBe(false);
   const r = fresh(2);
-  expect(r.nodes.filter((n) => n.kind === 'tree')).toHaveLength(TUNING.treesPerSite);
+  const trees = r.nodes.filter((n) => n.kind === 'tree');
+  expect(trees).toHaveLength(8); // Konzept rev 203: 8 trees with 3 logs each, regrow after 90 s
+  expect(trees.every((t) => t.left === 3)).toBe(true);
+  expect(TUNING.treeRegrow).toBe(90);
   expect(r.sawHorse).not.toBeNull();
 });
 
