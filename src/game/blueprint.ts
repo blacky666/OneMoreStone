@@ -64,6 +64,10 @@ export const MATERIAL: Record<MaterialId, { name: string; weight: number; kind: 
   gold: { name: 'Vergoldung', weight: 0, kind: 'other' },
 };
 
+// What the player carries for a block: the dark stone is Bruchstein too, beams come from the same trees as logs.
+export const CARRY_AS: Partial<Record<MaterialId, MaterialId>> = { stein_d: 'stein', balken: 'holz' };
+export const carryAs = (m: MaterialId): MaterialId => CARRY_AS[m] ?? m;
+
 // The material each building brings (gold factor F_m = 2 in that building). The Wachturm's new material is mortar,
 // which is no block.
 export const NEW_MATERIALS: Record<number, MaterialId[]> = {

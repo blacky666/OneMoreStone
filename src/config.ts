@@ -28,6 +28,8 @@ export const TUNING = {
   // Tool tier prices are not in the concept. TESTWERT: Verstärkt ≈ half, Meisterlich ≈ all the gold the material's
   // building pays without bonuses (Feldsteinmauer 82, Holzfällerhütte 267).
   toolCost: { pick: [41, 82], axe: [134, 267] },
+  placeWindow: 6, // per material, this many next free blocks of the active section glow and can be set; TESTWERT (own choice)
+  lastBuilding: 2, // stage 1 can build up to here; the next building is shown but locked
 } as const;
 
 // The six stats (concept table "Die sechs Werte"): price of level n = baseCost * rate^n. TESTWERT (Konzept rev 171).
