@@ -3,7 +3,7 @@ import { TitleMusic } from './audio/music';
 import { MAP, TUNING } from './config';
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
 import { Sfx } from './audio/sfx';
-import { distanceGain, leavesLevel, surface } from './audio/sfxLogic';
+import { ambience, distanceGain, leavesLevel, surface } from './audio/sfxLogic';
 import { Effects, Pile } from './game/effects';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
 import { PointerLock, turnByMouse } from './game/strafe';
@@ -951,11 +951,9 @@ async function main(): Promise<void> {
     velocity.subVectors(player.feet, lastFeet).divideScalar(Math.max(dt, 1e-3));
     lastFeet.copy(player.feet);
     world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
-    // Ambience: wind follows folio's wind strength (0.1..1), the leaves the nearest tree and the wind; quieter in the
-    // pause menu. Levels TESTWERT.
-    const windK = F.wind.strength.value;
-    const duck = paused ? 0.5 : 1;
-    sfx.ambience((0.15 + 0.35 * windK) * duck, leavesLevel(player.feet.x, player.feet.z, world.treeSpots, 3, 25) * (0.25 + 0.45 * windK) * duck);
+    // Ambience (sfxLogic.ambience): wind and leaves in the game, silent on the start screen, quieter in the pause menu.
+    const amb = ambience({ started, paused, wind: F.wind.strength.value, leaves: leavesLevel(player.feet.x, player.feet.z, world.treeSpots, 3, 25) });
+    sfx.ambience(amb.wind, amb.leaves);
     sfx.setMuted(music.muted);
 
     if (pointerLock) {

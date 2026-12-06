@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distanceGain, leavesLevel, pickVariant, stepCrossed, surface } from './sfxLogic';
+import { ambience, distanceGain, leavesLevel, pickVariant, stepCrossed, surface } from './sfxLogic';
 
 describe('sfx logic', () => {
   it('never plays the same variant twice in a row', () => {
@@ -39,5 +39,22 @@ describe('sfx logic', () => {
     expect(leavesLevel(1, 0, trees, 3, 23)).toBe(1);
     expect(leavesLevel(15, 0, trees, 3, 23)).toBeCloseTo(0.4);
     expect(leavesLevel(100, 100, trees, 3, 23)).toBe(0);
+  });
+});
+
+describe('ambience levels', () => {
+  it('is silent on the start screen (only the title music plays)', () => {
+    expect(ambience({ started: false, paused: false, wind: 1, leaves: 1 })).toEqual({ wind: 0, leaves: 0 });
+  });
+
+  it('wind at half the first test level (user 06.12.: too loud), halved again in the pause menu', () => {
+    expect(ambience({ started: true, paused: false, wind: 1, leaves: 0 }).wind).toBeCloseTo(0.25);
+    expect(ambience({ started: true, paused: false, wind: 0.1, leaves: 0 }).wind).toBeCloseTo(0.0925);
+    expect(ambience({ started: true, paused: true, wind: 1, leaves: 0 }).wind).toBeCloseTo(0.125);
+  });
+
+  it('leaves follow the nearest tree and the wind', () => {
+    expect(ambience({ started: true, paused: false, wind: 1, leaves: 1 }).leaves).toBeCloseTo(0.7);
+    expect(ambience({ started: true, paused: false, wind: 1, leaves: 0 }).leaves).toBe(0);
   });
 });

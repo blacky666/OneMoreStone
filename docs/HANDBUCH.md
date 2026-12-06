@@ -76,7 +76,8 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   Schleifen ohne Stille vorne und mit 1,5 s Überblendung an der Naht. `src/audio/sfx.ts`: Web Audio, zufällige
   Variante (nie zweimal dieselbe), Tonhöhe ±6 %, Mischpegel je Geräusch, Schritte grün/Erde nach der Bodenbemalung,
   Haufen und Bauplatz leiser mit Abstand (3–25 m), Wind nach folios Windstärke, Blätter nach dem nächsten Baum; im
-  Pausemenü halb so laut, „Ton aus“ schaltet alles stumm, eigener Regler „Geräusche“. Alle Pegel TESTWERT.
+  Pausemenü halb so laut, im Startbildschirm still (Nutzer 06.12.: dort nur die Titelmusik), Wind auf Nutzerwunsch
+  halb so laut wie im ersten Test. „Ton aus“ schaltet alles stumm, eigener Regler „Geräusche“. Alle Pegel TESTWERT.
 - Titelbild `public/splash.jpg` = `startscreen_title03_2560_dn35_00001_.png` (Nutzer 05.12.), zugleich die künftige
   Stilvorgabe für die Gebäude (Blockstein, Holzfachwerk, Schindeldach; noch nicht umgesetzt).
 - Zoom-Neigung (`View.zoomTilt` in `src/folio/core.ts`, unsere Ergänzung zu folio): voll herausgezoomt bleibt folios
