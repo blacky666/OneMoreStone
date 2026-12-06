@@ -13,10 +13,10 @@ export async function cheatsEnabled(search: string, hash = CHEAT_HASH): Promise<
   return hex === hash;
 }
 
-export type CheatCommand = 'Gold' | 'Rolls' | 'FillHands' | 'FillPiles' | 'Build' | 'ResetLevel' | 'MaxUpgrades' | 'ResetProgress' | 'Speed' | 'ToQuarry' | 'ToSite' | 'ToWorkshop';
+export type CheatCommand = 'Gold' | 'Rolls' | 'FillHands' | 'FillPiles' | 'Build' | 'NextBuilding' | 'ResetAll' | 'MaxStats' | 'Speed' | 'ToSite' | 'ToResources' | 'ToWorkshop';
 
 // Commands that only change the own player; everything else is decided by the host.
-export const LOCAL_CHEATS: ReadonlySet<CheatCommand> = new Set(['FillHands', 'Speed', 'ToQuarry', 'ToSite', 'ToWorkshop']);
+export const LOCAL_CHEATS: ReadonlySet<CheatCommand> = new Set(['FillHands', 'Speed', 'ToSite', 'ToResources', 'ToWorkshop']);
 
 export interface CheatEntry {
   caption: string;
@@ -24,11 +24,10 @@ export interface CheatEntry {
   value: number;
 }
 
-// Same groups and captions as the Unreal menu, without what the web version does not have yet (wheelbarrow, level 2).
 export const CHEAT_GROUPS: { title: string; entries: CheatEntry[] }[] = [
   { title: 'Gold', entries: [{ caption: '+100', command: 'Gold', value: 100 }, { caption: '+1.000', command: 'Gold', value: 1000 }, { caption: '+10.000', command: 'Gold', value: 10000 }] },
   { title: 'Meisterrollen', entries: [{ caption: '+1', command: 'Rolls', value: 1 }, { caption: '+5', command: 'Rolls', value: 5 }] },
-  { title: 'Steine', entries: [{ caption: 'Hände füllen', command: 'FillHands', value: 0 }, { caption: 'Haufen +20', command: 'FillPiles', value: 20 }] },
+  { title: 'Material', entries: [{ caption: 'Hände füllen', command: 'FillHands', value: 0 }, { caption: 'Haufen voll', command: 'FillPiles', value: 30 }] },
   {
     title: 'Gebäude',
     entries: [
@@ -36,16 +35,16 @@ export const CHEAT_GROUPS: { title: string; entries: CheatEntry[] }[] = [
       { caption: '50 %', command: 'Build', value: 50 },
       { caption: '90 %', command: 'Build', value: 90 },
       { caption: '100 %', command: 'Build', value: 100 },
-      { caption: 'Level zurücksetzen', command: 'ResetLevel', value: 0 },
+      { caption: 'Nächstes Gebäude', command: 'NextBuilding', value: 0 },
     ],
   },
-  { title: 'Fortschritt', entries: [{ caption: 'Alle Upgrades max.', command: 'MaxUpgrades', value: 0 }, { caption: 'Fortschritt zurücksetzen', command: 'ResetProgress', value: 0 }] },
+  { title: 'Fortschritt', entries: [{ caption: 'Werte +10 Stufen', command: 'MaxStats', value: 10 }, { caption: 'Alles zurücksetzen', command: 'ResetAll', value: 0 }] },
   { title: 'Spieltempo', entries: [{ caption: 'x1', command: 'Speed', value: 1 }, { caption: 'x3', command: 'Speed', value: 3 }, { caption: 'x10', command: 'Speed', value: 10 }] },
   {
     title: 'Hinbringen',
     entries: [
-      { caption: 'Zum Steinbruch', command: 'ToQuarry', value: 0 },
-      { caption: 'Zur Baustelle', command: 'ToSite', value: 0 },
+      { caption: 'Zum Bauplatz', command: 'ToSite', value: 0 },
+      { caption: 'Zu den Abbauorten', command: 'ToResources', value: 0 },
       { caption: 'Zur Bauhütte', command: 'ToWorkshop', value: 0 },
     ],
   },

@@ -1,5 +1,8 @@
 import { joinRoom, selfId } from 'trystero';
-import type { ProgressJson } from '../game/progress';
+import type { MaterialId } from '../game/blueprint';
+import type { StateMessage } from '../game/gameState';
+import type { ResourcesJson } from '../game/resources';
+import type { TeamJson } from '../game/team';
 
 // Co-op without an own server (like cozyGame): WebRTC peer-to-peer via Trystero; public signalling finds the peers,
 // public STUN servers find the addresses. The host's browser is the server: it decides placing and gold, the others
@@ -11,16 +14,23 @@ export interface Pose {
   z: number;
   yaw: number;
   carry: number;
+  carryKind?: 'stone' | 'log' | 'plank';
   lantern?: number; // index of the lantern this player carries, -1 none
   strike?: number; // pick strike progress 0..1, -1 not striking
 }
 
 export interface Messages {
-  state: { placed: string; team: ProgressJson; pile: number }; // host -> joiner: full state ("0101..." per slot)
-  placed: { slot: number; by: string }; // host -> all
-  team: ProgressJson; // host -> all: purse, upgrades, skills after every change
-  buy: { kind: 'upgrade' | 'skill'; id: string }; // guest -> host
-  place: { slot: number }; // guest -> host
+  state: StateMessage; // host -> joiner: the whole game
+  placed: { b: number; i: number; by: string }; // host -> all
+  place: { i: number; m: MaterialId }; // guest -> host
+  team: TeamJson; // host -> all: purse, stats, tools, skills after every change
+  world: ResourcesJson; // host -> all: mining sites and heaps (throttled)
+  harvest: { node: number }; // guest -> host: a strike landed
+  take: { m: MaterialId; free: number }; // guest -> host: pick up from a heap
+  put: { m: MaterialId; n: number }; // guest -> host: lay back on a heap
+  given: { m: MaterialId; n: number }; // host -> guest: pieces now in the guest's hands (+ taken, - put back)
+  saw: Record<string, never>; // guest -> host: one log through the saw horse
+  buy: { kind: 'stat' | 'tool' | 'skill'; id: string }; // guest -> host
   pose: Pose; // everybody -> everybody
   lantern: { i: number; x: number; z: number; yaw: number }; // a lantern was set down (everybody -> everybody)
   lanterns: { list: number[] }; // host -> joiner: x, z, yaw per lantern
@@ -43,12 +53,12 @@ export class Net {
   constructor(code: string, isHost: boolean) {
     this.code = code;
     this.isHost = isHost;
-    const appId = 'onemorestone-web-v1';
+    const appId = 'onemorestone-web-v2'; // v2: the concept's building model (old clients cannot join)
     this.room = joinRoom(
       { appId, rtcConfig: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } },
       `${appId}:${code}`,
     );
-    for (const type of ['state', 'placed', 'place', 'pose', 'lantern', 'lanterns', 'team', 'buy', 'cheat'] as const) {
+    for (const type of ['state', 'placed', 'place', 'pose', 'lantern', 'lanterns', 'team', 'world', 'harvest', 'take', 'put', 'given', 'saw', 'buy', 'cheat'] as const) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const a = this.room.makeAction(type, { kind: 'message' }) as any;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHEAT_GROUPS, CHEAT_HASH, cheatsEnabled } from './cheats';
+import { CHEAT_GROUPS, CHEAT_HASH, LOCAL_CHEATS, cheatsEnabled } from './cheats';
 
 describe('cheats', () => {
   it('are only enabled when the URL code matches the stored hash (the code itself is not in the repo)', async () => {
@@ -11,10 +11,12 @@ describe('cheats', () => {
     expect(CHEAT_HASH).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('offers the commands of the Unreal test menu that exist in the web version', () => {
+  it('offers the commands of the new building model', () => {
     const commands = CHEAT_GROUPS.flatMap((g) => g.entries.map((e) => e.command));
-    for (const c of ['Gold', 'Rolls', 'FillHands', 'FillPiles', 'Build', 'ResetLevel', 'MaxUpgrades', 'ResetProgress', 'Speed', 'ToQuarry', 'ToSite']) {
-      expect(commands).toContain(c);
-    }
+    for (const c of ['Gold', 'Rolls', 'FillHands', 'FillPiles', 'Build', 'NextBuilding', 'ResetAll', 'MaxStats', 'Speed', 'ToSite', 'ToResources', 'ToWorkshop']) expect(commands).toContain(c);
+  });
+
+  it('runs only the own-figure commands locally', () => {
+    expect([...LOCAL_CHEATS].sort()).toEqual(['FillHands', 'Speed', 'ToResources', 'ToSite', 'ToWorkshop']);
   });
 });
