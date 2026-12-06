@@ -19,7 +19,7 @@ import numpy as np
 
 SHOTS = ['pick_hit', 'rock_crack', 'stone_to_pile', 'stone_pickup', 'stone_place', 'milestone', 'step_grass',
          'step_dirt', 'buy_coins']  # first test (SOUNDS.md "Für einen ersten Test reicht")
-LOOPS = ['wind_soft', 'leaves_rustle']
+LOOPS = ['leaves_rustle']  # wind_soft out (user 06.12.)
 TARGET_SHOT = -18.0  # dBFS, TESTWERT
 TARGET_LOOP = -20.0  # dBFS, TESTWERT
 PEAK_MAX = -1.0  # dBFS

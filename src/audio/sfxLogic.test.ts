@@ -44,16 +44,13 @@ describe('sfx logic', () => {
 
 describe('ambience levels', () => {
   it('is silent on the start screen and in the pause menu (only the music plays there)', () => {
-    expect(ambience({ started: false, paused: false, wind: 1, leaves: 1 })).toEqual({ wind: 0, leaves: 0 });
-    expect(ambience({ started: true, paused: true, wind: 1, leaves: 1 })).toEqual({ wind: 0, leaves: 0 });
+    expect(ambience({ started: false, paused: false, wind: 1, leaves: 1 })).toBe(0);
+    expect(ambience({ started: true, paused: true, wind: 1, leaves: 1 })).toBe(0);
   });
 
-  it('has no wind for now (user 06.12.: something hisses all the time, wind to 0)', () => {
-    expect(ambience({ started: true, paused: false, wind: 1, leaves: 0 }).wind).toBe(0);
-  });
-
-  it('leaves follow the nearest tree and the wind', () => {
-    expect(ambience({ started: true, paused: false, wind: 1, leaves: 1 }).leaves).toBeCloseTo(0.7);
-    expect(ambience({ started: true, paused: false, wind: 1, leaves: 0 }).leaves).toBe(0);
+  it('leaves follow the nearest tree and the wind, half the first test level (user 06.12.)', () => {
+    expect(ambience({ started: true, paused: false, wind: 1, leaves: 1 })).toBeCloseTo(0.35);
+    expect(ambience({ started: true, paused: false, wind: 0.1, leaves: 1 })).toBeCloseTo(0.1475);
+    expect(ambience({ started: true, paused: false, wind: 1, leaves: 0 })).toBe(0);
   });
 });

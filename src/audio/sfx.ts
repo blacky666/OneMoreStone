@@ -1,11 +1,11 @@
 // Sound effects and ambience, first test (user 06.12.: the eleven sounds of SOUNDS.md "Für einen ersten Test
 // reicht"). Files: public/audio/sfx, made by tools/audio/convert_sfx.py from the ComfyUI output (variants level
 // matched, loops with a crossfaded seam). Web Audio: one buffer per file, a random variant (never the last one) with a
-// slightly random pitch; wind and leaves loop sample-exact. The context opens on the splash click (browser rule).
+// slightly random pitch; the leaves loop sample-exact (the wind is out, user 06.12.). The context opens on the splash click (browser rule).
 import { pickVariant } from './sfxLogic';
 
 type Shot = 'pick_hit' | 'rock_crack' | 'stone_to_pile' | 'stone_pickup' | 'stone_place' | 'milestone' | 'step_grass' | 'step_dirt' | 'buy_coins';
-type Loop = 'wind_soft' | 'leaves_rustle';
+type Loop = 'leaves_rustle';
 
 // variants per sound (files <name>_01 …) and mix level, TESTWERT each
 const SHOTS: Record<Shot, { variants: number; gain: number }> = {
@@ -20,7 +20,7 @@ const SHOTS: Record<Shot, { variants: number; gain: number }> = {
   buy_coins: { variants: 2, gain: 0.6 },
 };
 // Loop length in seconds as convert_sfx.py printed it; the mp3 starts with the encoder delay (ffprobe start_time).
-const LOOPS: Record<Loop, number> = { wind_soft: 24.5, leaves_rustle: 24.494563 };
+const LOOPS: Record<Loop, number> = { leaves_rustle: 24.494563 };
 const LOOP_DELAY = 0.023021;
 const PITCH = 0.06; // ± share of random pitch per shot, TESTWERT
 
@@ -108,12 +108,10 @@ export class Sfx {
     this.loops.set(name, g);
   }
 
-  // every frame: loudness of wind and leaves (0..1), smoothed so changes never click
-  ambience(wind: number, leaves: number): void {
+  // every frame: loudness of the leaves (0..1), smoothed so changes never click
+  ambience(leaves: number): void {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    this.loops.get('wind_soft')?.gain.setTargetAtTime(wind, t, 0.5);
-    this.loops.get('leaves_rustle')?.gain.setTargetAtTime(leaves, t, 0.5);
+    this.loops.get('leaves_rustle')?.gain.setTargetAtTime(leaves, this.ctx.currentTime, 0.5);
   }
 
   // test hook

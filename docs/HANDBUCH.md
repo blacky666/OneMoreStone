@@ -75,9 +75,9 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   daraus `public/audio/sfx/*.mp3`: Varianten auf gleiche Lautstärke (lauteste 50 ms auf −18 dBFS, Spitze ≤ −1 dBFS),
   Schleifen ohne Stille vorne und mit 1,5 s Überblendung an der Naht. `src/audio/sfx.ts`: Web Audio, zufällige
   Variante (nie zweimal dieselbe), Tonhöhe ±6 %, Mischpegel je Geräusch, Schritte grün/Erde nach der Bodenbemalung,
-  Haufen und Bauplatz leiser mit Abstand (3–25 m), Wind nach folios Windstärke, Blätter nach dem nächsten Baum; im
-  Startbildschirm und Pausemenü still (Nutzer 06.12.: dort nur die Musik), Wind vorerst aus (Nutzer 06.12.: „irgendwas
-  rauscht ständig“). „Ton aus“ schaltet alles stumm, eigener Regler „Geräusche“. Alle Pegel TESTWERT.
+  Haufen und Bauplatz leiser mit Abstand (3–25 m), Blätter nach dem nächsten Baum und folios Windstärke; im
+  Startbildschirm und Pausemenü still (Nutzer 06.12.: dort nur die Musik). Wind ganz entfernt, Blätterrauschen halb so
+  laut wie im ersten Test (Nutzer 06.12.: „wind kann weg bleiben, das Blätterrauschen reicht“). „Ton aus“ schaltet alles stumm, eigener Regler „Geräusche“. Alle Pegel TESTWERT.
 - Titelbild `public/splash.jpg` = `startscreen_title03_2560_dn35_00001_.png` (Nutzer 05.12.), zugleich die künftige
   Stilvorgabe für die Gebäude (Blockstein, Holzfachwerk, Schindeldach; noch nicht umgesetzt).
 - Zoom-Neigung (`View.zoomTilt` in `src/folio/core.ts`, unsere Ergänzung zu folio): voll herausgezoomt bleibt folios
