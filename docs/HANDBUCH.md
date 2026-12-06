@@ -119,6 +119,7 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 
 | Nr | Problem | Ursache | Regel | Wann |
 |---|---|---|---|---|
+| W17 | Gelbe Punkte am Boden und blasser Schleier über dem ganzen Burggelände | Leuchtpfad zum Bauplatz doppelte den HUD-Pfeil mit Haus-Icon; Umrisse aller 13 Gebäude waren gleichzeitig sichtbar | Nutzer: nur das aktuelle Gebäude anzeigen (Umriss nur für das aktuelle, `ghostVisible`), kein Leuchtpfad – der Haus-Pfeil führt zum Bauplatz | 06.12. |
 | W16 | Laufmessung ergab 1,3 m/s statt 5 m/s | Figur lief vom Start aus in den Bauzaun der Feldsteinmauer | Laufzeiten nur auf freier Wiese messen (Positionen alle 0,25 s mitschreiben) | 06.12. |
 | W15 | Steinhaufen und Felsen lagen beim Spielstart direkt unter der Figur | Abbauorte mieden nur Bauwerke, nicht Startpunkt, Wasser und Kartenrand; Bauhütte prüfte nur ihren Mittelpunkt | `siteBlocked()` sperrt Start (8 m), Wasser, Rand; Hütte prüft ihre vier Ecken (Test in gameState/resources) | 06.12. |
 | W1 | Erneut gestarteter Pages-Lauf schlug fehl („Multiple artifacts named github-pages“) | Das Artefakt des ersten Laufs existiert noch | Nie neu starten, neuen Commit pushen | 04.12. |

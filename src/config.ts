@@ -52,7 +52,6 @@ export const TUNING = {
   fenceMargin: 0.6, // m around the footprint of the current building, TESTWERT (own choice)
   fenceStep: 2, // m between the posts, TESTWERT (own choice)
   luckGold: 5, // a gem (Glück) pays this many stones' gold; concept: 'Edelstein = Bonusgold' without an amount, TESTWERT (own choice)
-  pathStep: 1.5, // m between the glowing dots to the next building site, TESTWERT (own choice)
 } as const;
 
 // The six stats (concept table "Die sechs Werte"): price of level n = baseCost * rate^n. TESTWERT (Konzept rev 171).
