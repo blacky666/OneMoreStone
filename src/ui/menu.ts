@@ -69,7 +69,7 @@ export class SettingsWindow {
   private defaults(): void {
     const d = DEFAULT_SETTINGS;
     if (this.tab === 'graphics') this.change({ renderScale: d.renderScale, showFps: d.showFps });
-    else if (this.tab === 'audio') this.change({ volumeMaster: d.volumeMaster, volumeMusic: d.volumeMusic });
+    else if (this.tab === 'audio') this.change({ volumeMaster: d.volumeMaster, volumeMusic: d.volumeMusic, volumeSfx: d.volumeSfx });
     else this.change({ mouseSensitivity: d.mouseSensitivity });
   }
 
@@ -133,6 +133,7 @@ export class SettingsWindow {
       section('Lautstärke');
       row('Gesamt', slider(s.volumeMaster, 0, 1, 0.05, pct, (v) => this.change({ volumeMaster: v })));
       row('Musik', slider(s.volumeMusic, 0, 1, 0.05, pct, (v) => this.change({ volumeMusic: v })));
+      row('Geräusche', slider(s.volumeSfx, 0, 1, 0.05, pct, (v) => this.change({ volumeSfx: v })));
     } else {
       section('Maus');
       row('Mausempfindlichkeit', slider(s.mouseSensitivity, SENSITIVITY.min, SENSITIVITY.max, 0.1, (v) => `${v.toFixed(1)}×`, (v) => this.change({ mouseSensitivity: v })));

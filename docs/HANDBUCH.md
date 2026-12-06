@@ -70,6 +70,13 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   loslassen fängt sie wieder (außer ein Fenster ist offen), ohne Pausemenü. Bei Alt+Tab bleibt sie frei, ein Klick
   fängt sie wieder. Dass Chrome nach dem Loslassen ohne Klick wieder fangen darf, gilt nur, weil das Spiel selbst
   freigegeben hat (exitPointerLock) – im Testbrowser simuliert, nicht mit echtem Fang geprüft.
+- Geräusche, erster Test (Nutzer 06.12.): die elf Geräusche aus `work-files/SOUNDS.md` („Für einen ersten Test
+  reicht“), erzeugt in ComfyUI (höchstens 30 s pro Datei). `python tools/audio/convert_sfx.py <SFX-Ordner>` macht
+  daraus `public/audio/sfx/*.mp3`: Varianten auf gleiche Lautstärke (lauteste 50 ms auf −18 dBFS, Spitze ≤ −1 dBFS),
+  Schleifen ohne Stille vorne und mit 1,5 s Überblendung an der Naht. `src/audio/sfx.ts`: Web Audio, zufällige
+  Variante (nie zweimal dieselbe), Tonhöhe ±6 %, Mischpegel je Geräusch, Schritte grün/Erde nach der Bodenbemalung,
+  Haufen und Bauplatz leiser mit Abstand (3–25 m), Wind nach folios Windstärke, Blätter nach dem nächsten Baum; im
+  Pausemenü halb so laut, „Ton aus“ schaltet alles stumm, eigener Regler „Geräusche“. Alle Pegel TESTWERT.
 - Titelbild `public/splash.jpg` = `startscreen_title03_2560_dn35_00001_.png` (Nutzer 05.12.), zugleich die künftige
   Stilvorgabe für die Gebäude (Blockstein, Holzfachwerk, Schindeldach; noch nicht umgesetzt).
 - Zoom-Neigung (`View.zoomTilt` in `src/folio/core.ts`, unsere Ergänzung zu folio): voll herausgezoomt bleibt folios

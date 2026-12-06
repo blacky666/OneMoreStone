@@ -23,6 +23,15 @@ describe('settings', () => {
     expect(l.renderScale).toBe(DEFAULT_SETTINGS.renderScale); // not one of the choices
   });
 
+  it('has its own volume for sound effects, clamped like the others', () => {
+    const s = memory();
+    expect(loadSettings(s).volumeSfx).toBe(1);
+    s.setItem('onemorestone-settings', JSON.stringify({ volumeSfx: 0.3 }));
+    expect(loadSettings(s).volumeSfx).toBeCloseTo(0.3);
+    s.setItem('onemorestone-settings', JSON.stringify({ volumeSfx: -2 }));
+    expect(loadSettings(s).volumeSfx).toBe(0);
+  });
+
   it('ignores a broken save', () => {
     const s = memory();
     s.setItem('onemorestone-settings', '{nope');

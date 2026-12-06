@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import { TitleMusic } from './audio/music';
 import { MAP, TUNING } from './config';
 import { goldForStone, milestones, type BuildingJson } from './game/buildState';
+import { Sfx } from './audio/sfx';
+import { distanceGain, leavesLevel, surface } from './audio/sfxLogic';
 import { Effects, Pile } from './game/effects';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
 import { PointerLock, turnByMouse } from './game/strafe';
@@ -47,6 +49,8 @@ const byId = (id: string): HTMLElement => document.getElementById(id)!;
 const settings: Settings = loadSettings();
 const music = new TitleMusic({ mute: byId('muteBtn'), bar: byId('musicBar'), label: byId('musicTrack'), prev: byId('musicPrev'), play: byId('musicPlay'), next: byId('musicNext') });
 music.setVolume(settings.volumeMaster, settings.volumeMusic);
+const sfx = new Sfx();
+sfx.setVolume(settings.volumeMaster, settings.volumeSfx);
 
 // Splash: a still image shown first. Its click is the page interaction browsers need before they play audio, so the
 // title music starts here while the game keeps loading behind the start screen.
@@ -55,6 +59,7 @@ const leaveSplash = (): void => {
   if (splash.classList.contains('gone')) return;
   splash.classList.add('gone');
   music.play();
+  sfx.unlock();
 };
 splash.addEventListener('click', leaveSplash);
 addEventListener('keydown', (e) => (e.code === 'Enter' || e.code === 'Space') && leaveSplash());
@@ -229,6 +234,14 @@ async function main(): Promise<void> {
   let swingTimer = 0;
   let miningSwing = false;
   let rockShake = 0;
+  let buyPending = false; // guest: an upgrade was requested from the host
+  // Sounds away from the player fade with distance (heap, building site), TESTWERT 3..25 m.
+  const heard = (at: THREE.Vector3): number => distanceGain(player.feet.distanceTo(at), 3, 25);
+  // Footsteps: grass or dirt from the terrain paint; on stones and ladders the dirt step (step_stone/ladder come later).
+  player.onStep = (climbing) => {
+    const g = world.groundAt(player.feet.x, player.feet.z);
+    sfx.play(!climbing && player.feet.y < 0.3 && surface(g.grass, g.paved) === 'grass' ? 'step_grass' : 'step_dirt');
+  };
   // Feedback on every strike: chips and sparks fly off the rock towards the player, the rock twitches; the finished
   // stone leaves with a bigger burst.
   player.onImpact = () => {
@@ -237,6 +250,8 @@ async function main(): Promise<void> {
     const toPlayer = new THREE.Vector3(player.feet.x - quarry.x, 0, player.feet.z - quarry.z).normalize();
     const at = quarry.clone().addScaledVector(toPlayer, 1.0).setY(0.7);
     const done = ++hits >= team.stat('hits');
+    sfx.play('pick_hit');
+    if (done) sfx.play('rock_crack');
     effects.hit(at, toPlayer, done ? 20 : 10, done ? 14 : 8);
     rockShake = done ? 0.25 : 0.12;
     if (!done) return;
@@ -250,6 +265,7 @@ async function main(): Promise<void> {
     effects.fly(from, () => quarryPile.slot(index), () => {
       pendingPile--;
       quarryPile.set(quarryPile.count + 1);
+      sfx.play('stone_to_pile', heard(quarryPile.position));
     });
   }
 
@@ -334,6 +350,7 @@ async function main(): Promise<void> {
     if (marks.includes(site.state.count + 1)) {
       team.rolls += 1;
       showToast('Meisterrolle erhalten!');
+      sfx.play('milestone');
     }
   };
   const sendTeam = (): void => net.send('team', team.toJSON());
@@ -345,6 +362,7 @@ async function main(): Promise<void> {
     effects.fly(from, () => site.centers[slot], () => {
       site.show(slot);
       effects.burst(site.centers[slot]);
+      sfx.play('stone_place', heard(site.centers[slot]));
     }, q);
   };
 
@@ -370,7 +388,12 @@ async function main(): Promise<void> {
   });
   net.on('team', (d) => {
     if (net.isHost) return;
-    if (d.rolls > team.rolls) showToast('Meisterrolle erhalten!');
+    if (d.rolls > team.rolls) {
+      showToast('Meisterrolle erhalten!');
+      sfx.play('milestone');
+    }
+    if (buyPending && d.gold < team.gold) sfx.play('buy_coins');
+    buyPending = false;
     team = TeamProgress.from(d);
     shop.render();
   });
@@ -418,6 +441,7 @@ async function main(): Promise<void> {
     F.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * st.renderScale);
     document.getElementById('fps')!.style.display = st.showFps ? '' : 'none';
     music.setVolume(st.volumeMaster, st.volumeMusic);
+    sfx.setVolume(st.volumeMaster, st.volumeSfx);
   };
   applySettings(settings);
   const settingsWin = new SettingsWindow(settings, applySettings);
@@ -621,6 +645,7 @@ async function main(): Promise<void> {
       if (take > 0) {
         quarryPile.set(quarryPile.count - take);
         carried += take;
+        sfx.play('stone_pickup');
       }
     } else if (li >= 0 && carried === 0 && incoming === 0) {
       heldLantern = li;
@@ -661,10 +686,12 @@ async function main(): Promise<void> {
   const AVAILABLE = new Set(['pickaxe', 'carry', 'move', 'place', 'helper']); // tracks whose feature exists in this build
   const buy = (kind: 'upgrade' | 'skill', id: string): void => {
     if (!net.isHost) {
+      if (kind === 'upgrade') buyPending = true; // the coins sound when the host's answer shows the gold spent
       net.send('buy', { kind, id });
       return;
     }
     if (kind === 'upgrade' ? team.buyUpgrade(id) : team.buySkill(id)) {
+      if (kind === 'upgrade') sfx.play('buy_coins');
       sendTeam();
       shop.render();
     }
@@ -860,6 +887,8 @@ async function main(): Promise<void> {
     grassPush: (s: number) => (world.grass.pushStrength.value = s),
     pilePos: () => ({ x: quarryPile.position.x, z: quarryPile.position.z }),
     nature: () => ({ bushes: world.bushSpots.slice(0, 40), flowers: world.flowerSpots.slice(0, 20) }),
+    sfx: () => sfx.state,
+    playSfx: (n: string) => sfx.play(n as never),
     music: () => ({ mode: music.mode, position: music.position, levels: music.levels, playing: music.playing, muted: music.muted, paused: music.paused, track: music.track }),
     musicEnd: (left = 1) => music.seekToEnd(left),
     cheat: (command: CheatCommand, value = 0) => runCheat(command, value),
@@ -922,6 +951,12 @@ async function main(): Promise<void> {
     velocity.subVectors(player.feet, lastFeet).divideScalar(Math.max(dt, 1e-3));
     lastFeet.copy(player.feet);
     world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
+    // Ambience: wind follows folio's wind strength (0.1..1), the leaves the nearest tree and the wind; quieter in the
+    // pause menu. Levels TESTWERT.
+    const windK = F.wind.strength.value;
+    const duck = paused ? 0.5 : 1;
+    sfx.ambience((0.15 + 0.35 * windK) * duck, leavesLevel(player.feet.x, player.feet.z, world.treeSpots, 3, 25) * (0.25 + 0.45 * windK) * duck);
+    sfx.setMuted(music.muted);
 
     if (pointerLock) {
       if (windowOpen()) pointerLock.unlock(); // windows need the normal mouse pointer

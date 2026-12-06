@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { TUNING } from '../config';
 import { surfaceAt, walkable } from './shore';
+import { stepCrossed } from '../audio/sfxLogic';
 import { STRAFE, strafeMove, turnToward } from './strafe';
 import type { Box, Ladder } from '../world/site';
 
@@ -122,6 +123,7 @@ export class Player {
   private swing = 0;
   posedStrike: number | null = null; // screenshot hook: hold the strike at this t
   onImpact: (() => void) | null = null; // the pick hits at the end of the strike
+  onStep: ((climbing: boolean) => void) | null = null; // a foot touches down (or a hand grips the next rung)
   carried = 0;
   strafe = false; // strafe control (strafe.ts): the figure looks along lookYaw, WASD relative to it
   lookYaw = 0; // strafe: the figure's look direction in the camera convention, forward = -(sin, 0, cos); the mouse turns it
@@ -241,7 +243,9 @@ export class Player {
     }
 
     // Pose: walk cycle, arms hold stones or swing the pick.
+    const prevWalk = this.walk;
     this.walk = moving || this.climbing ? this.walk + dt * 9 : this.walk * Math.max(0, 1 - dt * 10);
+    if ((moving || this.climbing) && stepCrossed(prevWalk, this.walk)) this.onStep?.(this.climbing);
     const s = Math.sin(this.walk) * (moving || this.climbing ? 0.6 : 0);
     const f = this.fig;
     f.root.position.copy(this.feet);

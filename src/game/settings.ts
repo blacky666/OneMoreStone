@@ -7,6 +7,7 @@ export interface Settings {
   // Audio (0..1)
   volumeMaster: number;
   volumeMusic: number;
+  volumeSfx: number; // sound effects and ambience
   // Steuerung
   mouseSensitivity: number; // factor on the strafe turning (STRAFE.sensitivity)
 }
@@ -19,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showFps: true, // the browser version always showed it so far
   volumeMaster: 1,
   volumeMusic: 1,
+  volumeSfx: 1,
   mouseSensitivity: 1,
 };
 
@@ -39,6 +41,7 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): 
     showFps: typeof raw.showFps === 'boolean' ? raw.showFps : d.showFps,
     volumeMaster: clamp(raw.volumeMaster, 0, 1, d.volumeMaster),
     volumeMusic: clamp(raw.volumeMusic, 0, 1, d.volumeMusic),
+    volumeSfx: clamp(raw.volumeSfx, 0, 1, d.volumeSfx),
     mouseSensitivity: clamp(raw.mouseSensitivity, SENSITIVITY.min, SENSITIVITY.max, d.mouseSensitivity),
   };
 }

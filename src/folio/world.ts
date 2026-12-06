@@ -29,6 +29,8 @@ export interface World {
   depthAt: (x: number, z: number) => number; // water depth 0..1 (shore height for the figure)
   bridgeAt: (x: number, z: number) => number | null; // walking height on the bridge, null off it
   trunks: { x: number; z: number; r: number }[];
+  treeSpots: { x: number; z: number }[]; // for the rustling leaves
+  groundAt: (x: number, z: number) => { grass: number; paved: number }; // terrain paint 0..1 (footstep sounds)
   lanterns: THREE.Object3D[]; // movable by the player (user 04.12.)
   benches: THREE.Object3D[];
   bushSpots: Placement[]; // for test hooks
@@ -203,6 +205,8 @@ export async function createWorld(): Promise<World> {
       ...bridgeWalk.railCircles,
       ...[...props.benches, ...props.fences].flatMap((p) => [-0.8, 0, 0.8].map((d) => ({ x: p.x + Math.cos(p.yaw) * d * p.scale, z: p.z - Math.sin(p.yaw) * d * p.scale, r: 0.35 * p.scale }))),
     ],
+    treeSpots: trees.map((t) => ({ x: t.x, z: t.z })),
+    groundAt: (x, z) => ({ grass: map.grassAt(x, z), paved: map.pavedAt(x, z) }),
     lanterns,
     benches,
     bushSpots,
