@@ -1,7 +1,7 @@
 # One More Stone — feste Arbeitsregeln
 
-Browser-Spiel (three.js WebGPU/TSL, Vite + TypeScript, Trystero-Koop). Live: https://blacky666.github.io/OneMoreStoneWeb/
-Repo: `blacky666/OneMoreStoneWeb`. Der Unreal-Prototyp ist archiviert (`archiv/unreal/`).
+Browser-Spiel (three.js WebGPU/TSL, Vite + TypeScript, Trystero-Koop). Live: https://blacky666.github.io/OneMoreStone/
+Repo: `blacky666/OneMoreStone`. Der Unreal-Prototyp ist archiviert (`archiv/unreal/`).
 
 1. **Keine erfundenen Zahlen.** Werte nur aus Vorgaben des Nutzers oder aus Messungen. Alles andere ist ein
    markierter `TESTWERT` (Spielwerte in `src/config.ts`).

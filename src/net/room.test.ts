@@ -7,7 +7,7 @@ describe('join code', () => {
   });
 
   it('takes the code out of an invitation link', () => {
-    expect(joinCode('https://blacky666.github.io/OneMoreStoneWeb/?room=ABCDE')).toBe('ABCDE');
+    expect(joinCode('https://blacky666.github.io/OneMoreStone/?room=ABCDE')).toBe('ABCDE');
     expect(joinCode('https://x.y/?day=0.4&room=fghjk&host')).toBe('FGHJK');
   });
 

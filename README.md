@@ -4,7 +4,7 @@ Mittelalterliches Bauspiel im Browser: Stein für Stein von der Schmiede bis zur
 three.js (WebGPU), Vite, TypeScript. Vorgaben und Daten: `docs/VORGABEN.md`. Der frühere Unreal-Prototyp liegt in
 `archiv/unreal/`.
 
-> Online: https://blacky666.github.io/OneMoreStoneWeb/
+> Online: https://blacky666.github.io/OneMoreStone/
 
 ## Was drin ist
 
