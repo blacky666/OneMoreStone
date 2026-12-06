@@ -18,7 +18,7 @@ export const TUNING = {
   milestoneGrowth: 1.15, // TESTWERT
   eyeHeight: 1.54, // m, figure eye height (capsule 0.9 + 0.64)
   playerRadius: 0.35, // m
-  autosave: 60, // s, TESTWERT
+  autosave: 30, // s, TESTWERT (Konzept rev 203: "alle 30 s und beim Schließen des Tabs")
   workshopReach: 3.2, // m from the shed centre where E opens the shop, TESTWERT
   requestTimeout: 2, // s a guest waits for the host's answer to take/put/place/saw, TESTWERT (own choice)
   workshopHalf: 2.9, // m, half extent of the Bauhütte incl. the stones beside it (measured: WORKSHOP_COLLIDERS 2.45 + 0.45)
