@@ -64,7 +64,11 @@
              cursor: pointer; text-shadow: none; box-shadow: 0 3px 0 rgba(60, 30, 120, .45); }
       .buy:disabled { background: rgba(255, 255, 255, .25); color: rgba(255, 255, 255, .8); cursor: default; box-shadow: none; }
       .skillhint { font-size: 15px !important; opacity: .85; }
-      .tree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 8px; }
+      .tree { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 8px; }
+      .tier { font-size: 13px; font-weight: 800; opacity: .8; text-align: center; margin: 8px 0 3px; }
+      .tier.closed { opacity: .55; }
+      .node.closed { opacity: .35; filter: grayscale(1); }
+      .node .nlater { font-size: 12px; font-weight: 700; opacity: .8; font-style: italic; }
       .branch { display: flex; flex-direction: column; align-items: stretch; }
       .branch h3 { font-family: 'Amatic SC', cursive; font-size: 32px; margin: 0 0 6px; text-align: center; }
       .node { font: inherit; border: 0; border-radius: 14px; padding: 10px; text-align: center; display: flex; flex-direction: column; gap: 3px;
