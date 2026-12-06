@@ -58,6 +58,31 @@ anfangs **alles selbst** (abbauen, tragen, setzen), wird über Attribute, Werkze
 versteckte Werte · gesetzte Steine nicht sichtbar im Bauwerk („Stein in der Kasse = Stein im Bauwerk“ ist der Kern) ·
 wirkt wie die Pyramiden-Vorlage mit Burg-Skin · Technik, die bei Tausenden Steinen nicht skaliert.
 
+## 2a. Neues Konzept „Stein für Stein“ (Nutzer 06.12.)
+
+Grundlage ist ab jetzt das Konzept-Dokument https://claude.ai/artifact/SYax1BDJTtXBYFKb34EkFm (13 Gebäude,
+Zunftbrief + Meisterrollen, 4 Zünfte, Materialkette) mit den Bauplänen aus https://claude.ai/artifact/TShdBwhBJXw1X7wZQu15w9
+(Generator im HTML, 20.016 Steine, 81 gleich große Abschnitte; geprüft rev 171; lokale Kopie in work-files/konzept-stein-fuer-stein/). Wo es Abschnitt 2 und 5 widerspricht, gilt das Konzept. Alle
+Zahlen des Konzepts sind **TESTWERTE** (sagt es selbst). Entscheidungen des Nutzers zum Abgleich:
+
+1. **Koop bleibt** (2 Spieler, gemeinsame Kasse), auch wenn das Konzept ihn nicht erwähnt.
+2. **Abbauorte nah** am Bauplatz; die langen Wege des Konzepts sind falsch.
+3. **Meisterrolle pro Abschnitt** (Konzept) statt nach Steinzahl.
+4. **Spielzeit ≈ 15 h** (Konzept) statt Solo 8 h / Koop 6 h; Koop gibt längeren Spielspaß.
+5. **Werkzeugstufen aus dem Konzept** (Einfach/Verstärkt/Meisterlich, je × 1,5, Eisen-Variante nach der Schmiede)
+   statt Holz/Feuerstein/Eisen/Stahl.
+6. **Höhe wie im Konzept** (Leiter, Gerüst als Skill, Tretradkran ab Gebäude 10, kein Förderband); später evtl.
+   anpassen.
+7. **Kamera und Steuerung bleiben** wie abgenommen (folio-Stil, Strafe-Steuerung). Erweitern um Rapier (Physik) und
+   A* (Wegfindung der Helfer) ist erlaubt.
+8. **Reihenfolge der Gebäude** aus dem Konzept (Feldsteinmauer … Große Burg); Schmiede wird Gebäude 7.
+9. **Maßstab**: Verhältnis aus dem Konzept (Figur 2,7 Blöcke), aber die Figur bleibt 1,8 m (Nutzer 06.12.), also 1 Block = 1,8 / 2,7 m ≈ 0,667 m statt 0,6 m. **Setzregel** (Nutzer 06.12.): je Material leuchten die nächsten freien Plätze in Bauordnung; getragen wird ein Material auf einmal.
+10. **Platz:** Die Abbaugebiete liegen jeweils nah am aktuellen Gebäude; ist ein Gebäude fertig, verschwindet sein
+    Abbauplatz und entsteht neu in der Nähe des nächsten.
+11. **Gold, Werte, Upgrades, Skills** wie im Konzept (Baulohn je Gebäude statt Höhenbonus).
+12. **Helfer versorgen, der Spieler baut** (Nutzer 06.12.): ab Gebäude 3 getrennte Abbauer, Träger und Gesellen (je Werkstatt), Lager am Bauplatz; Gebäude 1–2 baut der Spieler selbst.
+13. **Karte Variante B** (Nutzer 06.12.): Burg in der Kartenmitte (Hofmitte = Ursprung), Teiche und Fluss nach außen; der bisherige Aufbau war nur ein Test. **Umsetzung in Etappen**, jede spielbar und abgenommen (Plan: `.superpowers/specs/2026-12-06-stein-fuer-stein-design.md`).
+
 ## 3. Spielablauf-Entscheidungen aus Spieltests
 
 | Datum | Nutzer | Stand |
