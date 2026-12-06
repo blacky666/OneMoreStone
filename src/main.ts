@@ -951,7 +951,7 @@ async function main(): Promise<void> {
     velocity.subVectors(player.feet, lastFeet).divideScalar(Math.max(dt, 1e-3));
     lastFeet.copy(player.feet);
     world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
-    // Ambience (sfxLogic.ambience): wind and leaves in the game, silent on the start screen, quieter in the pause menu.
+    // Ambience (sfxLogic.ambience): wind and leaves in the game, silent on the start screen and in the pause menu.
     const amb = ambience({ started, paused, wind: F.wind.strength.value, leaves: leavesLevel(player.feet.x, player.feet.z, world.treeSpots, 3, 25) });
     sfx.ambience(amb.wind, amb.leaves);
     sfx.setMuted(music.muted);

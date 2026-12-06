@@ -24,11 +24,11 @@ export function leavesLevel(x: number, z: number, trees: { x: number; z: number 
   return best;
 }
 
-// Loudness of the ambience loops. Silent on the start screen (user 06.12.: only the title music there), halved in the
-// pause menu. wind = folio's wind strength 0.1..1, leaves = leavesLevel of the nearest tree. Levels TESTWERT; the wind
-// is half of the first test (user 06.12.: "50 % leiser").
+// Loudness of the ambience loops. Silent on the start screen and in the pause menu (user 06.12.: only the music
+// there). wind = folio's wind strength 0.1..1, leaves = leavesLevel of the nearest tree. Wind off for now (user 06.12.:
+// "irgendwas rauscht ständig … setz Wind mal auf 0"; before: 0.075 + 0.175 × wind). Levels TESTWERT.
+const WIND_LEVEL = 0;
 export function ambience(o: { started: boolean; paused: boolean; wind: number; leaves: number }): { wind: number; leaves: number } {
-  if (!o.started) return { wind: 0, leaves: 0 };
-  const duck = o.paused ? 0.5 : 1;
-  return { wind: (0.075 + 0.175 * o.wind) * duck, leaves: o.leaves * (0.25 + 0.45 * o.wind) * duck };
+  if (!o.started || o.paused) return { wind: 0, leaves: 0 };
+  return { wind: WIND_LEVEL * o.wind, leaves: o.leaves * (0.25 + 0.45 * o.wind) };
 }
