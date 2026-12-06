@@ -44,6 +44,12 @@ export const TUNING = {
   siteDistance: 15, // m from the building to its mining sites, TESTWERT (Konzept rev 171)
   sawTime: 1.5, // s for 1 log -> 3 planks at the saw horse (player), TESTWERT (Konzept rev 171)
   sawPlanks: 3, // TESTWERT (Konzept rev 171)
+  // Ladders per building in block coordinates (foot x/z, yaw of the outward direction, top in blocks), TESTWERT.
+  // Buildings 1 and 2 are reachable from the ground (castleSite.test.ts), so none yet.
+  ladders: {} as Record<number, { x: number; z: number; yaw: number; top: number }[]>,
+  fenceMargin: 0.6, // m around the footprint of the current building, TESTWERT (own choice)
+  fenceStep: 2, // m between the posts, TESTWERT (own choice)
+  pathStep: 1.5, // m between the glowing dots to the next building site, TESTWERT (own choice)
 } as const;
 
 // The six stats (concept table "Die sechs Werte"): price of level n = baseCost * rate^n. TESTWERT (Konzept rev 171).
