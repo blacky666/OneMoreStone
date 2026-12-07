@@ -9,6 +9,7 @@ import {
   renderOutput, sin, smoothstep, texture, uniform, uv, vec2, vec4, viewportUV,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { DAY } from '../config';
 import { hashBlur } from 'three/addons/tsl/display/hashBlur.js';
 
 type N = any;
@@ -108,8 +109,24 @@ export const presets = {
   dawn: P('#ffa882', 1.2, '#db004f', '#f885ff', '#ff7d24', 0.3, 1.25),
 };
 
+// His cycle is 4 min with keyframes 0 / .15 / .25 / .35 / .6 / .8 / .9. Ours follows DAY (config): full day, then dusk,
+// deep night and dawn; the presets are his.
+const DAY_MIN = DAY.light + DAY.dusk + DAY.night + DAY.dawn;
+const NIGHT_FROM = (DAY.light + DAY.dusk / 2) / DAY_MIN; // lanterns on in the middle of dusk ...
+const NIGHT_TO = (DAY.light + DAY.dusk + DAY.night + DAY.dawn / 2) / DAY_MIN; // ... and off in the middle of dawn
+
+// Lantern light pools (0 = off, 1 = full): they fade over half a minute around the moment the lanterns switch on and off.
+export function nightFactor(progress: number): number {
+  const half = 0.25 / DAY_MIN;
+  const sm = (x: number, a: number, b: number): number => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  return Math.min(sm(progress, NIGHT_FROM - half, NIGHT_FROM + half), 1 - sm(progress, NIGHT_TO - half, NIGHT_TO + half));
+}
+
 export class DayCycles {
-  duration = 4 * 60;
+  duration = DAY_MIN * 60;
   progress = 0;
   forced: number | null;
   steps: { p: Preset; stop: number }[];
@@ -117,14 +134,14 @@ export class DayCycles {
 
   constructor(forced: number | null) {
     this.forced = forced;
+    const m = (min: number): number => min / DAY_MIN;
     const s = [
       { p: presets.day, stop: 0.0 },
-      { p: presets.day, stop: 0.15 },
-      { p: presets.dusk, stop: 0.25 },
-      { p: presets.night, stop: 0.35 },
-      { p: presets.night, stop: 0.6 },
-      { p: presets.dawn, stop: 0.8 },
-      { p: presets.day, stop: 0.9 },
+      { p: presets.day, stop: m(DAY.light) },
+      { p: presets.dusk, stop: m(DAY.light + DAY.dusk / 2) },
+      { p: presets.night, stop: m(DAY.light + DAY.dusk) },
+      { p: presets.night, stop: m(DAY.light + DAY.dusk + DAY.night) },
+      { p: presets.dawn, stop: m(DAY.light + DAY.dusk + DAY.night + DAY.dawn / 2) },
     ];
     s.push({ ...s[0], stop: 1 + s[0].stop }); // fake step past 1 (his createKeyframes)
     this.steps = s;
@@ -151,8 +168,19 @@ export class DayCycles {
     o.fogFarRatio = lerp(a.p.fogFarRatio, b.p.fogFarRatio, t);
   }
 
+  // Our progress mapped onto his keyframes (0.9 / 1.15 / 1.25 / 1.35 / 1.6 / 1.8 / 1.9, mod 1) so the sun of Lighting
+  // stands where his stands in the same phase.
+  sunProgress(): number {
+    const ours = [0, ...this.steps.slice(1, 6).map((st) => st.stop), 1];
+    const his = [0.9, 1.15, 1.25, 1.35, 1.6, 1.8, 1.9];
+    let i = 0;
+    while (i < ours.length - 2 && ours[i + 1] <= this.progress) i++;
+    const t = (this.progress - ours[i]) / (ours[i + 1] - ours[i]);
+    return (his[i] + t * (his[i + 1] - his[i])) % 1;
+  }
+
   isNight(): boolean {
-    return this.progress > 0.25 && this.progress < 0.7;
+    return this.progress >= NIGHT_FROM && this.progress < NIGHT_TO;
   }
 }
 
@@ -208,7 +236,7 @@ export class Lighting {
 
   update(): void {
     const progressOffset = 9 / 16;
-    const p = F.day.progress;
+    const p = F.day.sunProgress();
     const turned = F.view.spherical.theta - Lighting.VIEW_THETA;
     this.spherical.theta = this.theta + Math.sin(-(p + progressOffset) * Math.PI * 2) * this.thetaAmplitude + turned;
     this.spherical.phi = this.phi + Math.cos(-(p + progressOffset) * Math.PI * 2) * 0.5 * this.phiAmplitude;

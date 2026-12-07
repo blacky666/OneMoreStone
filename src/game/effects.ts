@@ -11,6 +11,28 @@ function glow(hex: string, intensity: number): THREE.Material {
 }
 
 const STONE = new THREE.Vector3(0.6, 0.3, 0.3);
+const LOG = new THREE.Vector3(0.7, 0.26, 0.26); // as a log in the hands (player.ts CARRY_SIZE)
+
+export type FlightShape = 'stone' | 'log';
+
+// What a strike knocks off a node: stone chips with sparks off a rock, wood chips off a trunk, leaves off the brush
+// (folio palette colours).
+export function chipStyle(kind: 'rock' | 'tree' | 'brush'): { colour: string; sparks: boolean } {
+  if (kind === 'tree') return { colour: '#b36d45', sparks: false };
+  if (kind === 'brush') return { colour: '#91ad78', sparks: false };
+  return { colour: '#c8bfd6', sparks: true };
+}
+
+// Fireworks of the finish flight: the guild colours of menu design P (own choice, so the sky matches the windows).
+export const FIREWORK_COLOURS = ['#7b8fe0', '#5fae7e', '#e0a040', '#e0708e'];
+
+// Rocket number i: the corners take turns; the colour shifts by one each round, so corner and colour vary.
+export function rocketLaunch<T>(i: number, spots: T[]): { spot: T; colour: string } {
+  return { spot: spots[i % spots.length], colour: FIREWORK_COLOURS[(i + Math.floor(i / spots.length)) % FIREWORK_COLOURS.length] };
+}
+
+// TESTWERTE (own choice): rise time, burst size and life of a rocket and its stars
+const ROCKET = { rise: 0.9, speed: 8, stars: 60, starSpeed: 4, starLife: 1.6 };
 
 interface Flight {
   from: THREE.Vector3;
@@ -19,6 +41,7 @@ interface Flight {
   duration: number;
   done: () => void;
   quat: THREE.Quaternion;
+  shape: FlightShape;
 }
 
 // Stones flying on a fixed arc (no physics, same on every machine) - from the rock to the hands, from the hands to the
@@ -26,38 +49,114 @@ interface Flight {
 export class Effects {
   private flights: Flight[] = [];
   private flightMesh: THREE.InstancedMesh;
+  private logFlightMesh: THREE.InstancedMesh;
   private sparks: { p: THREE.Vector3; v: THREE.Vector3; life: number }[] = [];
   private sparkMesh: THREE.InstancedMesh;
-  private chips: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Vector3; life: number }[] = [];
-  private chipMesh: THREE.InstancedMesh;
+  private chips: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Vector3; life: number; colour: string }[] = [];
+  private chipMeshes = new Map<string, THREE.InstancedMesh>();
+  private chipGeo = new THREE.TetrahedronGeometry(0.11, 0);
+  private rockets: { p: THREE.Vector3; v: THREE.Vector3; life: number; colour: string }[] = [];
+  private stars: { p: THREE.Vector3; v: THREE.Vector3; life: number; colour: string }[] = [];
+  private starMeshes = new Map<string, THREE.InstancedMesh>();
+  private starGeo = new THREE.OctahedronGeometry(0.09, 0);
   private m = new THREE.Matrix4();
 
-  constructor(scene: THREE.Scene, geo: THREE.BufferGeometry, mat: THREE.Material) {
-    this.flightMesh = new THREE.InstancedMesh(geo, mat, 64);
-    this.flightMesh.count = 0;
-    this.flightMesh.castShadow = true;
-    this.flightMesh.frustumCulled = false;
-    scene.add(this.flightMesh);
+  constructor(private scene: THREE.Scene, geo: THREE.BufferGeometry, mat: THREE.Material, logMat: THREE.Material) {
+    const flights = (g: THREE.BufferGeometry, m: THREE.Material): THREE.InstancedMesh => {
+      const mesh = new THREE.InstancedMesh(g, m, 64);
+      mesh.count = 0;
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      return mesh;
+    };
+    this.flightMesh = flights(geo, mat);
+    this.logFlightMesh = flights(new THREE.BoxGeometry(1, 1, 1), logMat);
     this.sparkMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.05, 0), glow('#ffcf6b', 4), 200);
     this.sparkMesh.count = 0;
     this.sparkMesh.frustumCulled = false;
     scene.add(this.sparkMesh);
-    // Stone chips knocked off the rock: palette lightStone / lilacGrey tones.
-    this.chipMesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.11, 0), new MeshDefaultMaterial({ colorNode: color('#c8bfd6') }), 200);
-    this.chipMesh.count = 0;
-    this.chipMesh.castShadow = true;
-    this.chipMesh.frustumCulled = false;
-    scene.add(this.chipMesh);
   }
 
-  // Pick hits the rock: chips fly out towards the hitter, a few sparks.
-  hit(at: THREE.Vector3, towards: THREE.Vector3, chips = 8, sparks = 5): void {
+  // One chip mesh per colour (stone, wood, leaves), made on first use.
+  private chipMesh(colour: string): THREE.InstancedMesh {
+    let mesh = this.chipMeshes.get(colour);
+    if (!mesh) {
+      mesh = new THREE.InstancedMesh(this.chipGeo, new MeshDefaultMaterial({ colorNode: color(colour) }), 200);
+      mesh.count = 0;
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+      this.chipMeshes.set(colour, mesh);
+    }
+    return mesh;
+  }
+
+  // One glowing star mesh per firework colour, made on first use.
+  private starMesh(colour: string): THREE.InstancedMesh {
+    let mesh = this.starMeshes.get(colour);
+    if (!mesh) {
+      mesh = new THREE.InstancedMesh(this.starGeo, glow(colour, 3), 600);
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+      this.starMeshes.set(colour, mesh);
+    }
+    return mesh;
+  }
+
+  // A rocket goes up from the ground at `from` and bursts into stars of its colour.
+  firework(from: THREE.Vector3, colour: string): void {
+    this.starMesh(colour);
+    const v = new THREE.Vector3((Math.random() - 0.5) * 1.2, ROCKET.speed, (Math.random() - 0.5) * 1.2);
+    this.rockets.push({ p: from.clone(), v, life: ROCKET.rise * (0.85 + Math.random() * 0.3), colour });
+  }
+
+  private updateFireworks(dt: number): void {
+    for (const r of this.rockets) {
+      r.life -= dt;
+      r.v.y -= 4 * dt;
+      r.p.addScaledVector(r.v, dt);
+      this.stars.push({ p: r.p.clone(), v: new THREE.Vector3(0, -0.5, 0), life: 0.25, colour: r.colour }); // trail
+      if (r.life > 0) continue;
+      for (let i = 0; i < ROCKET.stars; i++) {
+        const dir = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize();
+        this.stars.push({ p: r.p.clone(), v: dir.multiplyScalar(ROCKET.starSpeed * (0.8 + Math.random() * 0.4)), life: ROCKET.starLife * (0.7 + Math.random() * 0.3), colour: r.colour });
+      }
+    }
+    this.rockets = this.rockets.filter((r) => r.life > 0);
+    const counts = new Map<string, number>();
+    for (const s of this.stars) {
+      s.life -= dt;
+      s.v.multiplyScalar(Math.max(0, 1 - 1.6 * dt)); // air drag
+      s.v.y -= 2.5 * dt;
+      s.p.addScaledVector(s.v, dt);
+      if (s.life <= 0) continue;
+      const sc = Math.min(1, s.life / 0.4);
+      this.m.compose(s.p, new THREE.Quaternion(), new THREE.Vector3(sc, sc, sc));
+      const k = counts.get(s.colour) ?? 0;
+      const mesh = this.starMesh(s.colour);
+      if (k < mesh.instanceMatrix.count) mesh.setMatrixAt(k, this.m);
+      counts.set(s.colour, k + 1);
+    }
+    this.stars = this.stars.filter((s) => s.life > 0);
+    for (const [colour, mesh] of this.starMeshes) {
+      mesh.count = Math.min(counts.get(colour) ?? 0, mesh.instanceMatrix.count);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  // A strike lands: chips of the node's material fly out towards the hitter; sparks only off stone.
+  hit(at: THREE.Vector3, towards: THREE.Vector3, kind: 'rock' | 'tree' | 'brush' = 'rock', chips = 8, sparks = 5): void {
+    const style = chipStyle(kind);
+    this.chipMesh(style.colour);
+    if (!style.sparks) sparks = 0;
     const out = towards.clone().setY(0).normalize();
     for (let i = 0; i < chips; i++) {
       const v = out.clone().multiplyScalar(1.5 + Math.random() * 2)
         .add(new THREE.Vector3((Math.random() - 0.5) * 3, 2 + Math.random() * 2.5, (Math.random() - 0.5) * 3));
       const r = new THREE.Vector3(Math.random() * 12, Math.random() * 12, Math.random() * 12);
-      this.chips.push({ p: at.clone(), v, r, life: 0.7 + Math.random() * 0.3 });
+      this.chips.push({ p: at.clone(), v, r, life: 0.7 + Math.random() * 0.3, colour: style.colour });
     }
     for (let i = 0; i < sparks; i++) {
       const v = out.clone().multiplyScalar(2).add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 + 0.3, Math.random() - 0.5).multiplyScalar(3.2));
@@ -65,8 +164,8 @@ export class Effects {
     }
   }
 
-  fly(from: THREE.Vector3, to: () => THREE.Vector3, done: () => void, quat = new THREE.Quaternion()): void {
-    this.flights.push({ from: from.clone(), to, t: 0, duration: TUNING.flightTime, done, quat });
+  fly(from: THREE.Vector3, to: () => THREE.Vector3, done: () => void, quat = new THREE.Quaternion(), shape: FlightShape = 'stone'): void {
+    this.flights.push({ from: from.clone(), to, t: 0, duration: TUNING.flightTime, done, quat, shape });
   }
 
   burst(at: THREE.Vector3): void {
@@ -78,6 +177,7 @@ export class Effects {
 
   update(dt: number): void {
     let n = 0;
+    let nl = 0;
     const done: Flight[] = [];
     for (const f of this.flights) {
       f.t += dt;
@@ -86,12 +186,15 @@ export class Effects {
       const p = f.from.clone().lerp(to, k);
       p.y += Math.sin(k * Math.PI) * TUNING.flightArc;
       const spin = new THREE.Quaternion().setFromEuler(new THREE.Euler(k * 3, k * 5, 0)).slerp(f.quat, k);
-      this.m.compose(p, spin, STONE);
-      this.flightMesh.setMatrixAt(n++, this.m);
+      this.m.compose(p, spin, f.shape === 'log' ? LOG : STONE);
+      if (f.shape === 'log') this.logFlightMesh.setMatrixAt(nl++, this.m);
+      else this.flightMesh.setMatrixAt(n++, this.m);
       if (k >= 1) done.push(f);
     }
     this.flightMesh.count = n;
     this.flightMesh.instanceMatrix.needsUpdate = true;
+    this.logFlightMesh.count = nl;
+    this.logFlightMesh.instanceMatrix.needsUpdate = true;
     for (const f of done) {
       this.flights.splice(this.flights.indexOf(f), 1);
       f.done();
@@ -106,7 +209,9 @@ export class Effects {
       if (s.life > 0) this.sparkMesh.setMatrixAt(n++, this.m);
     }
     this.sparks = this.sparks.filter((s) => s.life > 0);
-    n = 0;
+    this.sparkMesh.count = n;
+    this.sparkMesh.instanceMatrix.needsUpdate = true;
+    const counts = new Map<string, number>();
     for (const c of this.chips) {
       c.life -= dt;
       c.v.y -= 12 * dt;
@@ -119,13 +224,18 @@ export class Effects {
       const sc = Math.min(1, Math.max(0, c.life / 0.25));
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(c.r.x * c.life, c.r.y * c.life, c.r.z * c.life));
       this.m.compose(c.p, q, new THREE.Vector3(sc, sc, sc));
-      if (c.life > 0) this.chipMesh.setMatrixAt(n++, this.m);
+      if (c.life <= 0) continue;
+      const k = counts.get(c.colour) ?? 0;
+      const mesh = this.chipMesh(c.colour);
+      if (k < mesh.instanceMatrix.count) mesh.setMatrixAt(k, this.m);
+      counts.set(c.colour, k + 1);
     }
     this.chips = this.chips.filter((c) => c.life > 0);
-    this.chipMesh.count = n;
-    this.chipMesh.instanceMatrix.needsUpdate = true;
-    this.sparkMesh.count = n;
-    this.sparkMesh.instanceMatrix.needsUpdate = true;
+    for (const [colour, mesh] of this.chipMeshes) {
+      mesh.count = Math.min(counts.get(colour) ?? 0, mesh.instanceMatrix.count);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.updateFireworks(dt);
   }
 }
 

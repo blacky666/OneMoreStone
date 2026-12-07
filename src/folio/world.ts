@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { DayCycles, F, Fog, Lighting, Terrain, View, Wind, clamp, createRenderer, makePipeline, remap, setNoises } from './core';
+import { DayCycles, F, Fog, Lighting, Terrain, View, Wind, clamp, createRenderer, makePipeline, nightFactor, remap, setNoises } from './core';
 import { Flowers, Leaves, WindLines, weatherWind } from './extras';
 import { WaterSurface } from './water';
 import { LANTERN_MAX, lanternLights, lanternNight, paletteMaterial, updateObject } from './material';
@@ -33,6 +33,7 @@ export interface World {
   treeSpots: { x: number; z: number }[]; // for the rustling leaves
   groundAt: (x: number, z: number) => { grass: number; paved: number }; // terrain paint 0..1 (footstep sounds)
   lanterns: THREE.Object3D[]; // movable by the player (user 04.12.)
+  siteLanterns: THREE.Object3D[]; // fixed at the corners of the current building (concept rev 239), placed by the game
   benches: THREE.Object3D[];
   bushSpots: Placement[]; // for test hooks
   flowerSpots: THREE.Vector3[];
@@ -185,6 +186,12 @@ export async function createWorld(): Promise<World> {
     place('poleLights/poleLights.glb', 'poleLight', scenery.poleLights),
     place('scenery/scenery.glb', scenery.bridge.model, [scenery.bridge]),
   ]);
+  // site lanterns: copies of a placed lantern (same size and ground height), positioned by the game
+  const siteLanterns = [0, 1, 2, 3].map(() => {
+    const o = lanterns[0].clone();
+    F.scene.add(o);
+    return o;
+  });
   const poleLights = new PoleLights(poles);
   const bridgeWalk = new BridgeWalk(bridge, scenery.bridge);
 
@@ -211,6 +218,7 @@ export async function createWorld(): Promise<World> {
     treeSpots: trees.map((t) => ({ x: t.x, z: t.z })),
     groundAt: (x, z) => ({ grass: map.grassAt(x, z), paved: map.pavedAt(x, z) }),
     lanterns,
+    siteLanterns,
     benches,
     bushSpots,
     flowerSpots,
@@ -233,16 +241,12 @@ export async function createWorld(): Promise<World> {
       for (const f of extraFoliage) f.update(playerScreen);
       leaves.update(dt, focus, velocity);
       windLines.update(dt, focus);
-      // Lantern light: night factor from his day keyframes (dusk 0.15-0.3 in, dawn 0.65-0.85 out), TESTWERT edges.
-      const p = F.day.progress;
-      const sm = (x: number, a: number, b: number): number => {
-        const t = clamp((x - a) / (b - a), 0, 1);
-        return t * t * (3 - 2 * t);
-      };
-      lanternNight.value = Math.min(sm(p, 0.15, 0.3), 1 - sm(p, 0.65, 0.85));
+      // Lantern light: on while the lanterns burn (middle of dusk to middle of dawn, see DAY in config)
+      lanternNight.value = nightFactor(F.day.progress);
       const arr = lanternLights.array as THREE.Vector4[];
+      const lit = [...lanterns, ...siteLanterns];
       for (let i = 0; i < LANTERN_MAX; i++) {
-        const l = lanterns[i];
+        const l = lit[i];
         if (l) {
           const wp = l.getWorldPosition(new THREE.Vector3());
           arr[i].set(wp.x, wp.y + 0.5 * LANTERN_SCALE, wp.z, 1);

@@ -17,6 +17,7 @@ export interface Pose {
   carryKind?: 'stone' | 'log' | 'plank';
   lantern?: number; // index of the lantern this player carries, -1 none
   strike?: number; // pick strike progress 0..1, -1 not striking
+  tool?: 'pick' | 'axe'; // tool in the right hand
 }
 
 export interface Messages {

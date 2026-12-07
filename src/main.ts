@@ -4,23 +4,27 @@ import { MAP, STAT_DEFS, TUNING } from './config';
 import { MATERIAL, footprint, loadCastle, type MaterialId } from './game/blueprint';
 import { Construction, type PlaceEvent } from './game/construction';
 import { decodeState, encodeState, freshResources, siteBlocked } from './game/gameState';
-import { Resources } from './game/resources';
+import { Resources, nodeCentre, strikeCount, toolFor, type NodeKind } from './game/resources';
 import { Pending, sawKeepsGoing } from './game/hands';
-import { Team, goldForBlock, toolTierOpen, type StatTrack, type ToolId } from './game/team';
+import { Team, goldForBlock, loadFactor, playTime, toolTierOpen, type StatTrack, type ToolId } from './game/team';
 import { CastleSite } from './world/castleSite';
 import { ResourceView } from './world/resourceView';
 import { Sfx } from './audio/sfx';
 import { ambience, distanceGain, leavesLevel, surface } from './audio/sfxLogic';
-import { Effects } from './game/effects';
+import { Effects, rocketLaunch } from './game/effects';
+import { FinishFlight, buildingCentre } from './game/finishFlight';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
 import { PointerLock, turnByMouse } from './game/strafe';
 import { loadSettings, type Settings } from './game/settings';
 import { greetPose } from './game/greet';
 import { SettingsWindow, currentMenuPage, showMenuPage } from './ui/menu';
 import { joinCode } from './net/room';
-import { Player, setWrist, showCarry, strikeArms, strikePose, type CarryShape, type FigureParts, type Obstacle } from './game/player';
+import { Player, setWrist, showCarry, strikeArms, strikePose, toolBar, type CarryShape, type FigureParts, type Obstacle } from './game/player';
 import { clearSave, readSave, writeSave } from './game/save';
 import { Shop } from './ui/shop';
+import { pauseInfo } from './ui/pauseInfo';
+import { letterCard } from './ui/letterCard';
+import { clearOfBlocks, siteLanternSpots } from './game/siteLanterns';
 import { ICONS, Markers } from './ui/markers';
 import { CheatMenu } from './ui/cheatMenu';
 import { CHEAT_PARAM, LOCAL_CHEATS, cheatsEnabled, type CheatCommand } from './game/cheats';
@@ -73,9 +77,10 @@ async function main(): Promise<void> {
   const palette = paletteMaterial();
 
   // Our models (tools/blender/build_models.py), palette coloured like his.
-  const [figureScene, pickScene, stoneScene, rockScene, workshopScene, oakScene] = await Promise.all([
+  const [figureScene, pickScene, axeScene, stoneScene, rockScene, workshopScene, oakScene] = await Promise.all([
     world.gltf('../models/figure.glb'),
     world.gltf('../models/pickaxe.glb'),
+    world.gltf('../models/axe.glb'),
     world.gltf('../models/stone.glb'),
     world.gltf('../models/rock.glb'),
     world.gltf('../models/workshop.glb'),
@@ -121,19 +126,26 @@ async function main(): Promise<void> {
     const armR = part('armR');
     const legL = part('legL');
     const legR = part('legR');
-    const pick = pickScene.children[0].clone();
-    pick.traverse((c) => {
-      const m = c as THREE.Mesh;
-      if (m.isMesh) {
-        m.material = palette;
-        m.castShadow = true;
-      }
-    });
-    // In the right hand: handle forward, head standing upright in the swing plane.
-    // model: handle along +Y, head arc along X -> arm space: handle forward (+Z), head arc vertical (+Y)
-    pick.position.set(0, -0.54, 0.02);
-    pick.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
-    armR.add(pick);
+    // Tools in the right hand: handle forward, head standing upright in the swing plane.
+    // model: handle along +Y, head along X -> arm space: handle forward (+Z), head vertical (+Y)
+    const inHand = (src: THREE.Object3D): THREE.Object3D => {
+      const t = src.children[0].clone();
+      t.traverse((c) => {
+        const m = c as THREE.Mesh;
+        if (m.isMesh) {
+          m.material = palette;
+          m.castShadow = true;
+        }
+      });
+      t.position.set(0, -0.54, 0.02);
+      t.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
+      armR.add(t);
+      return t;
+    };
+    const pick = inHand(pickScene);
+    const axe = inHand(axeScene);
+    axe.rotateY(Math.PI); // about the handle: the edge leads in the downward chop (seen in side frames)
+    axe.visible = false;
     const carry = new THREE.InstancedMesh(stoneGeo, palette, 8); // carry 6 at the last upgrade + 1 skill, with room
     carry.count = 0;
     carry.castShadow = true;
@@ -145,7 +157,7 @@ async function main(): Promise<void> {
     carryLog.frustumCulled = false;
     root.add(carryLog);
     scene.add(root);
-    return { root, armL, armR, legL, legR, pick, carry, carryLog };
+    return { root, armL, armR, legL, legR, pick, axe, carry, carryLog };
   };
 
   // ---- the castle (concept "Stein für Stein"): plans, progress, mining sites ------------------------------------------
@@ -155,7 +167,7 @@ async function main(): Promise<void> {
   let resources = freshResources(castle, 1);
   const castleSite = new CastleSite(scene, castle, construction, { stoneGeo, palette, wood });
   const resourceView = new ResourceView(scene, { rockMesh: meshOf(rockScene), stoneGeo, palette, wood, treeVisual: oakScene, foliage: world.extraFoliage });
-  const effects = new Effects(scene, stoneGeo, palette);
+  const effects = new Effects(scene, stoneGeo, palette, wood);
   const planOf = (b: number) => castle.buildings[Math.min(b, castle.buildings.length) - 1];
   const centreOf = (b: number): THREE.Vector3 => {
     const f = footprint(planOf(b));
@@ -182,17 +194,38 @@ async function main(): Promise<void> {
       const p = new THREE.Vector3(x, 0, -z).applyMatrix4(workshop.matrixWorld);
       Object.assign(workshopCircles[i], { x: p.x, z: p.z, r });
     });
+    placeSiteLanterns();
   };
+  // Lanterns at the corners of the current building (concept rev 239); they burn at night like the movable ones.
+  const siteLanternCircles: Obstacle[] = world.siteLanterns.map(() => ({ x: 0, z: 0, r: 0 }));
+  function placeSiteLanterns(): void {
+    const b = Math.min(construction.building, castle.buildings.length);
+    const blocks = clearOfBlocks(castle, b, 0.6);
+    const things = [...resources.nodes, ...resources.piles, ...(resources.sawHorse ? [resources.sawHorse] : [])];
+    const w = resources.workshop;
+    const free = (x: number, z: number): boolean => blocks(x, z) && things.every((t) => Math.hypot(x - t.x, z - t.z) > 1.6)
+      && Math.hypot(x - w.x, z - w.z) > TUNING.workshopHalf * Math.SQRT2 + 0.6;
+    siteLanternSpots(castle.buildings[b - 1], free).forEach((p, i) => {
+      const l = world.siteLanterns[i];
+      if (!l) return;
+      l.position.x = p.x;
+      l.position.z = p.z;
+      Object.assign(siteLanternCircles[i], { x: p.x, z: p.z, r: 0.45 * l.scale.x });
+    });
+  }
   placeWorkshop();
   resourceView.sync(resources);
 
   // Way markers at the screen edge: building site, mining sites, Bauhütte (user 05.12.).
   const markSite = new THREE.Vector3();
   const markRes = new THREE.Vector3();
+  const markWood = new THREE.Vector3();
+  let woodShown = false;
   const markShop = new THREE.Vector3();
   const markers = new Markers(
     [
-      { pos: markRes, icon: ICONS.quarry, title: 'Abbauorte' },
+      { pos: markRes, icon: ICONS.quarry, title: 'Felsen' },
+      { pos: markWood, icon: ICONS.forest, title: 'Wald', active: () => woodShown },
       { pos: markSite, icon: ICONS.site, title: 'Bauplatz' },
       { pos: markShop, icon: ICONS.workshop, title: 'Bauhütte' },
     ],
@@ -200,8 +233,11 @@ async function main(): Promise<void> {
   );
   const updateMarkers = (): void => {
     markSite.copy(centreOf(construction.building)).setY(1.5);
-    const rocks = resources.nodes.filter((n) => n.kind === 'rock');
-    if (rocks.length) markRes.set(rocks.reduce((s, n) => s + n.x, 0) / rocks.length, 1, rocks.reduce((s, n) => s + n.z, 0) / rocks.length);
+    const rocks = nodeCentre(resources.nodes, 'rock');
+    if (rocks) markRes.set(rocks.x, 1, rocks.z);
+    const wood = nodeCentre(resources.nodes, 'tree');
+    woodShown = wood !== null;
+    if (wood) markWood.set(wood.x, 1.5, wood.z);
     markShop.set(resources.workshop.x, 1.5, resources.workshop.z);
   };
 
@@ -215,7 +251,7 @@ async function main(): Promise<void> {
   player.bridgeAt = world.bridgeAt;
   player.feet.set(MAP.start.x, 0, MAP.start.z);
   player.yaw = Math.PI; // towards the Feldsteinmauer (north)
-  const circles = (): Obstacle[] => [...world.trunks, ...workshopCircles, ...resourceView.obstacles(), ...lanternCircles];
+  const circles = (): Obstacle[] => [...world.trunks, ...workshopCircles, ...resourceView.obstacles(), ...lanternCircles, ...siteLanternCircles];
   player.update(0, [], [...world.trunks, ...workshopCircles], []);
 
   // ---- lanterns: the small ones can be picked up (E) and set down elsewhere to light the site (user 04.12.) -----------
@@ -285,24 +321,25 @@ async function main(): Promise<void> {
     const at = new THREE.Vector3(n.x, 0, n.z);
     const toPlayer = new THREE.Vector3(player.feet.x - n.x, 0, player.feet.z - n.z).normalize();
     sfx.play('pick_hit');
-    effects.hit(at.clone().addScaledVector(toPlayer, n.kind === 'rock' ? 1.0 : 0.4).setY(0.7), toPlayer, 10, 8);
+    effects.hit(at.clone().addScaledVector(toPlayer, n.kind === 'rock' ? 1.0 : 0.4).setY(0.7), toPlayer, n.kind, 10, 8);
     resourceView.shake(id, 0.12);
     if (net.isHost) harvest(id);
     else net.send('harvest', { node: id });
   };
   // Host: one strike on a node with the team's damage; a finished piece flies onto its heap.
+  // Strikes per piece on a node of this kind (the brush always takes brushHp axe strikes).
+  const strikesNeeded = (kind: NodeKind): number => (kind === 'brush' ? TUNING.brushHp : team.strikes(toolFor(kind)));
+
   function harvest(id: number): void {
     const n = resources.nodes.find((x) => x.id === id);
     if (!n) return;
-    const tool: ToolId = n.kind === 'rock' ? 'pick' : 'axe';
-    if (tool === 'axe' && team.letters < 1) return;
-    const damage = team.stat('strike') * TUNING.toolSpeed ** team.tool(tool) * team.stat('mineSpeed');
-    const m = resources.hit(id, damage, Math.random() < team.stat('doubleYield'));
+    if (n.kind !== 'rock' && team.letters < 1) return;
+    const m = resources.hit(id, strikesNeeded(n.kind), Math.random() < team.stat('doubleYield'));
     worldDirty = true;
     if (!m) return;
     sfx.play('rock_crack', heard(new THREE.Vector3(n.x, 0, n.z)));
     const pile = resources.pile(m)!;
-    effects.fly(new THREE.Vector3(n.x, 1.2, n.z), () => new THREE.Vector3(pile.x, 0.6, pile.z), () => sfx.play('stone_to_pile', heard(new THREE.Vector3(pile.x, 0, pile.z))));
+    effects.fly(new THREE.Vector3(n.x, 1.2, n.z), () => new THREE.Vector3(pile.x, 0.6, pile.z), () => sfx.play('stone_to_pile', heard(new THREE.Vector3(pile.x, 0, pile.z))), undefined, m === 'holz' ? 'log' : 'stone');
     if (Math.random() < team.stat('luck')) {
       const kind = team.find();
       if (kind === 'gem') {
@@ -325,6 +362,12 @@ async function main(): Promise<void> {
   const cursor = new THREE.Vector2(0, 0);
   const raycaster = new THREE.Raycaster();
   let closeup: [THREE.Vector3, THREE.Vector3] | null = null; // screenshot camera override
+  // Finish flight (concept rev 239): camera round the finished building, fireworks, then the Zunftbrief window.
+  let flight: FinishFlight | null = null;
+  let flightZoom = 0; // zoom before the flight, restored after
+  let rocketNo = 0;
+  const letterEl = document.getElementById('letter')!;
+  const flightSkip = document.getElementById('flightSkip')!;
 
   // ---- co-op --------------------------------------------------------------------------------------------------------
   const { code, isHost } = roomFromUrl();
@@ -337,17 +380,51 @@ async function main(): Promise<void> {
 
   const toast = document.getElementById('toast')!;
   let toastTimer = 0;
-  const showToast = (text: string): void => {
+  const showToast = (text: string, seconds = 2.5): void => {
     toast.textContent = text;
     toast.classList.add('show');
-    toastTimer = 2.5;
+    toastTimer = seconds;
   };
   const sendTeam = (): void => net.send('team', team.toJSON());
   const sendWorld = (): void => {
     worldDirty = false;
     net.send('world', resources.encode());
   };
-  const LETTER_TEXT: Record<number, string> = { 1: 'Zunftbrief: Axt freigeschaltet!', 2: 'Zunftbrief: Schaufel und erste Helferplätze freigeschaltet!' };
+  const LETTER_UNLOCK: Record<number, string> = { 1: 'Axt freigeschaltet', 2: 'Schaufel und erste Helferplätze freigeschaltet' };
+  const showLetter = (b: number): void => {
+    const plan = castle.buildings[b - 1];
+    document.getElementById('letterBody')!.innerHTML = letterCard({ name: plan.name, number: plan.number, time: playTime(team.times[b] ?? 0),
+      unlock: LETTER_UNLOCK[b] ?? 'Zunftbrief erhalten', next: castle.buildings[b]?.name ?? null });
+    letterEl.classList.add('open');
+  };
+  const closeLetter = (): void => {
+    if (!letterEl.classList.contains('open')) return;
+    letterEl.classList.remove('open');
+    pointerLock?.lock(); // the click or key that closed it is the gesture the browser needs
+  };
+  // Building b is finished: the flight round it, or straight the Zunftbrief when switched off in the settings.
+  const startFinish = (b: number): void => {
+    if (!settings.finishFlight || !castle.buildings[b - 1]) {
+      showLetter(b);
+      return;
+    }
+    flight = new FinishFlight(b, F.view.spherical.theta);
+    flightZoom = F.view.zoom.baseRatio;
+    F.view.zoom.baseRatio = 0; // fully out: folio's widest view
+    rocketNo = 0;
+    document.body.classList.add('flight');
+  };
+  const endFlight = (): void => {
+    if (!flight) return;
+    const b = flight.building;
+    F.view.spherical.theta = flight.theta0;
+    F.view.zoom.baseRatio = flightZoom;
+    F.view.updateOptimalArea();
+    flight = null;
+    document.body.classList.remove('flight');
+    flightSkip.classList.remove('show');
+    showLetter(b);
+  };
   const relayout = (): void => {
     const b = Math.min(construction.building, castle.buildings.length);
     resources.layout(b, siteBlocked(castle, b));
@@ -365,7 +442,7 @@ async function main(): Promise<void> {
     }
     if (ev.building) {
       team.letters += 1;
-      showToast(LETTER_TEXT[team.letters] ?? 'Zunftbrief erhalten!');
+      startFinish(b);
       relayout();
     }
   };
@@ -429,10 +506,11 @@ async function main(): Promise<void> {
       showToast('Meisterrolle erhalten!');
       sfx.play('milestone');
     }
-    if (d.letters > team.letters) showToast(LETTER_TEXT[d.letters] ?? 'Zunftbrief erhalten!');
+    const finished = d.letters > team.letters ? d.letters : 0; // letters = finished buildings
     if (buyPending && d.gold < team.gold) sfx.play('buy_coins');
     buyPending = false;
     team = Team.from(d);
+    if (finished) startFinish(finished);
     shop.render();
   });
   net.on('harvest', (d) => net.isHost && harvest(d.node));
@@ -601,6 +679,10 @@ async function main(): Promise<void> {
     pauseEl.classList.add('open');
     document.body.classList.add('paused');
     document.getElementById('pauseNote')!.textContent = others.size > 0 ? 'Mehrspieler: das Spiel läuft weiter.' : '';
+    const pb = construction.building, plan = castle.buildings[pb - 1];
+    const info = document.getElementById('pauseInfo')!;
+    info.hidden = !plan;
+    if (plan) info.innerHTML = pauseInfo({ plan, buildings: castle.buildings.length, placed: construction.placed(pb), active: construction.activeSection(pb), rolls: team.rolls, time: playTime(team.times[pb] ?? 0) });
     music.toMenu(); // the track fades out and pauses, the menu loop plays quietly (user 05.12.)
   };
   const resume = (): void => {
@@ -611,6 +693,15 @@ async function main(): Promise<void> {
     music.toGame();
   };
   on('pauseContinue', resume);
+  // Emergency exit (user 06.12.): stuck somewhere? Back to the start point, hands and lantern kept.
+  on('pauseFree', () => {
+    player.climbing = false;
+    player.feet.set(MAP.start.x, 0, MAP.start.z);
+    player.yaw = Math.PI;
+    F.view.snap(player.feet);
+    resume();
+    showToast('Freigesetzt – zurück am Start');
+  });
   on('pauseSettings', () => {
     pauseEl.classList.remove('open');
     settingsWin.onClose = () => pauseEl.classList.add('open');
@@ -635,11 +726,28 @@ async function main(): Promise<void> {
       if (performance.now() - pausedAt > 300) resume(); // not the same Esc that released the mouse
     } else if (started && !windowOpen()) openPause();
   });
+  // During the flight every key and mouse button is taken: after FINISH.skipAfter it skips to the Zunftbrief.
+  // Enter, Space or Esc close the Zunftbrief.
+  const takeInput = (e: Event, key?: string): void => {
+    if (flight) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (flight.canSkip) endFlight();
+    } else if (letterEl.classList.contains('open') && key && ['Enter', 'Space', 'Escape'].includes(key)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeLetter();
+    }
+  };
+  window.addEventListener('keydown', (e) => !e.repeat && takeInput(e, e.code), { capture: true });
+  window.addEventListener('pointerdown', (e) => takeInput(e), { capture: true });
+  document.getElementById('letterOk')!.addEventListener('click', closeLetter);
+  for (const t of ['pointerdown', 'mousedown', 'wheel'] as const) letterEl.addEventListener(t, (e) => e.stopPropagation());
   let framesDrawn = 0;
   const canvas = F.renderer.domElement;
   // Strafe: the captured mouse turns the view (and the figure); captured from the start click on (user 05.12.).
   let mouseTurned = false;
-  const windowOpen = (): boolean => shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open') || settingsWin.isOpen;
+  const windowOpen = (): boolean => shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open') || settingsWin.isOpen || flight !== null || letterEl.classList.contains('open');
   const pointerLock = strafeOn
     ? new PointerLock(canvas, (dx, middle) => {
         // mouse movement turns camera and figure; with the middle button held only the camera (user 05.12.)
@@ -749,6 +857,7 @@ async function main(): Promise<void> {
     milestone: document.getElementById('milestone')!,
     rolls: document.getElementById('rolls')!,
     hint: document.getElementById('hint')!,
+    tools: document.getElementById('tools')!,
     ring: document.getElementById('ring')!,
   };
   const link = `${location.origin}${location.pathname}?room=${code}`;
@@ -994,6 +1103,8 @@ async function main(): Promise<void> {
     save: () => saveNow(),
     hold: (down: boolean) => (mouseDown = down),
     lanterns: () => world.lanterns.map((l) => ({ x: l.position.x, z: l.position.z })),
+    siteLanterns: () => world.siteLanterns.map((l) => ({ x: l.position.x, y: l.position.y, z: l.position.z })),
+    flight: () => ({ t: flight?.t ?? null, theta: F.view.spherical.theta, letter: letterEl.classList.contains('open'), body: document.body.className }), // test hook
     propSize: () => {
       const size = (o: THREE.Object3D): number[] => {
         const b = new THREE.Box3();
@@ -1016,7 +1127,7 @@ async function main(): Promise<void> {
     musicEnd: (left = 1) => music.seekToEnd(left),
     cheat: (command: CheatCommand, value = 0) => runCheat(command, value),
     speed: () => gameSpeed,
-    state: () => ({ building: construction.building, section: construction.activeSection(construction.building), placed: construction.count(construction.building), gold: team.gold, rolls: team.rolls, letters: team.letters, carried, carryKind: carryM, piles: resources.piles.map((p) => [p.material, p.count]), theta: F.view.spherical.theta, peers: others.size, isHost, code, day: F.day.progress }),
+    state: () => ({ times: team.times, building: construction.building, section: construction.activeSection(construction.building), placed: construction.count(construction.building), gold: team.gold, rolls: team.rolls, letters: team.letters, carried, carryKind: carryM, piles: resources.piles.map((p) => [p.material, p.count]), theta: F.view.spherical.theta, peers: others.size, isHost, code, day: F.day.progress }),
   };
 
   // ---- loop ---------------------------------------------------------------------------------------------------------
@@ -1032,6 +1143,9 @@ async function main(): Promise<void> {
   F.renderer.setAnimationLoop(() => {
     const realDt = clock.getDelta();
     const dt = paused && others.size === 0 ? 0 : Math.min(realDt, 0.05) * gameSpeed; // alone the pause stops the game
+    // Active play time of the current building (concept: target times "werden gemessen"); real seconds, not the
+    // cheat speed; not while paused or the tab is hidden.
+    if (net.isHost && started && !paused && !flight && !letterEl.classList.contains('open') && document.visibilityState === 'visible' && construction.building <= castle.buildings.length) team.addTime(construction.building, Math.min(realDt, 0.05));
     fpsFrames++;
     fpsTime += realDt;
     if (fpsTime >= 0.5) {
@@ -1039,9 +1153,9 @@ async function main(): Promise<void> {
       fpsFrames = 0;
       fpsTime = 0;
     }
-    player.moveSpeed = team.stat('move');
+    player.moveSpeed = team.stat('move') * loadFactor(carried * weightOf(carryM), carryCap(), team.has('leichterSchritt'));
     player.climbSpeed = TUNING.climbSpeed;
-    player.blocked = !started || paused || shop.isOpen || cheatMenu.isOpen;
+    player.blocked = !started || paused || shop.isOpen || cheatMenu.isOpen || flight !== null || letterEl.classList.contains('open');
     autosaveTimer -= dt;
     if (autosaveTimer <= 0) {
       autosaveTimer = TUNING.autosave;
@@ -1083,7 +1197,23 @@ async function main(): Promise<void> {
     playerScreen.set(sp.x * 0.5 + 0.5, -sp.y * 0.5 + 0.5);
     velocity.subVectors(player.feet, lastFeet).divideScalar(Math.max(dt, 1e-3));
     lastFeet.copy(player.feet);
-    world.update(dt, player.feet, playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
+    let focus = player.feet;
+    if (flight) {
+      const rockets = flight.update(realDt);
+      const plan = castle.buildings[flight.building - 1];
+      const c = buildingCentre(plan);
+      focus = new THREE.Vector3(c.x, c.y, c.z);
+      F.view.spherical.theta = flight.theta;
+      F.view.updateOptimalArea();
+      const spots = siteLanternSpots(plan);
+      for (let k = 0; k < rockets; k++) {
+        const r = rocketLaunch(rocketNo++, spots);
+        effects.firework(new THREE.Vector3(r.spot.x, 0, r.spot.z), r.colour);
+      }
+      flightSkip.classList.toggle('show', flight.canSkip);
+      if (flight.done) endFlight();
+    }
+    world.update(dt, focus, playerScreen, velocity.multiplyScalar(0.02), [player.feet, ...[...others.values()].map((o) => o.fig.root.position)]);
     // Ambience (sfxLogic.ambience): the leaves in the game, silent on the start screen and in the pause menu.
     sfx.ambience(ambience({ started, paused, wind: F.wind.strength.value, leaves: leavesLevel(player.feet.x, player.feet.z, world.treeSpots, 3, 25) }));
     sfx.setMuted(music.muted);
@@ -1158,6 +1288,7 @@ async function main(): Promise<void> {
       hint = 'E: Laterne abstellen';
     } else if (node) {
       const needsAxe = node.kind !== 'rock' && team.letters < 1;
+      if (!needsAxe) player.tool = toolFor(node.kind); // the right tool in hand (user 06.12.: automatic)
       const behindBrush = node.kind === 'tree' && resources.brushStanding();
       const m: MaterialId = node.kind === 'rock' ? 'stein' : 'holz';
       const pickHint = pile && pile.count > 0 ? ` · E: ${pile.count} ${MATERIAL[pile.material].name} aufheben` : '';
@@ -1165,7 +1296,8 @@ async function main(): Promise<void> {
       else if (behindBrush) hint = 'Erst das Gestrüpp roden';
       else if (node.kind !== 'brush' && resources.pileRoom(m) <= 0) hint = `Haufen voll${pickHint || ' – am Haufen aufheben'}`;
       else {
-        hint = `Klicken: ${node.kind === 'rock' ? 'abbauen' : node.kind === 'tree' ? 'fällen' : 'roden'}${pickHint}`;
+        const sc = strikeCount(node.hp, strikesNeeded(node.kind));
+        hint = `Klicken: ${node.kind === 'rock' ? 'abbauen' : node.kind === 'tree' ? 'fällen' : 'roden'} (${sc.done}/${sc.need})${pickHint}`;
         if (mouseDown && swingTimer <= 0) {
           swingTimer = TUNING.swingCooldown;
           player.face(new THREE.Vector3(node.x, 0, node.z));
@@ -1198,7 +1330,7 @@ async function main(): Promise<void> {
     castleSite.setHighlight(target);
     castleSite.update();
     player.setCarried(carried, shapeOf(carryM));
-    if (heldLantern >= 0) myFig.pick.visible = false;
+    if (heldLantern >= 0) myFig.pick.visible = myFig.axe.visible = false;
     effects.update(dt);
 
     for (const o of others.values()) {
@@ -1213,8 +1345,8 @@ async function main(): Promise<void> {
       o.fig.legL.rotation.x = s;
       o.fig.legR.rotation.x = -s;
       const c = o.pose.carry ?? 0;
-      showCarry(o.fig, c, o.pose.carryKind ?? 'stone');
-      if ((o.pose.lantern ?? -1) >= 0) o.fig.pick.visible = false;
+      showCarry(o.fig, c, o.pose.carryKind ?? 'stone', o.pose.tool ?? 'pick');
+      if ((o.pose.lantern ?? -1) >= 0) o.fig.pick.visible = o.fig.axe.visible = false;
       o.fig.armL.rotation.set(c > 0 ? -1.0 : -s * 0.8, 0, c > 0 ? -0.22 : 0);
       o.fig.armR.rotation.set(c > 0 ? -1.0 : s * 0.8, 0, c > 0 ? 0.22 : 0);
       r.rotation.order = 'YXZ';
@@ -1233,7 +1365,7 @@ async function main(): Promise<void> {
     poseTimer -= dt;
     if (poseTimer <= 0) {
       poseTimer = 0.08;
-      net.send('pose', { x: player.feet.x, y: player.feet.y, z: player.feet.z, yaw: player.yaw, carry: carried, carryKind: shapeOf(carryM), lantern: heldLantern, strike: player.strikeT });
+      net.send('pose', { x: player.feet.x, y: player.feet.y, z: player.feet.z, yaw: player.yaw, carry: carried, carryKind: shapeOf(carryM), lantern: heldLantern, strike: player.strikeT, tool: player.tool });
     }
 
     const plan = castle.buildings[b - 1];
@@ -1250,6 +1382,9 @@ async function main(): Promise<void> {
     ui.milestone.textContent = `Zunftbriefe ${team.letters}`;
     ui.rolls.textContent = `${team.rolls}`;
     ui.hint.textContent = hint;
+    const bar = toolBar(team.letters >= 1 ? { pick: team.tool('pick'), axe: team.tool('axe') } : { pick: team.tool('pick') }, player.tool)
+      .map((t) => `<span class="tool${t.active ? ' on' : ''}">${t.name}</span>`).join('');
+    if (ui.tools.innerHTML !== bar) ui.tools.innerHTML = bar;
     const k = sawTimer >= 0 ? 1 - sawTimer / TUNING.sawTime : holdSlot >= 0 ? holdTime / team.stat('place') : 0;
     ui.ring.style.background = k > 0 ? `conic-gradient(#ffd166 ${k * 360}deg, rgba(255,255,255,.18) 0)` : 'none';
     ui.ring.style.mask = 'radial-gradient(circle, transparent 15px, #000 16px)';
@@ -1265,7 +1400,7 @@ async function main(): Promise<void> {
       F.view.camera.updateMatrixWorld();
     }
     updateMarkers();
-    markers.update(F.view.camera, document.body.classList.contains('started') && !shop.isOpen && !cheatMenu.isOpen);
+    markers.update(F.view.camera, document.body.classList.contains('started') && !shop.isOpen && !cheatMenu.isOpen && !flight);
     world.pipeline.render();
     // the first frames compile the shaders; only then is the game really ready
     if (++framesDrawn === 3) {

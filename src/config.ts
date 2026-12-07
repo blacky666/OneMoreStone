@@ -18,12 +18,14 @@ export const TUNING = {
   milestoneGrowth: 1.15, // TESTWERT
   eyeHeight: 1.54, // m, figure eye height (capsule 0.9 + 0.64)
   playerRadius: 0.35, // m
+  carrySlow: 0.2, // walking -20 % at full load, from half the capacity on (Konzept rev 239)
   autosave: 30, // s, TESTWERT (Konzept rev 203: "alle 30 s und beim Schließen des Tabs")
   workshopReach: 3.2, // m from the shed centre where E opens the shop, TESTWERT
   requestTimeout: 2, // s a guest waits for the host's answer to take/put/place/saw, TESTWERT (own choice)
+  siteLanternGap: 1.5, // m, site lanterns stand this far off the building's corners, TESTWERT (own choice)
   workshopHalf: 2.9, // m, half extent of the Bauhütte incl. the stones beside it (measured: WORKSHOP_COLLIDERS 2.45 + 0.45)
   // ---- concept "Stein für Stein" (Konzept rev 171) ----
-  strikeBase: 1, // damage per strike at level 0 ("+1 Schaden pro Schlag" per level), TESTWERT (Konzept rev 171)
+  strikeBase: 8, // strikes per stone/log at the start, each Schlagkraft level one fewer, at least 1 (user 06.12.)
   toolSpeed: 1.5, // each tool tier speeds up mining by this factor, TESTWERT (Konzept rev 171)
   placeMin: 0.2, // s, lower limit of the place time, TESTWERT (Konzept rev 171)
   moveCap: 2, // Lauftempo upgrades at most double the speed (+100 %), TESTWERT (Konzept rev 171)
@@ -31,11 +33,9 @@ export const TUNING = {
   placeWindow: 6, // per material, this many next free blocks of the active section glow and can be set; TESTWERT (Konzept rev 203)
   lastBuilding: 2, // stage 1 can build up to here; the next building is shown but locked
   // Mining sites (concept "Abbauorte"); they wander to each new building.
-  rockHp: 2, // damage per stone ("1,0 s pro Stein (2 Schläge)"), TESTWERT (Konzept rev 171)
   rockStones: 10, // stones per rock before it regrows, TESTWERT (Konzept rev 203)
   rockRegrow: 60, // s, TESTWERT (Konzept rev 171)
   rocksPerSite: 3, // TESTWERT (Konzept rev 203)
-  treeHp: 3, // damage per log ("1,6 s pro Balken" at a 0.6 s swing), TESTWERT (Konzept rev 171, rounded)
   treeLogs: 3, // logs per tree before it regrows, TESTWERT (Konzept rev 203)
   treeRegrow: 90, // s, TESTWERT (Konzept rev 203)
   treesPerSite: 8, // TESTWERT (Konzept rev 203)
@@ -53,6 +53,19 @@ export const TUNING = {
   splinterEvery: 10, // every 10th luck find is a Rollen-Splitter, TESTWERT (Konzept rev 203)
   splintersPerRoll: 5, // splinters for one Meisterrolle, TESTWERT (Konzept rev 203)
 } as const;
+
+// Finish flight (concept rev 239 "Abschlussfahrt"): the camera circles the finished building once in 8 s, fireworks from
+// second 2, then the Zunftbrief; any key skips it after 1 s. Seconds.
+export const FINISH = {
+  duration: 8,
+  fireworksFrom: 2,
+  skipAfter: 1,
+  rocketGap: 0.5, // TESTWERT (own choice): one rocket every half second
+};
+
+// Day and night (user 07.12.: "15 min Tag und 5 min Nacht"), minutes. The night block holds dusk and dawn; their 1 min each
+// is kept from concept rev 239. Lanterns burn from the middle of dusk to the middle of dawn (4 min).
+export const DAY = { light: 15, dusk: 1, night: 3, dawn: 1 };
 
 // The six stats (concept table "Die sechs Werte"): price of level n = baseCost * rate^n. TESTWERT (Konzept rev 171).
 export const STAT_DEFS = [

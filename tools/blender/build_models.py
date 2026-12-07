@@ -1,7 +1,7 @@
 # Builds the One More Stone models for the web version in the modelling manner of Bruno Simon's folio-2025:
 # bevelled low-poly shapes, coloured only through UVs into his 128x4 palette texture (public/folio/palette.png).
 # Run: blender --background --factory-startup --python tools/blender/build_models.py
-# Output: public/models/figure.glb (parts with their pivots for animation), pickaxe.glb, stone.glb, rock.glb, workshop.glb
+# Output: public/models/figure.glb (parts with their pivots for animation), pickaxe.glb, axe.glb, stone.glb, rock.glb, workshop.glb
 import bmesh
 import bpy
 import math
@@ -245,6 +245,56 @@ def build_pickaxe():
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# Felling axe (forest axe): overall length 0.65-0.70 m and a head of 0.85-1 kg (Husqvarna forest axe / A1400 product
+# pages), cutting edge 9.5 cm (Barebones felling axe, 3.75 in). Head length 0.18 m is an estimate (no source found).
+# Hickory handle 0.66 m with a knob, iron head: short poll behind the eye, a wedge blade that thins and widens towards
+# the edge with a slight beard, bright honed edge. Pivot at the grip (0.15 m above the knob, as the pickaxe); the
+# handle runs along +Z, the blade points to +X (the side of the pick point).
+def build_axe():
+    reset()
+    parts = []
+    top = 0.66
+    parts.append(box('handle', (0.034, 0.03, top), (0, 0, top / 2), 'wood', bevel=0.011, taper=(0.9, 0.9)))
+    parts.append(box('knob', (0.046, 0.04, 0.045), (0, 0, 0.02), 'wood', bevel=0.016))
+    cz = top - 0.035  # head centre height
+    parts.append(box('eye', (0.06, 0.036, 0.065), (0, 0, cz), 'iron', bevel=0.01))
+    parts.append(box('poll', (0.03, 0.034, 0.06), (-0.042, 0, cz), 'iron', bevel=0.008))
+    parts.append(box('wedge', (0.026, 0.02, 0.01), (0, 0, cz + 0.037), 'wood', bevel=0.003))
+    # blade: rings along +X from the eye to the edge
+    stations = 9
+    x0, x1 = 0.03, 0.15
+    bm = bmesh.new()
+    rings = []
+    for i in range(stations):
+        u = i / (stations - 1)
+        x = x0 + (x1 - x0) * u
+        w = 0.034 * (1 - u) ** 1.2 + 0.004          # thickness: eye -> thin edge
+        h = 0.062 + (0.095 - 0.062) * u ** 1.6      # height: eye -> 9.5 cm edge
+        zc = cz - 0.012 * u ** 2                     # slight beard
+        ring = [bm.verts.new(Vector((x, sy * w / 2, zc + sz * h / 2))) for sy, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        rings.append(ring)
+    for i in range(stations - 1):
+        a_, b_ = rings[i], rings[i + 1]
+        for k in range(4):
+            bm.faces.new((a_[k], a_[(k + 1) % 4], b_[(k + 1) % 4], b_[k]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new('blade')
+    bm.to_mesh(me)
+    bm.free()
+    blade = bpy.data.objects.new('blade', me)
+    bpy.context.collection.objects.link(blade)
+    colour(blade, 'iron')
+    parts.append(blade)
+    parts.append(box('edge', (0.008, 0.009, 0.094), (x1 - 0.002, 0, cz - 0.012), 'lightStone', bevel=0.002))
+    for p in parts:
+        bpy.context.view_layer.objects.active = p
+    obj = join('axe', parts, (0, 0, 0.15))
+    export(os.path.join(OUT, 'axe.glb'), [obj])
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # Building stone: 0.6 x 0.3 x 0.3 m (smithy.json stone_size), bevelled, light stone colour from the palette.
 def build_stone():
     reset()
@@ -337,6 +387,7 @@ def build_workshop():
 
 build_figure()
 build_pickaxe()
+build_axe()
 build_stone()
 build_rock()
 build_workshop()

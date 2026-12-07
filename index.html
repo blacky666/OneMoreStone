@@ -20,6 +20,10 @@
       .hint { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-weight: 800; font-size: 17px; white-space: nowrap;
               background: rgba(70, 40, 140, .32); border-radius: 14px; padding: 8px 16px; backdrop-filter: blur(4px); }
       .hint:empty { display: none; }
+      /* tool bar bottom left (user 06.12.): owned tools, the one in hand highlighted */
+      .tools { position: absolute; left: 20px; bottom: 30px; display: flex; gap: 8px; }
+      .tools .tool { font-weight: 800; font-size: 14px; padding: 6px 12px; border-radius: 12px; background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); opacity: .75; }
+      .tools .tool.on { opacity: 1; background: rgba(70, 40, 140, .6); box-shadow: inset 0 0 0 2px #ffd166; }
       .fps { position: absolute; left: 12px; bottom: 10px; font-size: 12px; font-weight: 800; opacity: .7; }
       .mp-btn.cheat-btn { right: 76px; display: none; }
       body.cheats-on .mp-btn.cheat-btn { display: flex; align-items: center; justify-content: center; }
@@ -133,7 +137,7 @@
       .controls .what small { display: block; font-size: 12px; opacity: .85; }
       kbd { display: inline-block; min-width: 22px; padding: 3px 7px; margin: 0 1px; border-radius: 7px; background: #fff; color: #4a2fa8;
             font: 800 13px Nunito, sans-serif; text-align: center; box-shadow: 0 2px 0 rgba(60, 30, 120, .45); }
-      body:not(.started) .hint { display: none; }
+      body:not(.started) .hint, body:not(.started) .tools { display: none; }
       .mute-btn { position: fixed; right: 20px; bottom: 26px; z-index: 20; width: 36px; height: 36px; border: 0; border-radius: 12px; cursor: pointer;
                   background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; }
       .mute-btn:hover { background: rgba(70, 40, 140, .5); }
@@ -171,7 +175,106 @@
       .marker .arrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -5px 0 0 -6px; border-style: solid;
                        border-width: 5px 0 5px 12px; border-color: transparent transparent transparent rgba(255, 255, 255, .9);
                        transform-origin: 6px 5px; }
-    </style>
+      /* ===== menu design P "Pastell – Farben wie im Ausgangsmenü" (user 07.12., work-files/menue-entwuerfe): lilac frames,
+         cream paper, white buttons, mint for the main action, pink accents. Our fonts stay (Amatic SC titles, Nunito text);
+         the start screen keeps the running 3D scene and the key list. ===== */
+      .modal, #pause { background: rgba(120, 96, 190, .42); backdrop-filter: blur(8px) saturate(.7); } /* replaces the Unreal veil .62 */
+      .panel { background: rgba(124, 104, 196, .92); backdrop-filter: none; border-radius: 26px; box-shadow: 0 20px 50px rgba(60, 40, 110, .35);
+               text-shadow: none; }
+      .panel h2 { font-size: 52px; margin-bottom: 10px; }
+      .panel .close { width: 44px; height: 44px; top: 16px; right: 18px; border-radius: 14px; background: #fff; color: #5a3fc0; font-size: 24px; }
+      .panel .close:hover { background: #e9fbf2; color: #3d2e6b; }
+      .paper { background: #fff8f0; color: #3d2e6b; border-radius: 18px; }
+      .sheet { padding: 16px 18px; }
+      .menu-btn, .panel .copy { height: auto; padding: 13px 22px; border-radius: 14px; background: #fff; color: #5a3fc0; box-shadow: none; text-shadow: none; }
+      .menu-btn:hover, .panel .copy:hover { background: #e9fbf2; color: #3d2e6b; }
+      .menu-btn.primary { background: #c4ecd8; color: #3d2e6b; font-size: 26px; padding: 16px 22px; }
+      .menu-btn.primary:hover { background: #ade3c8; }
+      .menu-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .menu-pair.small .menu-btn { font-size: 16px; padding: 10px; }
+      .menu-link { font: inherit; font-size: 16px; font-weight: 700; color: #fff; background: none; border: 0; text-decoration: underline; cursor: pointer;
+                   align-self: flex-start; padding: 6px 4px; }
+      .menu-panel h1 { text-shadow: none; margin-bottom: 14px; }
+      .menu-panel { width: 470px; }
+      .menu-input { color: #3d2e6b; border-radius: 14px; }
+      .menu-msg { color: #fff1d6; }
+      .loading-box .bar div { background: #c4ecd8; }
+      /* pause: menu column and info frame side by side */
+      .pause-wrap { display: flex; gap: 40px; align-items: flex-start; }
+      #pause .menu-panel { width: 400px; gap: 13px; }
+      #pause .panel h2 { text-align: left; margin: 0 0 6px; }
+      .pause-info { width: min(900px, 58vw); padding: 22px; box-sizing: border-box; }
+      .pinfo-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+      .pinfo-head b { font-family: 'Amatic SC', cursive; font-size: 38px; line-height: 1; }
+      .pinfo-head span { font-size: 14px; opacity: .85; }
+      .pinfo-cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; }
+      .pinfo-secs, .pinfo-side { display: flex; flex-direction: column; gap: 10px; }
+      .sec { background: #f1eafc; color: #3d2e6b; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; opacity: .85; }
+      .sec.now { background: #fff8f0; box-shadow: 0 0 0 3px #e0708e; opacity: 1; }
+      .sec-head { display: flex; justify-content: space-between; font-size: 16px; }
+      .sec small, .pinfo-side small { color: #6e5f97; font-size: 12px; font-weight: 600; }
+      .pbar { height: 8px; border-radius: 4px; background: #e3d8f5; }
+      .pbar div { height: 100%; border-radius: 4px; background: #e0708e; }
+      .pinfo-side .paper { padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+      .pinfo-side h3 { font-family: 'Amatic SC', cursive; font-size: 30px; margin: 0; line-height: 1; }
+      .pinfo-side p { margin: 0; font-size: 16px; font-weight: 700; }
+      .kv { display: flex; justify-content: space-between; font-size: 15px; }
+      /* tabs: cream tab on the lilac frame, attached to the paper below */
+      .tabs { gap: 4px; margin: 0; align-items: flex-end; }
+      .tabs button { font-size: 16px; padding: 9px 14px; border-radius: 14px 14px 0 0; background: transparent; color: #efe8ff; text-shadow: none; }
+      .tabs button.active { background: #fff8f0; color: #3d2e6b; }
+      #settingsTabs { margin-top: 4px; }
+      #settingsTabs + .sheet, .shop-head + .sheet { border-top-left-radius: 0; }
+      /* Bauhütte */
+      .panel.wide { width: min(1100px, 94vw); }
+      #shop .panel.wide { padding-top: 16px; }
+      .shop-head { display: flex; align-items: flex-end; gap: 22px; padding-right: 60px; }
+      .shop-head h2 { margin: 0 0 6px; }
+      .purse { margin: 0 0 8px auto; gap: 10px; }
+      .purse span { background: #fff8f0; color: #3d2e6b; border-radius: 14px; padding: 6px 14px; font-size: 16px; }
+      .purse b { color: #a8641a; }
+      .purse span:not(:first-child) b { color: #e0708e; }
+      .branch .node + .node { margin-top: 8px; }
+      .row { grid-template-columns: 190px 1fr 150px; background: #f1eafc; color: #3d2e6b; }
+      .row small, .skillhint { color: #6e5f97; opacity: 1; }
+      .row .arrow { color: #e0708e; }
+      .buy { border-radius: 14px; padding: 12px 8px; background: #c4ecd8; color: #3d2e6b; box-shadow: none; font-size: 17px; }
+      .buy:hover:not(:disabled) { background: #ade3c8; }
+      .buy:disabled { background: #ebe3fa; color: #8d81b3; }
+      .branch h3 { background: #fff; color: #3d2e6b; border-radius: 12px; padding: 6px 10px 4px; border-bottom: 4px solid #7b8fe0; }
+      .branch:nth-child(2) h3 { border-bottom-color: #5fae7e; }
+      .branch:nth-child(3) h3 { border-bottom-color: #e0a040; }
+      .branch:nth-child(4) h3 { border-bottom-color: #e0708e; }
+      .tier { color: #6e5f97; opacity: 1; }
+      .node { border-radius: 12px; color: #3d2e6b; text-shadow: none; background: #fff; border: 2px solid #e3d8f5; }
+      .node.owned { background: #8e7cc3; color: #fff; border-color: #8e7cc3; }
+      .node.can { background: #fff; color: #3d2e6b; border-color: #e0708e; box-shadow: 0 0 0 4px rgba(224, 112, 142, .18); }
+      .node.can:hover { background: #fff1f4; }
+      .node.poor { opacity: 1; }
+      .node.locked { opacity: 1; background: transparent; color: #6e5f97; border-color: #ddd2f2; }
+      .node.closed { opacity: 1; filter: none; background: transparent; color: #8d81b3; border: 2px dashed #cdc1ea; }
+      .link { background: #e3d8f5; }
+      /* settings rows on the paper */
+      .set-section { color: #3d2e6b; }
+      .set-row { background: #f1eafc; color: #3d2e6b; }
+      .stepper button { background: #fff; color: #5a3fc0; }
+      .stepper button:hover { background: #c4ecd8; color: #3d2e6b; }
+      .slider input { accent-color: #e0708e; }
+      kbd { color: #5a3fc0; box-shadow: 0 2px 0 #e3d8f5; }
+      #credits h3 { color: #c4ecd8; }
+          /* finish flight and Zunftbrief (concept rev 239), menu design P */
+      body.flight .hud, body.flight .music-bar, body.flight .mute-btn { display: none !important; }
+      .flight-skip { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); padding: 8px 18px; border-radius: 14px;
+                     background: rgba(124, 104, 196, .85); color: #fff; font-size: 15px; font-weight: 700; display: none; pointer-events: none; }
+      .flight-skip.show { display: block; }
+      .letter-panel { width: min(460px, 90vw); display: flex; flex-direction: column; gap: 14px; }
+      .letter-panel h2 { margin: 0; }
+      .letter-paper { display: flex; flex-direction: column; gap: 8px; text-align: center; }
+      .letter-name { font-family: 'Amatic SC', cursive; font-size: 44px; line-height: 1; }
+      .letter-sub { color: #6e5f97; font-weight: 700; }
+      .letter-unlock { margin: 6px 0 0; padding: 10px; border-radius: 12px; background: #f1eafc; font-size: 18px; font-weight: 800; color: #5a3fc0; }
+      .letter-paper small { color: #6e5f97; font-size: 13px; font-weight: 600; }
+</style>
   </head>
   <body>
     <div class="hud" id="hud">
@@ -190,6 +293,7 @@
       </button>
       <div class="ring" id="ring"></div>
       <div class="hint" id="hint"></div>
+      <div class="tools" id="tools"></div>
       <div class="toast" id="toast"></div>
       <div class="fps" id="fps"></div>
     </div>
@@ -208,10 +312,8 @@
     <div class="modal" id="shop">
       <div class="panel wide">
         <button class="close" id="shopClose" title="Schließen">×</button>
-        <h2>Bauhütte</h2>
-        <div class="tabs"><button data-tab="upgrades" class="active">Werkzeuge &amp; Verbesserungen</button><button data-tab="skills">Skillbaum</button></div>
-        <div class="purse" id="shopPurse"></div>
-        <div id="shopBody"></div>
+        <div class="shop-head"><h2>Bauhütte</h2><div class="tabs"><button data-tab="upgrades" class="active">Werkzeuge und Werte</button><button data-tab="skills">Skillbaum</button></div><div class="purse" id="shopPurse"></div></div>
+        <div class="paper sheet" id="shopBody"></div>
       </div>
     </div>
     <div class="modal" id="cheats">
@@ -228,17 +330,15 @@
           <h1>One More Stone</h1>
           <div class="loading-box"><div class="label">Spiel wird geladen …</div><div class="bar"><div id="loadBar"></div></div></div>
           <div class="menu-page open" id="menuMain">
-            <button class="menu-btn" id="menuPlay">Spielen</button>
+            <button class="menu-btn primary" id="menuPlay">Spielen</button>
             <button class="menu-btn" id="menuNew">Neues Spiel</button>
-            <button class="menu-btn" id="menuHost">Spiel hosten</button>
-            <button class="menu-btn" id="menuJoin">Beitreten</button>
-            <button class="menu-btn" id="menuSettings">Einstellungen</button>
-            <button class="menu-btn" id="menuCredits">Credits</button>
+            <div class="menu-pair"><button class="menu-btn" id="menuHost">Spiel hosten</button><button class="menu-btn" id="menuJoin">Beitreten</button></div>
+            <div class="menu-pair small"><button class="menu-btn" id="menuSettings">Einstellungen</button><button class="menu-btn" id="menuCredits">Credits</button></div>
           </div>
           <div class="menu-page" id="menuNewPage">
             <h2>Neues Spiel</h2>
             <p>Der bisherige Bau, Gold und Verbesserungen gehen verloren.</p>
-            <button class="menu-btn" id="newYes">Neu beginnen</button>
+            <button class="menu-btn primary" id="newYes">Neu beginnen</button>
             <button class="menu-btn" id="newBack">Zurück [Esc]</button>
           </div>
           <div class="menu-page" id="menuHostPage">
@@ -246,7 +346,7 @@
             <p>Schick deinen Mitspielern den Einladungslink. Sie öffnen ihn oder wählen „Beitreten“ und geben den Raumcode ein:</p>
             <div class="code" id="hostCode"></div>
             <button class="menu-btn" id="hostCopy">Einladungslink kopieren</button>
-            <button class="menu-btn" id="hostStart">Starten</button>
+            <button class="menu-btn primary" id="hostStart">Starten</button>
             <button class="menu-btn" id="hostBack">Zurück [Esc]</button>
           </div>
           <div class="menu-page" id="menuJoinPage">
@@ -254,7 +354,7 @@
             <p>Raumcode oder Einladungslink des Gastgebers:</p>
             <input class="menu-input" id="joinInput" placeholder="z. B. QZJMP" autocomplete="off" spellcheck="false">
             <div class="menu-msg" id="joinMsg"></div>
-            <button class="menu-btn" id="joinGo">Verbinden</button>
+            <button class="menu-btn primary" id="joinGo">Verbinden</button>
             <button class="menu-btn" id="joinBack">Zurück [Esc]</button>
           </div>
         </div>
@@ -275,19 +375,31 @@
       </div>
     </div>
     <div class="modal" id="pause">
-      <div class="panel menu-panel">
-        <h2>Pause</h2>
-        <button class="menu-btn" id="pauseContinue">Weiter</button>
-        <button class="menu-btn" id="pauseSettings">Einstellungen</button>
-        <button class="menu-btn" id="pauseMenu">Hauptmenü</button>
-        <p class="menu-note" id="pauseNote"></p>
+      <div class="pause-wrap">
+        <div class="panel menu-panel">
+          <h2>Pause</h2>
+          <button class="menu-btn primary" id="pauseContinue">Weiterbauen</button>
+          <button class="menu-btn" id="pauseSettings">Einstellungen</button>
+          <button class="menu-btn" id="pauseFree" title="Falls die Figur irgendwo festsitzt: zurück zum Startpunkt">Freisetzen</button>
+          <button class="menu-link" id="pauseMenu">Zum Hauptmenü</button>
+          <p class="menu-note" id="pauseNote"></p>
+        </div>
+        <div class="panel pause-info" id="pauseInfo"></div>
       </div>
     </div>
+    <div class="modal" id="letter">
+      <div class="panel letter-panel">
+        <h2>Zunftbrief</h2>
+        <div class="paper sheet letter-paper" id="letterBody"></div>
+        <button class="menu-btn primary" id="letterOk">Weiterbauen</button>
+      </div>
+    </div>
+    <div class="flight-skip" id="flightSkip">Überspringen mit beliebiger Taste</div>
     <div class="modal" id="settings">
       <div class="panel wide">
         <h2>Einstellungen</h2>
         <div class="tabs" id="settingsTabs"><button data-tab="graphics" class="active">Grafik</button><button data-tab="audio">Audio</button><button data-tab="controls">Steuerung</button></div>
-        <div id="settingsBody"></div>
+        <div class="paper sheet" id="settingsBody"></div>
         <div class="settings-foot"><button class="copy" id="settingsDefaults">Standard</button><button class="copy" id="settingsBack">Zurück [Esc]</button></div>
       </div>
     </div>

@@ -68,7 +68,7 @@ export class SettingsWindow {
   // "Standard": the defaults of the open tab
   private defaults(): void {
     const d = DEFAULT_SETTINGS;
-    if (this.tab === 'graphics') this.change({ renderScale: d.renderScale, showFps: d.showFps });
+    if (this.tab === 'graphics') this.change({ renderScale: d.renderScale, showFps: d.showFps, finishFlight: d.finishFlight });
     else if (this.tab === 'audio') this.change({ volumeMaster: d.volumeMaster, volumeMusic: d.volumeMusic, volumeSfx: d.volumeSfx });
     else this.change({ mouseSensitivity: d.mouseSensitivity });
   }
@@ -129,6 +129,7 @@ export class SettingsWindow {
       row('Renderauflösung', stepper(s.renderScale >= 1 ? '100 % (nativ)' : pct(s.renderScale), (d) => this.change({ renderScale: cycle(RENDER_SCALES, s.renderScale, d) })));
       section('Bild');
       row('FPS anzeigen', stepper(s.showFps ? 'An' : 'Aus', () => this.change({ showFps: !s.showFps })));
+      row('Abschlussfahrt', stepper(s.finishFlight ? 'An' : 'Aus', () => this.change({ finishFlight: !s.finishFlight })));
     } else if (this.tab === 'audio') {
       section('Lautstärke');
       row('Gesamt', slider(s.volumeMaster, 0, 1, 0.05, pct, (v) => this.change({ volumeMaster: v })));

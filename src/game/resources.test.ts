@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { TUNING } from '../config';
 import { blockCenter, type Castle } from './blueprint';
-import { Resources, occupancy } from './resources';
+import { Resources, nodeCentre, occupancy, strikeCount, toolFor } from './resources';
 
 const castle = JSON.parse(readFileSync('public/castle.json', 'utf8')) as Castle;
 const free = () => false;
@@ -14,24 +14,31 @@ const fresh = (building = 1): Resources => {
 const rock = (r: Resources) => r.nodes.find((n) => n.kind === 'rock')!;
 const pile = (r: Resources, m: string) => r.piles.find((p) => p.material === m)!;
 
-test('two strikes of 1 damage finish a stone onto the stone pile', () => {
+test('a fresh rock needs 8 strikes per stone (user: 8 at the start)', () => {
   const r = fresh();
-  expect(r.hit(rock(r).id, 1, false)).toBeNull();
-  expect(r.hit(rock(r).id, 1, false)).toBe('stein');
+  for (let i = 0; i < 7; i++) expect(r.hit(rock(r).id, 8, false)).toBeNull();
+  expect(r.hit(rock(r).id, 8, false)).toBe('stein');
   expect(pile(r, 'stein').count).toBe(1);
+});
+
+test('fewer strikes needed after an upgrade mid-stone: the stone does not take longer than the new count', () => {
+  const r = fresh();
+  r.hit(rock(r).id, 8, false); // 1 of 8
+  expect(r.hit(rock(r).id, 2, false)).toBeNull(); // now 2 per stone: 1 of 2
+  expect(r.hit(rock(r).id, 2, false)).toBe('stein');
 });
 
 test('a rock regrows 60 s after its 10th stone', () => {
   const r = fresh();
   const n = rock(r);
-  for (let i = 0; i < TUNING.rockStones; i++) r.hit(n.id, 2, false);
+  for (let i = 0; i < TUNING.rockStones; i++) r.hit(n.id, 1, false);
   expect(n.regrow).toBe(60);
-  expect(r.hit(n.id, 2, false)).toBeNull();
+  expect(r.hit(n.id, 1, false)).toBeNull();
   r.update(59);
   expect(n.regrow).toBeGreaterThan(0);
   r.update(1);
   expect(n.regrow).toBe(0);
-  expect(r.hit(n.id, 2, false)).toBe('stein');
+  expect(r.hit(n.id, 1, false)).toBe('stein');
 });
 
 test('take gives only whole pieces: logs weigh 1.5, 3 TE free -> 2 logs, 2 TE free -> 1 log (Konzept rev 203)', () => {
@@ -52,7 +59,7 @@ test('a full pile takes no more stones from the rock', () => {
   const r = fresh();
   pile(r, 'stein').count = 30;
   expect(r.pileRoom('stein')).toBe(0);
-  expect(r.hit(rock(r).id, 2, false)).toBeNull();
+  expect(r.hit(rock(r).id, 1, false)).toBeNull();
 });
 
 test('saw turns 1 log from the hands into 3 planks on the plank heap', () => {
@@ -69,10 +76,10 @@ test('trees behind brush cannot be cut until the brush is gone', () => {
   const tree = r.nodes.find((n) => n.kind === 'tree')!;
   const brush = r.nodes.find((n) => n.kind === 'brush')!;
   expect(r.hit(tree.id, 99, false)).toBeNull();
-  for (let i = 0; i < TUNING.brushHp; i++) r.hit(brush.id, 1, false);
+  for (let i = 0; i < TUNING.brushHp; i++) r.hit(brush.id, 99, false); // brush: always 3 axe strikes (concept)
   expect(r.brushStanding()).toBe(false);
-  for (let i = 0; i < TUNING.treeHp - 1; i++) expect(r.hit(tree.id, 1, false)).toBeNull();
-  expect(r.hit(tree.id, 1, false)).toBe('holz');
+  for (let i = 0; i < 7; i++) expect(r.hit(tree.id, 8, false)).toBeNull();
+  expect(r.hit(tree.id, 8, false)).toBe('holz');
 });
 
 test('no forest at building 1, forest and saw horse from building 2', () => {
@@ -122,7 +129,7 @@ test('layout for the next building moves nodes and keeps pile contents', () => {
 
 test('double yield gives two stones per finish', () => {
   const r = fresh();
-  r.hit(rock(r).id, 2, true);
+  r.hit(rock(r).id, 1, true);
   expect(pile(r, 'stein').count).toBe(2);
 });
 
@@ -143,4 +150,26 @@ test('the whole Bauhütte (±WORKSHOP_HALF m) stands clear of the blocks, not on
     const c = Math.cos(r.workshop.yaw), sn = Math.sin(r.workshop.yaw);
     for (const [ox, oz] of [[-h, -h], [h, -h], [h, h], [-h, h]]) expect(occ(r.workshop.x + ox * c + oz * sn, r.workshop.z - ox * sn + oz * c), `building ${b}`).toBe(false);
   }
+});
+
+test('strike counter: strikes done and needed for the current piece', () => {
+  expect(strikeCount(8, 8)).toEqual({ done: 0, need: 8 }); // fresh rock
+  expect(strikeCount(5, 8)).toEqual({ done: 3, need: 8 });
+  expect(strikeCount(5, 2)).toEqual({ done: 0, need: 2 }); // bought Schlagkraft mid-stone
+});
+
+test('the right tool for a node: pick for rocks, axe for trees and brush', () => {
+  expect(toolFor('rock')).toBe('pick');
+  expect(toolFor('tree')).toBe('axe');
+  expect(toolFor('brush')).toBe('axe');
+});
+
+test('marker targets: centre of the rocks, centre of the forest only once there is one', () => {
+  expect(nodeCentre(fresh(1).nodes, 'tree')).toBeNull();
+  const r = fresh(2);
+  const trees = r.nodes.filter((n) => n.kind === 'tree');
+  const c = nodeCentre(r.nodes, 'tree')!;
+  expect(c.x).toBeCloseTo(trees.reduce((s, n) => s + n.x, 0) / trees.length);
+  expect(c.z).toBeCloseTo(trees.reduce((s, n) => s + n.z, 0) / trees.length);
+  expect(nodeCentre(r.nodes, 'rock')).not.toBeNull();
 });

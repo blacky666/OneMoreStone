@@ -43,4 +43,12 @@ describe('settings', () => {
     expect(cycle([0.5, 0.75, 1], 0.5, -1)).toBe(1);
     expect(cycle(['a', 'b'], 'zz', 1)).toBe('a');
   });
+  it('plays the finish flight unless switched off for good', () => {
+    const s = memory();
+    expect(loadSettings(s).finishFlight).toBe(true);
+    saveSettings({ ...DEFAULT_SETTINGS, finishFlight: false }, s);
+    expect(loadSettings(s).finishFlight).toBe(false);
+    s.setItem('onemorestone-settings', JSON.stringify({ finishFlight: 'nein' }));
+    expect(loadSettings(s).finishFlight).toBe(true);
+  });
 });

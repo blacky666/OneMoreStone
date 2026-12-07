@@ -4,9 +4,18 @@ import { surfaceAt, walkable } from './shore';
 import { stepCrossed } from '../audio/sfxLogic';
 import { STRAFE, strafeMove, turnToward } from './strafe';
 import type { Box, Ladder } from '../world/castleSite';
+import { TOOLS, type ToolId } from './team';
 
 const STEP = 0.45; // m, highest step the figure walks up (UE default MaxStepHeight)
 const HEIGHT = 1.8;
+
+// Pure: whether a step from `cur` to `next` runs into circle c. A figure already inside (a rock regrew on it) may
+// always step outwards, so it never gets stuck.
+export function circleBlocks(cur: { x: number; z: number }, next: { x: number; z: number }, c: { x: number; z: number; r: number }, radius: number): boolean {
+  const dn = Math.hypot(next.x - c.x, next.z - c.z);
+  if (dn >= c.r + radius) return false;
+  return dn <= Math.hypot(cur.x - c.x, cur.z - c.z);
+}
 
 export interface Obstacle {
   x: number;
@@ -21,6 +30,7 @@ export interface FigureParts {
   legL: THREE.Object3D;
   legR: THREE.Object3D;
   pick: THREE.Object3D;
+  axe: THREE.Object3D;
   carry: THREE.InstancedMesh; // stones held in front of the chest
   carryLog: THREE.InstancedMesh; // logs and planks (wood boxes)
 }
@@ -95,7 +105,12 @@ export type CarryShape = 'stone' | 'log' | 'plank';
 // Piece sizes in the hands (m): a stone as before; a log a short trunk; a plank a flat board. TESTWERT (own choice).
 const CARRY_SIZE: Record<CarryShape, THREE.Vector3> = { stone: new THREE.Vector3(0.6, 0.3, 0.3), log: new THREE.Vector3(0.7, 0.26, 0.26), plank: new THREE.Vector3(0.8, 0.06, 0.28) };
 
-export function showCarry(fig: FigureParts, n: number, kind: CarryShape = 'stone'): void {
+// The tool bar at the bottom (user 06.12.): the tools the team owns with their quality, the one in hand marked.
+export function toolBar(owned: Partial<Record<ToolId, number>>, active: ToolId): { id: ToolId; name: string; active: boolean }[] {
+  return TOOLS.filter((t) => owned[t.id] !== undefined).map((t) => ({ id: t.id, name: t.names[owned[t.id]!], active: t.id === active }));
+}
+
+export function showCarry(fig: FigureParts, n: number, kind: CarryShape = 'stone', tool: ToolId = 'pick'): void {
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
   const mesh = kind === 'stone' ? fig.carry : fig.carryLog;
@@ -110,7 +125,8 @@ export function showCarry(fig: FigureParts, n: number, kind: CarryShape = 'stone
   mesh.count = n;
   mesh.instanceMatrix.needsUpdate = true;
   other.count = 0;
-  fig.pick.visible = n === 0;
+  fig.pick.visible = n === 0 && tool === 'pick';
+  fig.axe.visible = n === 0 && tool === 'axe';
 }
 
 // The figure seen from the folio camera: WASD moves relative to the fixed camera angle, the figure turns towards its
@@ -180,9 +196,11 @@ export class Player {
     return stackSlot(i);
   }
 
+  tool: ToolId = 'pick'; // in the right hand while the hands are empty (switched by the target, user 06.12.)
+
   setCarried(n: number, kind: CarryShape = 'stone'): void {
     this.carried = n;
-    showCarry(this.fig, n, kind);
+    showCarry(this.fig, n, kind, this.tool);
   }
 
   // World position where the next carried stone sits / the top stone leaves from.
@@ -318,11 +336,12 @@ export class Player {
       for (const b of boxes) {
         if (!this.overlapsXZ(b, next.x, next.z, r)) continue;
         if (b.max.y <= this.feet.y + 0.01 || b.min.y >= this.feet.y + HEIGHT) continue;
+        if (this.overlapsXZ(b, this.feet.x, this.feet.z, r * 0.5)) continue; // a block landed on the figure: let it walk out
         if (b.max.y - this.feet.y <= STEP) stepTo = Math.max(stepTo, b.max.y);
         else blocked = true;
       }
       for (const c of circles) {
-        if (Math.hypot(next.x - c.x, next.z - c.z) < c.r + r && this.feet.y < 2) blocked = true;
+        if (this.feet.y < 2 && circleBlocks(this.feet, next, c, r)) blocked = true;
       }
       // no walking into the water, except over the bridge
       if (this.depthAt && !walkable(this.depthAt(next.x, next.z), this.bridgeAt?.(next.x, next.z) ?? null, this.feet.y)) blocked = true;

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { Team, goldForBlock, toolTierOpen, type TeamJson } from './team';
+import { Team, goldForBlock, loadFactor, playTime, toolTierOpen, type TeamJson } from './team';
 
 const json = (j: Partial<TeamJson>): TeamJson => ({ gold: 0, rolls: 0, letters: 0, levels: {}, tools: {}, skills: [], ...j });
 
@@ -33,9 +33,25 @@ test('carry starts at 3 and Starker Rücken adds 2', () => {
   expect(Team.from(json({ skills: ['starkerRuecken'] })).stat('carry')).toBe(5);
 });
 
-test('strike: 1 damage, +1 per level', () => {
-  expect(new Team().stat('strike')).toBe(1);
-  expect(Team.from(json({ levels: { strike: 3 } })).stat('strike')).toBe(4);
+test('Schlagkraft: 8 strikes per stone at the start, each level one fewer, never below 1 (user)', () => {
+  expect(new Team().stat('strike')).toBe(8);
+  expect(Team.from(json({ levels: { strike: 3 } })).stat('strike')).toBe(5);
+  expect(Team.from(json({ levels: { strike: 12 } })).stat('strike')).toBe(1);
+});
+
+test('strikes per piece: tool tier and Fester Griff divide the strikes, rounded up', () => {
+  expect(new Team().strikes('pick')).toBe(8);
+  expect(Team.from(json({ tools: { pick: 1 } })).strikes('pick')).toBe(6); // 8 / 1.5
+  expect(Team.from(json({ tools: { pick: 2 } })).strikes('pick')).toBe(4); // 8 / 2.25
+  expect(Team.from(json({ skills: ['festerGriff'] })).strikes('pick')).toBe(6);
+  expect(Team.from(json({ levels: { strike: 7 }, tools: { pick: 2 } })).strikes('pick')).toBe(1);
+  expect(Team.from(json({ tools: { pick: 2 } })).strikes('axe')).toBe(8); // the axe has its own tier
+});
+
+test('Schlagkraft cannot be bought past 1 strike per stone', () => {
+  const t = Team.from(json({ gold: 1e9, levels: { strike: 7 } }));
+  expect(t.buyStat('strike')).toBe(false);
+  expect(t.level('strike')).toBe(7);
 });
 
 test('place time never below 0.2 s', () => {
@@ -87,7 +103,7 @@ test('Feilschen makes stats 10 % cheaper', () => {
 });
 
 test('json round trip', () => {
-  const j = json({ gold: 12.5, rolls: 2, letters: 1, levels: { luck: 1 }, tools: { pick: 2 }, skills: ['feilschen'], finds: 23, splinters: 2 });
+  const j = json({ gold: 12.5, rolls: 2, letters: 1, levels: { luck: 1 }, tools: { pick: 2 }, skills: ['feilschen'], finds: 23, splinters: 2, times: { 1: 328.5 } });
   expect(Team.from(j).toJSON()).toEqual(j);
 });
 
@@ -106,4 +122,27 @@ test('a save without finds and splinters starts both at 0', () => {
   const t = Team.from(json({}));
   expect(t.finds).toBe(0);
   expect(t.splinters).toBe(0);
+});
+
+test('active play time is counted per building', () => {
+  const t = new Team();
+  t.addTime(1, 0.5);
+  t.addTime(1, 0.25);
+  t.addTime(2, 1);
+  expect(t.times).toEqual({ 1: 0.75, 2: 1 });
+  expect(Team.from(json({})).times).toEqual({}); // saves without times
+});
+
+test('play time reads as minutes and seconds', () => {
+  expect(playTime(328.4)).toBe('5:28 min');
+  expect(playTime(59.6)).toBe('1:00 min');
+  expect(playTime(3)).toBe('0:03 min');
+});
+
+test('carrying: full speed up to half the capacity, then slower, -20 % at full load; Leichter Schritt cancels it (Konzept rev 239)', () => {
+  expect(loadFactor(0, 3, false)).toBe(1);
+  expect(loadFactor(1.5, 3, false)).toBe(1);
+  expect(loadFactor(2.25, 3, false)).toBeCloseTo(0.9);
+  expect(loadFactor(3, 3, false)).toBeCloseTo(0.8);
+  expect(loadFactor(3, 3, true)).toBe(1);
 });

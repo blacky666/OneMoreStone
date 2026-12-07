@@ -4,15 +4,28 @@
 // Pure logic: no three.js, positions in metres on the ground.
 import { BLOCK, TUNING } from '../config';
 import { MATERIAL, blockCenter, type Castle, type MaterialId } from './blueprint';
+import type { ToolId } from './team';
 
 export type NodeKind = 'rock' | 'tree' | 'brush';
+
+// Middle of all nodes of a kind (way marker target), null when there are none (no forest at building 1).
+export function nodeCentre(nodes: { kind: NodeKind; x: number; z: number }[], kind: NodeKind): { x: number; z: number } | null {
+  const ns = nodes.filter((n) => n.kind === kind);
+  if (!ns.length) return null;
+  return { x: ns.reduce((s, n) => s + n.x, 0) / ns.length, z: ns.reduce((s, n) => s + n.z, 0) / ns.length };
+}
+
+// The tool the figure takes in hand for a node (user 06.12.: switched automatically).
+export function toolFor(kind: NodeKind): ToolId {
+  return kind === 'rock' ? 'pick' : 'axe';
+}
 
 export interface Node {
   id: number;
   kind: NodeKind;
   x: number;
   z: number;
-  hp: number; // damage left until the next piece
+  hp: number; // strikes left until the next piece
   left: number; // pieces left until it regrows (brush: 1 while standing, 0 when cleared)
   regrow: number; // s until it stands again, 0 = standing
 }
@@ -53,6 +66,11 @@ export function occupancy(castle: Castle, upTo: number, margin: number): Blocked
     }
   }
   return (x, z) => set.has(`${Math.floor(x / cell)},${Math.floor(z / cell)}`);
+}
+
+// Strikes done and needed for the current piece of a node (shown in the hint while mining).
+export function strikeCount(left: number, need: number): { done: number; need: number } {
+  return { done: Math.max(0, need - left), need };
 }
 
 // Local layouts (metres, +z towards the building).
@@ -119,12 +137,12 @@ export class Resources {
       Object.assign(this.pile('brett')!, s.pts[1]);
     }
     const rocks = this.place(c, TUNING.siteDistance, [...ROCKS.slice(0, TUNING.rocksPerSite), [0, 3]], blocked, used);
-    const nodes: Node[] = rocks.pts.slice(0, -1).map((p, i) => ({ id: i, kind: 'rock', ...p, hp: TUNING.rockHp, left: TUNING.rockStones, regrow: 0 }));
+    const nodes: Node[] = rocks.pts.slice(0, -1).map((p, i) => ({ id: i, kind: 'rock', ...p, hp: TUNING.strikeBase, left: TUNING.rockStones, regrow: 0 }));
     Object.assign(this.pile('stein')!, rocks.pts.at(-1));
     if (building >= 2) {
       const wood = this.place(c, TUNING.siteDistance, [...TREES.slice(0, TUNING.treesPerSite), [0, 1.5], [0, 4.5]], blocked, used);
       const trees = wood.pts.slice(0, TUNING.treesPerSite);
-      trees.forEach((p, i) => nodes.push({ id: 10 + i, kind: 'tree', ...p, hp: TUNING.treeHp, left: TUNING.treeLogs, regrow: 0 }));
+      trees.forEach((p, i) => nodes.push({ id: 10 + i, kind: 'tree', ...p, hp: TUNING.strikeBase, left: TUNING.treeLogs, regrow: 0 }));
       const brushWasCleared = this.nodes.some((n) => n.kind === 'brush' && n.left === 0);
       nodes.push({ id: 20, kind: 'brush', ...wood.pts[TUNING.treesPerSite], hp: brushWasCleared ? 0 : TUNING.brushHp, left: brushWasCleared ? 0 : 1, regrow: 0 });
       Object.assign(this.pile('holz')!, wood.pts[TUNING.treesPerSite + 1]);
@@ -148,20 +166,21 @@ export class Resources {
   }
 
   // One strike; returns the material when a piece was finished and laid on its heap (two with `double`, if room).
-  hit(id: number, damage: number, double: boolean): MaterialId | null {
+  // One strike. `need` = strikes per piece right now (Team.strikes); the brush always takes brushHp strikes.
+  hit(id: number, need: number, double: boolean): MaterialId | null {
     const n = this.nodes.find((x) => x.id === id);
     if (!n || n.regrow > 0 || n.left <= 0) return null;
     if (n.kind === 'brush') {
-      n.hp -= damage;
+      n.hp -= 1;
       if (n.hp <= 0) n.left = 0;
       return null;
     }
     if (n.kind === 'tree' && this.brushStanding()) return null;
     const m: MaterialId = n.kind === 'rock' ? 'stein' : 'holz';
     if (this.pileRoom(m) <= 0) return null;
-    n.hp -= damage;
+    n.hp = Math.min(n.hp, need) - 1;
     if (n.hp > 0) return null;
-    n.hp = n.kind === 'rock' ? TUNING.rockHp : TUNING.treeHp;
+    n.hp = need;
     n.left--;
     if (n.left <= 0) n.regrow = n.kind === 'rock' ? TUNING.rockRegrow : TUNING.treeRegrow;
     this.pile(m)!.count += Math.min(double ? 2 : 1, this.pileRoom(m));

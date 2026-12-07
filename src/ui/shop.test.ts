@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { statText, toolLockReason } from './shop';
 
 test('stat texts in German', () => {
-  expect(statText('strike', 1)).toBe('1 Schaden pro Schlag');
+  expect(statText('strike', 8)).toBe('8 Schläge pro Stein');
+  expect(statText('strike', 1)).toBe('1 Schlag pro Stein');
   expect(statText('carry', 3)).toBe('3 Trageinheiten');
   expect(statText('move', 5)).toBe('5,0 m/s');
   expect(statText('place', 1)).toBe('1,00 s pro Setzen');

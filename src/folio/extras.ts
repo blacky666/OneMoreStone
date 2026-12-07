@@ -18,7 +18,7 @@ type N = any;
 
 // ---- Weather.js (wind only) and YearCycles.js (leaves only) --------------------------------------------------------
 export function weatherWind(): number {
-  const x = Date.now() / 1000 / F.day.duration; // dayCycles.absoluteProgress
+  const x = Date.now() / 1000 / (4 * 60); // his dayCycles.absoluteProgress (4 min): the wind keeps his pace, our day is longer
   const noise = Math.sin(x) * Math.sin(x * 1.678) * Math.sin(x * 2.345);
   return clamp(noise * 0.5 + 0.5, 0, 1);
 }

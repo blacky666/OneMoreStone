@@ -34,10 +34,26 @@ export interface TeamJson {
   skills: string[];
   finds?: number; // luck finds so far (saves before rev 203 lack it)
   splinters?: number;
+  times?: Record<number, number>; // active play seconds per building (measured for the concept's target times)
+}
+
+// Walking speed factor while carrying (Konzept rev 239 "Beladen laufen"): full speed up to half the capacity, then
+// linearly slower down to -carrySlow at full load; "Leichter Schritt" cancels it.
+export function loadFactor(load: number, capacity: number, lightStep: boolean): number {
+  const half = capacity / 2;
+  if (lightStep || capacity <= 0 || load <= half) return 1;
+  return 1 - TUNING.carrySlow * Math.min(1, (load - half) / half);
+}
+
+// Seconds as "m:ss min" (rounded to whole seconds).
+export function playTime(s: number): string {
+  const t = Math.round(s);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} min`;
 }
 
 export class Team {
   gold = 0;
+  times: Record<number, number> = {};
   rolls = 0;
   letters = 0; // Zunftbriefe = finished buildings
   levels: Record<string, number> = {};
@@ -56,11 +72,16 @@ export class Team {
     t.skills = [...j.skills];
     t.finds = j.finds ?? 0;
     t.splinters = j.splinters ?? 0;
+    t.times = { ...(j.times ?? {}) };
     return t;
   }
 
   toJSON(): TeamJson {
-    return { gold: this.gold, rolls: this.rolls, letters: this.letters, levels: { ...this.levels }, tools: { ...this.tools }, skills: [...this.skills], finds: this.finds, splinters: this.splinters };
+    return { gold: this.gold, rolls: this.rolls, letters: this.letters, levels: { ...this.levels }, tools: { ...this.tools }, skills: [...this.skills], finds: this.finds, splinters: this.splinters, times: { ...this.times } };
+  }
+
+  addTime(building: number, dt: number): void {
+    this.times[building] = (this.times[building] ?? 0) + dt;
   }
 
   level(id: string): number {
@@ -75,12 +96,19 @@ export class Team {
     return this.skills.includes(skill);
   }
 
+  // Strikes per stone (pick) or log (axe): Schlagkraft strikes, divided by the tool tier speed and the mining-speed
+  // skills, rounded up, at least 1.
+  strikes(tool: ToolId): number {
+    return Math.max(1, Math.ceil(this.stat('strike') / (TUNING.toolSpeed ** this.tool(tool) * this.stat('mineSpeed')) - 1e-9));
+  }
+
   statCost(id: StatTrack): number {
     const d = STAT_DEFS.find((x) => x.id === id)!;
     return d.baseCost * d.rate ** this.level(id) * (this.has('feilschen') ? 0.9 : 1);
   }
 
   buyStat(id: StatTrack): boolean {
+    if (id === 'strike' && this.stat('strike') <= 1) return false; // already one strike per stone
     const cost = this.statCost(id);
     if (this.gold < cost) return false;
     this.gold -= cost;
@@ -131,7 +159,7 @@ export class Team {
     let base: number;
     switch (id) {
       case 'strike':
-        base = TUNING.strikeBase + this.level('strike');
+        base = Math.max(1, TUNING.strikeBase - this.level('strike'));
         break;
       case 'carry':
         base = TUNING.carryCapacity + this.level('carry');

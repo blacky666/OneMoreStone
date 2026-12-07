@@ -11,7 +11,7 @@ const num = (v: number, digits = 1): string => v.toLocaleString('de-DE', { minim
 export function statText(id: StatTrack | StatId, v: number): string {
   switch (id) {
     case 'strike':
-      return `${Math.round(v)} Schaden pro Schlag`;
+      return Math.round(v) === 1 ? '1 Schlag pro Stein' : `${Math.round(v)} Schläge pro Stein`;
     case 'carry':
       return `${Math.round(v)} Trageinheiten`;
     case 'move':

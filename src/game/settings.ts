@@ -4,6 +4,7 @@ export interface Settings {
   // Grafik
   renderScale: number; // render resolution, share of the screen's pixel ratio
   showFps: boolean;
+  finishFlight: boolean; // camera flight round a finished building (concept rev 239: can be switched off for good)
   // Audio (0..1)
   volumeMaster: number;
   volumeMusic: number;
@@ -18,6 +19,7 @@ export const SENSITIVITY = { min: 0.1, max: 4 }; // Unreal: MinSensitivity / Max
 export const DEFAULT_SETTINGS: Settings = {
   renderScale: 1,
   showFps: true, // the browser version always showed it so far
+  finishFlight: true,
   volumeMaster: 1,
   volumeMusic: 1,
   volumeSfx: 1,
@@ -39,6 +41,7 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): 
   return {
     renderScale: RENDER_SCALES.includes(raw.renderScale as number) ? (raw.renderScale as number) : d.renderScale,
     showFps: typeof raw.showFps === 'boolean' ? raw.showFps : d.showFps,
+    finishFlight: typeof raw.finishFlight === 'boolean' ? raw.finishFlight : d.finishFlight,
     volumeMaster: clamp(raw.volumeMaster, 0, 1, d.volumeMaster),
     volumeMusic: clamp(raw.volumeMusic, 0, 1, d.volumeMusic),
     volumeSfx: clamp(raw.volumeSfx, 0, 1, d.volumeSfx),

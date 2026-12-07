@@ -1,9 +1,9 @@
 // The whole castle on the build site (concept "Bauplätze und Baupläne"): every block of all 13 buildings, one
-// InstancedMesh per material, a faint outline of everything still unbuilt, glowing slots where the carried material can
-// go now (outline only for the current building), and a site fence around the current building (the HUD arrow with the house icon leads there).
+// InstancedMesh per material, glowing slots only for the next blocks to place (user 06.12.: no outline of the whole
+// building, it hides the view), and a site fence around the current building (the HUD arrow with the house icon leads there).
 // Replaces site.ts (one building from the Unreal prototype).
 import * as THREE from 'three/webgpu';
-import { attribute, color, float, sin, time, vec3 } from 'three/tsl';
+import { attribute, color, sin, time, vec3 } from 'three/tsl';
 import { BLOCK, TUNING } from '../config';
 import { MATERIAL, blockCenter, blockMatrix, footprint, type BuildingPlan, type Castle, type MaterialId } from '../game/blueprint';
 import type { Construction } from '../game/construction';
@@ -40,12 +40,6 @@ export function reachable(plan: BuildingPlan, ladders: readonly LadderSpot[]): b
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
-// Pure: a block shows its faint outline only while it is unbuilt and belongs to the current building (user 06.12.:
-// only the current building is shown, no haze of later ones).
-export function ghostVisible(building: number, current: number, shown: boolean): boolean {
-  return building === current && !shown;
-}
-
 interface Slot {
   mesh: THREE.InstancedMesh;
   k: number; // instance index in the mesh of its material
@@ -57,15 +51,12 @@ export class CastleSite {
   private centers: THREE.Vector3[][];
   private slots: Slot[][];
   private shown: boolean[][];
-  private ghost: THREE.InstancedMesh;
-  private ghostIndex: number[][]; // building, block -> instance in ghost
   private glow: THREE.InstancedMesh;
   private highlight: THREE.Mesh;
   private fence = new THREE.Group();
   private boxCache: Box[] | null = null;
   private key = '';
   private fenceFor = 0;
-  private ghostFor = 0;
   private unit = new THREE.BoxGeometry(1, 1, 1);
 
   constructor(private scene: THREE.Scene, readonly castle: Castle, readonly construction: Construction, private assets: { stoneGeo: THREE.BufferGeometry; palette: THREE.Material; wood: THREE.Material }) {
@@ -104,16 +95,6 @@ export class CastleSite {
       }),
     );
 
-    // Faint outline of the blocks still to build in the current building (concept: "blasser Umriss").
-    const total = castle.buildings.reduce((s, p) => s + p.blocks.length, 0);
-    const ghostMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-    ghostMat.colorNode = vec3(1, 1, 1);
-    ghostMat.opacityNode = float(0.07); // TESTWERT
-    this.ghost = new THREE.InstancedMesh(this.unit, ghostMat, total);
-    this.ghost.frustumCulled = false;
-    let g = 0;
-    this.ghostIndex = castle.buildings.map((_, bi) => this.matrices[bi].map(() => (this.ghost.setMatrixAt(g, ZERO), g++)));
-    scene.add(this.ghost);
 
     // Glowing slots: pulsing like the old ghosts.
     const glowMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
@@ -184,20 +165,7 @@ export class CastleSite {
     const s = this.slots[b - 1][i];
     s.mesh.setMatrixAt(s.k, on ? this.matrices[b - 1][i] : ZERO);
     s.mesh.instanceMatrix.needsUpdate = true;
-    this.setGhost(b, i);
     this.boxCache = null;
-  }
-
-  private setGhost(b: number, i: number): void {
-    const on = ghostVisible(b, this.construction.building, this.shown[b - 1][i]);
-    this.ghost.setMatrixAt(this.ghostIndex[b - 1][i], on ? this.matrices[b - 1][i] : ZERO);
-    this.ghost.instanceMatrix.needsUpdate = true;
-  }
-
-  // Outlines follow the current building (after a building is finished or a state load).
-  private refreshGhosts(): void {
-    this.ghostFor = this.construction.building;
-    this.castle.buildings.forEach((p, bi) => p.blocks.forEach((_, i) => this.setGhost(bi + 1, i)));
   }
 
   // A block becomes visible (when its flight lands).
@@ -210,7 +178,6 @@ export class CastleSite {
   showAll(): void {
     this.castle.buildings.forEach((p, bi) => p.blocks.forEach((_, i) => this.setShown(bi + 1, i, this.construction.isPlaced(bi + 1, i))));
     this.updateLadders();
-    this.refreshGhosts();
     this.key = '';
     this.update();
   }
@@ -281,7 +248,7 @@ export class CastleSite {
     }
   }
 
-  // Glowing slots, outlines and site fence after a state change (cheap when nothing changed).
+  // Glowing slots and site fence after a state change (cheap when nothing changed).
   update(): void {
     const c = this.construction;
     const b = c.building;
@@ -294,7 +261,6 @@ export class CastleSite {
     this.glow.count = n;
     this.glow.instanceMatrix.needsUpdate = true;
     if (this.fenceFor !== b) this.buildFence(b);
-    if (this.ghostFor !== b) this.refreshGhosts();
   }
 
   private fenceRect(b: number): { minX: number; maxX: number; minZ: number; maxZ: number } | null {
