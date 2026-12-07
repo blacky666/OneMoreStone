@@ -28,13 +28,17 @@ test('for every building the site lanterns stand clear of all blocks so far and 
     const away = (x: number, z: number): boolean => things.every((t) => Math.hypot(x - t.x, z - t.z) > 1.6)
       && Math.hypot(x - res.workshop.x, z - res.workshop.z) > TUNING.workshopHalf * Math.SQRT2 + 0.6;
     for (const s of siteLanternSpots(castle.buildings[b - 1], (x, z) => blocks(x, z) && away(x, z))) {
+      // nearest block of all buildings so far (one expect per lantern: thousands of expects timed out on CI)
+      let nearest = Infinity;
+      let near = '';
       for (const plan of castle.buildings.slice(0, b)) {
         for (const k of plan.blocks) {
           const dx = Math.abs(s.x - k.p[0] * BLOCK) - (k.s[0] * BLOCK) / 2;
           const dz = Math.abs(s.z - k.p[2] * BLOCK) - (k.s[2] * BLOCK) / 2;
-          expect(Math.max(dx, dz), `building ${b}: lantern in a block of ${plan.name}`).toBeGreaterThan(0.4);
+          if (Math.max(dx, dz) < nearest) [nearest, near] = [Math.max(dx, dz), plan.name];
         }
       }
+      expect(nearest, `building ${b}: lantern in a block of ${near}`).toBeGreaterThan(0.4);
       for (const t of things) expect(Math.hypot(s.x - t.x, s.z - t.z), `building ${b}`).toBeGreaterThan(1.5);
       expect(Math.hypot(s.x - res.workshop.x, s.z - res.workshop.z), `building ${b}: Bauhütte`).toBeGreaterThan(TUNING.workshopHalf * Math.SQRT2 + 0.5);
       const f = footprint(castle.buildings[b - 1]);
