@@ -36,7 +36,7 @@ export interface TerrainMap {
   pavedAt: (x: number, z: number) => number;
   depthAt: (x: number, z: number) => number; // water depth 0..1 as the floor uses it (blurred, bilinear)
   // Paints grass under the mining sites (user 07.12.), replacing the patches of the last call.
-  grassUnder: (patches: { x: number; z: number; r: number }[]) => void;
+  grassUnder: (patches: { x: number; z: number; r: number }[], bare?: { x: number; z: number; r: number }[]) => void;
 }
 
 export function paintTerrain(): TerrainMap {
@@ -168,18 +168,18 @@ export function paintTerrain(): TerrainMap {
   texture.flipY = false;
   texture.colorSpace = THREE.NoColorSpace;
   texture.needsUpdate = true;
-  const grassUnder = (patches: { x: number; z: number; r: number }[]): void => {
+  const grassUnder = (patches: { x: number; z: number; r: number }[], bare: { x: number; z: number; r: number }[] = []): void => {
     const img = new ImageData(new Uint8ClampedArray(base.data), PX, PX);
     const d = img.data;
-    const disc = (x: number, z: number, r: number): void => {
+    const disc = (x: number, z: number, r: number, grass = true): void => {
       const cx = toPx(x), cz = toPx(z), rr = len(r);
       for (let pz = Math.max(0, Math.floor(cz - rr)); pz <= Math.min(PX - 1, Math.ceil(cz + rr)); pz++)
         for (let px = Math.max(0, Math.floor(cx - rr)); px <= Math.min(PX - 1, Math.ceil(cx + rr)); px++) {
           const k = (pz * PX + px) * 4;
           // grass instead of paving and dirt; water, its rim (B = depth) stays as it is
           if (Math.hypot(px + 0.5 - cx, pz + 0.5 - cz) <= rr && base.data[k + 2] === 0) {
-            d[k] = 0;
-            d[k + 1] = 255;
+            d[k] = grass ? 0 : 255;
+            d[k + 1] = grass ? 255 : 0;
           }
         }
     };
@@ -192,6 +192,7 @@ export function paintTerrain(): TerrainMap {
         disc(p.x + Math.cos(a) * dist, p.z + Math.sin(a) * dist, p.r * (0.35 + pr() * 0.25));
       }
     }
+    for (const c of bare) disc(c.x, c.z, c.r, false); // the heaps on paving (user 07.12.)
     l.putImageData(img, 0, 0);
     data = l.getImageData(0, 0, PX, PX).data;
     g.clearRect(0, 0, PX, PX);

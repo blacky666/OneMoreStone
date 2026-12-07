@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { expect, test } from 'vitest';
 import { TUNING } from '../config';
 import type { Castle } from '../game/blueprint';
-import { rayHitsBlock, reachable } from './castleSite';
+import { pickSlot, rayHitsBlock, reachable } from './castleSite';
 
 const castle = JSON.parse(readFileSync('public/castle.json', 'utf8')) as Castle;
 const ladders = TUNING.ladders as Record<number, { x: number; z: number; yaw: number; top: number }[]>;
@@ -33,4 +33,35 @@ test('a slot lights only when the aim ray really passes through its block (user 
   expect(rayHitsBlock(new THREE.Vector3(0, 2.3, 5), dir, m)).toBeNull(); // 0.3 m above: misses (old rule: 0.8 m counted)
   expect(rayHitsBlock(new THREE.Vector3(0.1, 2.1, 5), dir, m)).not.toBeNull();
   expect(rayHitsBlock(from, new THREE.Vector3(0, 0, 1), m)).toBeNull(); // behind the eye
+});
+
+test('reach counts to where the ring hits the block, not to its middle (long logs, user 07.12.)', () => {
+  // a 3.1 m log along x at 2.1 m height, its middle 3 m away from the chest, its near end within reach
+  const log = new THREE.Matrix4().compose(new THREE.Vector3(-3, 2.1, 0), new THREE.Quaternion(), new THREE.Vector3(3.1, 0.26, 0.27));
+  const chest = new THREE.Vector3(0, 1.3, 0.8);
+  const eye = new THREE.Vector3(1, 4, 6);
+  const near = new THREE.Vector3(-1.6, 2.1, 0).sub(eye).normalize(); // ring on the near end
+  expect(pickSlot(eye, [near], chest, [{ i: 7, matrix: log }], 2.5)).toBe(7);
+  const far = new THREE.Vector3(-4.4, 2.1, 0).sub(eye).normalize(); // ring on the far end: out of reach
+  expect(pickSlot(eye, [far], chest, [{ i: 7, matrix: log }], 2.5)).toBe(-1);
+});
+
+test('of two blocks under the ring the nearest one is picked', () => {
+  const a = new THREE.Matrix4().compose(new THREE.Vector3(0, 1.5, -1), new THREE.Quaternion(), new THREE.Vector3(0.6, 0.3, 0.3));
+  const b = new THREE.Matrix4().compose(new THREE.Vector3(0, 1.5, -2), new THREE.Quaternion(), new THREE.Vector3(0.6, 0.3, 0.3));
+  const eye = new THREE.Vector3(0, 1.5, 2);
+  expect(pickSlot(eye, [new THREE.Vector3(0, 0, -1)], new THREE.Vector3(0, 1.3, 0), [{ i: 2, matrix: b }, { i: 1, matrix: a }], 2.5)).toBe(1);
+});
+
+test('the whole ring counts: a slot under its rim lights when nothing is under its middle (user 07.12.)', () => {
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(0, 0.15, 0), new THREE.Quaternion(), new THREE.Vector3(0.6, 0.3, 0.3));
+  const eye = new THREE.Vector3(0, 6, 5);
+  const centre = new THREE.Vector3(0, 0.6, 0).sub(eye).normalize(); // just above the block
+  const rim = new THREE.Vector3(0, 0.15, 0).sub(eye).normalize(); // a rim ray on it
+  const chest = new THREE.Vector3(0, 1.3, 1.5);
+  expect(pickSlot(eye, [centre], chest, [{ i: 4, matrix: m }], 2.5)).toBe(-1);
+  expect(pickSlot(eye, [centre, rim], chest, [{ i: 4, matrix: m }], 2.5)).toBe(4);
+  // the middle wins over the rim
+  const other = new THREE.Matrix4().compose(new THREE.Vector3(0, 0.6, 0), new THREE.Quaternion(), new THREE.Vector3(0.6, 0.3, 0.3));
+  expect(pickSlot(eye, [centre, rim], chest, [{ i: 4, matrix: m }, { i: 5, matrix: other }], 2.5)).toBe(5);
 });

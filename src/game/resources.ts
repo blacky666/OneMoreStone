@@ -73,13 +73,17 @@ export function strikeCount(left: number, need: number): { done: number; need: n
   return { done: Math.max(0, need - left), need };
 }
 
-// Grass under the mining sites (user 07.12.: they stood on the paving): a circle round every node, the heaps in use and
-// the saw horse; overlapping circles merge into one meadow. The Bauhütte is a building and keeps the paving.
-export function sitePatches(r: { nodes: { kind: NodeKind; x: number; z: number }[]; piles: PileState[]; sawHorse: Spot | null }): { x: number; z: number; r: number }[] {
+// Grass under the mining sites (user 07.12.: they stood on the paving): a circle round every node and the saw horse;
+// overlapping circles merge into one meadow. The Bauhütte is a building and keeps the paving.
+export function sitePatches(r: { nodes: { kind: NodeKind; x: number; z: number }[]; sawHorse: Spot | null }): { x: number; z: number; r: number }[] {
   const rad = TUNING.sitePatch;
+  return [...r.nodes, ...(r.sawHorse ? [r.sawHorse] : [])].map((p) => ({ x: p.x, z: p.z, r: rad }));
+}
+
+// The heaps in use lie on bare paving, cut out of that grass (user 07.12.: in the grass you do not see them).
+export function pileClearings(r: { nodes: { kind: NodeKind }[]; piles: PileState[]; sawHorse: Spot | null }): { x: number; z: number; r: number }[] {
   const used = (m: MaterialId): boolean => m === 'stein' || (m === 'holz' && r.nodes.some((n) => n.kind === 'tree')) || (m === 'brett' && r.sawHorse !== null);
-  const pts = [...r.nodes, ...r.piles.filter((p) => used(p.material)), ...(r.sawHorse ? [r.sawHorse] : [])];
-  return pts.map((p) => ({ x: p.x, z: p.z, r: rad }));
+  return r.piles.filter((p) => used(p.material)).map((p) => ({ x: p.x, z: p.z, r: TUNING.pileClearing }));
 }
 
 // Local layouts (metres, +z towards the building).

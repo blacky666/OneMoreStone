@@ -18,16 +18,30 @@ export const STRAFE = {
 // yaw = folio's view theta (camera forward = -(sin, 0, cos)); mouse right turns right.
 export const turnByMouse = (yaw: number, dx: number): number => yaw - dx * STRAFE.sensitivity;
 
-// Aiming with the head (user 07.12.): mouse up and down tilts the head, the camera stays. The ring starts at the old
-// fixed aim (AIM.distance ahead of the chest) and moves up the screen evenly with the pitch: a point tilting up in front
-// of the chest would stall on screen under the steep folio camera. Limits and rates TESTWERT.
-export const AIM = { up: 1.15, down: -0.6, distance: 1.2, screen: 0.75, headUp: 0.5, headDown: 0.35 }; // rad, rad, m, NDC per rad, rad, rad
-export const pitchByMouse = (pitch: number, dy: number): number => Math.min(AIM.up, Math.max(AIM.down, pitch - dy * STRAFE.sensitivity));
-// Head rotation about x for an aim pitch (+Z forward: negative = face up), the aim range mapped onto the head's range.
-export const headTilt = (pitch: number): number => (pitch >= 0 ? -(pitch / AIM.up) * AIM.headUp : (pitch / AIM.down) * AIM.headDown);
-export function aimCursor(base: { x: number; y: number }, pitch: number): { x: number; y: number } {
-  return { x: base.x, y: Math.min(0.95, base.y + pitch * AIM.screen) };
+// Aiming (user 07.12.): the mouse moves a small ring freely over the screen, the head looks at it; only when the ring
+// reaches the edge zone (|x| = AIM.edge, screen NDC) do figure and camera turn on with the rest of the movement. Up and
+// down stop at AIM.top without turning. The ring decides where a block goes. Rates and limits TESTWERT.
+export const AIM = {
+  distance: 1.2, // m ahead of the chest: the head's rest height on screen (the old fixed aim)
+  speed: 0.0025, // NDC per pixel of mouse movement
+  edge: 0.6, // NDC: beyond this the figure and camera turn
+  top: 0.92, // NDC: up and down limit
+  tiltRange: 0.8, // NDC above / below the rest height for the full head tilt
+  headUp: 0.5, headDown: 0.35, headSide: 0.6, // rad
+};
+export function moveRing(ring: { x: number; y: number }, dx: number, dy: number): { ring: { x: number; y: number }; turn: number } {
+  let x = ring.x + dx * AIM.speed;
+  let turn = 0;
+  if (Math.abs(x) > AIM.edge) {
+    turn = (x - Math.sign(x) * AIM.edge) / AIM.speed; // pixels left over for turnByMouse
+    x = Math.sign(x) * AIM.edge;
+  }
+  return { ring: { x, y: Math.min(AIM.top, Math.max(-AIM.top, ring.y - dy * AIM.speed)) }, turn };
 }
+// Head rotation about x for the ring height above (+) or below (-) the rest height (+Z forward: negative = face up).
+export const headTilt = (dy: number): number => (dy >= 0 ? -Math.min(1, dy / AIM.tiltRange) * AIM.headUp : Math.min(1, -dy / AIM.tiltRange) * AIM.headDown);
+// Head rotation about y for the ring's x on screen (right = negative).
+export const headTurn = (x: number): number => -Math.max(-1, Math.min(1, x / AIM.edge)) * AIM.headSide;
 
 // Input axes -1..1 along the figure's forward/right (unit, horizontal) to a move vector of length <= 1 (times the
 // forward speed gives m/s).

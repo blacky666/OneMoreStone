@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { TUNING } from '../config';
 import { blockCenter, type Castle } from './blueprint';
-import { Resources, grove, nodeCentre, sitePatches, occupancy, strikeCount, toolFor } from './resources';
+import { Resources, grove, nodeCentre, pileClearings, sitePatches, occupancy, strikeCount, toolFor } from './resources';
 
 const castle = JSON.parse(readFileSync('public/castle.json', 'utf8')) as Castle;
 const free = () => false;
@@ -189,18 +189,24 @@ test('the trees stand as a small wood, not as an avenue (user 07.12.)', () => {
   expect(grove(8, 3)).not.toEqual(g);
 });
 
-test('grass patches lie under every mining site and its heap (user 07.12.: not on the paving)', () => {
+test('grass patches lie under every mining site, the heaps stay on bare paving (user 07.12.)', () => {
   const r = new Resources(castle);
   r.layout(2, () => false);
   const patches = sitePatches(r);
   const covered = (x: number, z: number, margin: number) => patches.some((p) => Math.hypot(p.x - x, p.z - z) + margin <= p.r);
   for (const n of r.nodes) expect(covered(n.x, n.z, 1.5)).toBe(true);
-  for (const m of ['stein', 'holz', 'brett'] as const) expect(covered(r.pile(m)!.x, r.pile(m)!.z, 1)).toBe(true);
   expect(covered(r.sawHorse!.x, r.sawHorse!.z, 1)).toBe(true);
   // the Bauhütte is a building: it keeps the paving
   expect(covered(r.workshop.x, r.workshop.z, 0)).toBe(false);
-  // building 1 has no wood: no patch at the unused heaps in the corner
+  // the heaps are cleared again (user 07.12.: in the grass you do not see them), large enough for a full heap
+  const bare = pileClearings(r);
+  for (const m of ['stein', 'holz', 'brett'] as const) {
+    const p = r.pile(m)!;
+    expect(bare.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 0.01 && c.r >= 2.1)).toBe(true);
+  }
+  // building 1 has no wood: no clearing and no patch at the unused heaps in the corner
   const r1 = new Resources(castle);
   r1.layout(1, () => false);
   expect(sitePatches(r1).some((p) => Math.hypot(p.x, p.z) < p.r)).toBe(false);
+  expect(pileClearings(r1).map((c) => c.x)).toEqual([r1.pile('stein')!.x]);
 });

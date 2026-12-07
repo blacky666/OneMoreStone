@@ -41,7 +41,8 @@ export const TUNING = {
   treesPerSite: 8, // TESTWERT (Konzept rev 203)
   groveGap: 2.6, // m at least between two trees of the wood (user 07.12.: "ein kleiner Wald", not an avenue), TESTWERT
   groveSize: [6.5, 3.5] as const, // m half width and half depth of the wood, TESTWERT
-  sitePatch: 2.8, // m radius of the grass painted under each node, heap and the saw horse (user 07.12.), TESTWERT
+  sitePatch: 2.8, // m radius of the grass painted under each node and the saw horse (user 07.12.), TESTWERT
+  pileClearing: 2.4, // m radius of bare paving under each heap: a full plank heap is 4.2 m wide (5 x 0.84), TESTWERT
   brushHp: 3, // axe strikes to clear the brush in front of the wood, TESTWERT (Konzept rev 203)
   pileCapacity: 30, // carry units per heap, TESTWERT (Konzept rev 171)
   siteDistance: 15, // m from the building to its mining sites, TESTWERT (Konzept rev 171)

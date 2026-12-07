@@ -50,6 +50,26 @@ export function rayHitsBlock(origin: THREE.Vector3, dir: THREE.Vector3, matrix: 
   return hit ? hit.applyMatrix4(matrix).distanceTo(origin) : null;
 }
 
+// The slot under the ring (user 07.12.): rays through the ring's middle first, then through its rim; for the first ray
+// that hits, the nearest block it passes through whose hit point is within reach of the chest (the hit point, not the
+// middle: logs are over 3 m long). -1 = none.
+export function pickSlot(origin: THREE.Vector3, dirs: THREE.Vector3[], chest: THREE.Vector3, slots: { i: number; matrix: THREE.Matrix4 }[], reach: number): number {
+  const at = new THREE.Vector3();
+  for (const dir of dirs) {
+    let best = -1;
+    let bestDist = Infinity;
+    for (const s of slots) {
+      const d = rayHitsBlock(origin, dir, s.matrix);
+      if (d === null || d >= bestDist) continue;
+      if (at.copy(dir).multiplyScalar(d).add(origin).distanceTo(chest) > reach + TUNING.pickRadius) continue;
+      bestDist = d;
+      best = s.i;
+    }
+    if (best >= 0) return best; // the middle first, then the first rim ray that hits
+  }
+  return -1;
+}
+
 interface Slot {
   mesh: THREE.InstancedMesh;
   k: number; // instance index in the mesh of its material
@@ -231,19 +251,9 @@ export class CastleSite {
   }
 
   // The placeable slot for material m nearest to the cursor ray whose centre is within reach of the figure.
-  findTarget(origin: THREE.Vector3, dir: THREE.Vector3, chest: THREE.Vector3, m: MaterialId, reach: number = TUNING.reach): number {
+  findTarget(origin: THREE.Vector3, dirs: THREE.Vector3[], chest: THREE.Vector3, m: MaterialId, reach: number = TUNING.reach): number {
     const b = this.construction.building;
-    let best = -1;
-    let bestDist = Infinity;
-    for (const i of this.construction.placeable(m)) {
-      if (this.centers[b - 1][i].distanceTo(chest) > reach + TUNING.pickRadius) continue;
-      const d = rayHitsBlock(origin, dir, this.matrices[b - 1][i]);
-      if (d !== null && d < bestDist) {
-        bestDist = d;
-        best = i;
-      }
-    }
-    return best;
+    return pickSlot(origin, dirs, chest, this.construction.placeable(m).map((i) => ({ i, matrix: this.matrices[b - 1][i] })), reach);
   }
 
   setHighlight(i: number): void {

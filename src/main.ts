@@ -5,7 +5,7 @@ import { buildRows, chestsCrossed, openChest, progressBars, rowFindChance } from
 import { MATERIAL, footprint, loadCastle, type MaterialId } from './game/blueprint';
 import { Construction, type PlaceEvent } from './game/construction';
 import { decodeState, encodeState, freshResources, siteBlocked } from './game/gameState';
-import { Resources, nodeCentre, sitePatches, strikeCount, toolFor, type NodeKind } from './game/resources';
+import { Resources, nodeCentre, pileClearings, sitePatches, strikeCount, toolFor, type NodeKind } from './game/resources';
 import { Pending, sawKeepsGoing } from './game/hands';
 import { Team, goldForBlock, loadFactor, playTime, toolTierOpen, wage, type StatTrack, type ToolId } from './game/team';
 import { ordersReady } from './game/orders';
@@ -18,7 +18,7 @@ import { FinishFlight, buildingCentre } from './game/finishFlight';
 import { approachShare, blueprintLayout } from './game/workshopView';
 import { WorkshopInterior, type ShopTab } from './world/workshopInterior';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
-import { PointerLock, aimCursor, AIM, headTilt, pitchByMouse, recapture, turnByMouse } from './game/strafe';
+import { PointerLock, AIM, headTilt, headTurn, moveRing, recapture, turnByMouse } from './game/strafe';
 import { loadSettings, type Settings } from './game/settings';
 import { greetPose } from './game/greet';
 import { SettingsWindow, currentMenuPage, showMenuPage } from './ui/menu';
@@ -843,19 +843,30 @@ async function main(): Promise<void> {
   const canvas = F.renderer.domElement;
   // Strafe: the captured mouse turns the view (and the figure); captured from the start click on (user 05.12.).
   let mouseTurned = false;
-  let aimPitch = 0; // rad, head tilt for aiming (user 07.12.)
+  const RING_R = 12; // px, radius of the aiming ring (index.html .ring: 24 px)
+  const rimCaster = new THREE.Raycaster();
+  let ring = { x: 0, y: 0 }; // aiming ring on screen (NDC), moved freely by the mouse (user 07.12.)
+  const head = { x: 0, y: 0 }; // own head rotation (tilt, turn), follows the ring
   const realWindowOpen = (): boolean => shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open') || settingsWin.isOpen || letterEl.classList.contains('open');
   // the flight and the inside view need the mouse too (inside: boards and blueprint)
   const windowOpen = (): boolean => realWindowOpen() || flight !== null || inside;
   const pointerLock = strafeOn
     ? new PointerLock(canvas, (dx, middle, dy) => {
-        // mouse movement turns camera and figure; with the middle button held only the camera (user 05.12.); up and down
-        // tilts the head to aim, the camera stays (user 07.12.)
-        aimPitch = pitchByMouse(aimPitch, dy * settings.mouseSensitivity);
-        const d = dx * settings.mouseSensitivity;
-        F.view.spherical.theta = turnByMouse(F.view.spherical.theta, d);
-        if (!middle) player.lookYaw = turnByMouse(player.lookYaw, d);
-        mouseTurned = true;
+        // with the middle button held the mouse turns only the camera (user 05.12.); otherwise it moves the aiming ring
+        // freely, and at the edge zone the rest turns camera and figure (user 07.12.)
+        const k = settings.mouseSensitivity;
+        if (middle) {
+          F.view.spherical.theta = turnByMouse(F.view.spherical.theta, dx * k);
+          mouseTurned = true;
+          return;
+        }
+        const r = moveRing(ring, dx * k, dy * k);
+        ring = r.ring;
+        if (r.turn !== 0) {
+          F.view.spherical.theta = turnByMouse(F.view.spherical.theta, r.turn);
+          player.lookYaw = turnByMouse(player.lookYaw, r.turn);
+          mouseTurned = true;
+        }
       })
     : null;
   // Holding Alt frees the mouse to use the icons (multiplayer, cheats, music bar); letting go captures it again
@@ -1239,7 +1250,7 @@ async function main(): Promise<void> {
     workshop: () => ({ x: workshopFront.x, z: workshopFront.z }),
     save: () => saveNow(),
     hold: (down: boolean) => (mouseDown = down),
-    aim: (pitch?: number) => (pitch === undefined ? aimPitch : (aimPitch = pitch)), // test hook
+    aim: (x?: number, y?: number) => (x === undefined ? { ...ring } : (ring = { x, y: y ?? ring.y })), // test hook: the aiming ring (NDC)
     lanterns: () => world.lanterns.map((l) => ({ x: l.position.x, z: l.position.z })),
     siteLanterns: () => world.siteLanterns.map((l) => ({ x: l.position.x, y: l.position.y, z: l.position.z })),
     inside: () => ({ k: approachK, inside, hover: boardHover, shop: shop.isOpen, front: { x: workshopFront.x, z: workshopFront.z }, yaw: resources.workshop.yaw }), // test hook
@@ -1343,10 +1354,11 @@ async function main(): Promise<void> {
     resourceView.update(dt);
     // grass under the mining sites, painted again when they move (user 07.12.)
     const patches = sitePatches(resources);
-    const patchKey = patches.map((p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(' ');
+    const bare = pileClearings(resources);
+    const patchKey = [...patches, ...bare].map((p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(' ');
     if (patchKey !== grassKey) {
       grassKey = patchKey;
-      world.grassUnder(patches);
+      world.grassUnder(patches, bare);
     }
     if (net.isHost && worldDirty) {
       worldTimer -= realDt;
@@ -1391,12 +1403,14 @@ async function main(): Promise<void> {
 
     if (pointerLock) {
       if (windowOpen()) pointerLock.unlock(); // windows need the normal mouse pointer
-      // captured: aim (placing blocks) where the head looks, just ahead of the chest (user 07.12.)
-      if (pointerLock.locked) {
-        const ahead = player.chest.add(new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)).multiplyScalar(AIM.distance)).project(F.view.camera);
-        const c = aimCursor(ahead, aimPitch);
-        cursor.set(c.x, c.y);
-      }
+      // captured: the ring is the aim (placing blocks), the head looks at it (user 07.12.)
+      if (pointerLock.locked) cursor.set(ring.x, ring.y);
+    }
+    {
+      // head rest = a point just ahead of the chest (the old fixed aim); the head turns and tilts towards the ring
+      const rest = player.chest.add(new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)).multiplyScalar(AIM.distance)).project(F.view.camera);
+      head.x = headTilt(cursor.y - rest.y);
+      head.y = headTurn(cursor.x - rest.x);
     }
     if (mouseTurned) {
       mouseTurned = false;
@@ -1406,7 +1420,17 @@ async function main(): Promise<void> {
     swingTimer -= dt;
     let hint = '';
     const b = construction.building;
-    const target = carried > 0 && carryM && sawTimer < 0 ? castleSite.findTarget(raycaster.ray.origin, raycaster.ray.direction, player.chest, carryM) : -1;
+    // the whole ring counts (user 07.12.): its middle first, then 8 rays through its rim (radius RING_R px)
+    const ringRays = (): THREE.Vector3[] => {
+      const dirs = [raycaster.ray.direction.clone()];
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        rimCaster.setFromCamera(new THREE.Vector2(cursor.x + (Math.cos(a) * RING_R * 2) / innerWidth, cursor.y + (Math.sin(a) * RING_R * 2) / innerHeight), F.view.camera);
+        dirs.push(rimCaster.ray.direction.clone());
+      }
+      return dirs;
+    };
+    const target = carried > 0 && carryM && sawTimer < 0 ? castleSite.findTarget(raycaster.ray.origin, ringRays(), player.chest, carryM) : -1;
     // left button held: the figure turns to the ground point under the cursor (on its own height), WASD relative to it
     groundPlane.constant = -player.feet.y;
     player.aim = !strafeOn && started && mouseDown && raycaster.ray.intersectPlane(groundPlane, aimPoint) ? aimPoint : null;
@@ -1503,7 +1527,7 @@ async function main(): Promise<void> {
     castleSite.setHighlight(target);
     castleSite.update();
     player.setCarried(carried, shapeOf(carryM));
-    myFig.head!.rotation.x = headTilt(aimPitch);
+    myFig.head!.rotation.set(head.x, head.y, 0, 'YXZ');
     if (heldLantern >= 0) myFig.pick.visible = myFig.axe.visible = false;
     effects.update(dt);
 
@@ -1518,7 +1542,7 @@ async function main(): Promise<void> {
       const s = Math.sin(o.walk) * (moving ? 0.6 : 0);
       o.fig.legL.rotation.x = s;
       o.fig.legR.rotation.x = -s;
-      o.fig.head!.rotation.x = headTilt(o.pose.pitch ?? 0);
+      o.fig.head!.rotation.set(o.pose.head?.[0] ?? 0, o.pose.head?.[1] ?? 0, 0, 'YXZ');
       const c = o.pose.carry ?? 0;
       showCarry(o.fig, c, o.pose.carryKind ?? 'stone', o.pose.tool ?? 'pick');
       if ((o.pose.lantern ?? -1) >= 0) o.fig.pick.visible = o.fig.axe.visible = false;
@@ -1540,7 +1564,7 @@ async function main(): Promise<void> {
     poseTimer -= dt;
     if (poseTimer <= 0) {
       poseTimer = 0.08;
-      net.send('pose', { x: player.feet.x, y: player.feet.y, z: player.feet.z, yaw: player.yaw, carry: carried, carryKind: shapeOf(carryM), lantern: heldLantern, strike: player.strikeT, tool: player.tool, pitch: aimPitch });
+      net.send('pose', { x: player.feet.x, y: player.feet.y, z: player.feet.z, yaw: player.yaw, carry: carried, carryKind: shapeOf(carryM), lantern: heldLantern, strike: player.strikeT, tool: player.tool, head: [head.x, head.y] });
     }
 
     const plan = castle.buildings[b - 1];
@@ -1568,7 +1592,7 @@ async function main(): Promise<void> {
     if (ui.tools.innerHTML !== bar) ui.tools.innerHTML = bar;
     const k = sawTimer >= 0 ? 1 - sawTimer / TUNING.sawTime : holdSlot >= 0 ? holdTime / team.stat('place') : 0;
     ui.ring.style.background = k > 0 ? `conic-gradient(#ffd166 ${k * 360}deg, rgba(255,255,255,.18) 0)` : 'none';
-    ui.ring.style.mask = 'radial-gradient(circle, transparent 15px, #000 16px)';
+    ui.ring.style.mask = 'radial-gradient(circle, transparent 7px, #000 8px)';
     ui.ring.classList.toggle('aim', started && carried > 0 && !windowOpen());
     ui.ring.style.left = `${(cursor.x * 0.5 + 0.5) * innerWidth}px`;
     ui.ring.style.top = `${(-cursor.y * 0.5 + 0.5) * innerHeight}px`;
