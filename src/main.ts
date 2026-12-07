@@ -18,7 +18,7 @@ import { FinishFlight, buildingCentre } from './game/finishFlight';
 import { approachShare, blueprintLayout } from './game/workshopView';
 import { WorkshopInterior, type ShopTab } from './world/workshopInterior';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
-import { PointerLock, AIM, headTilt, headTurn, moveRing, recapture, turnByMouse } from './game/strafe';
+import { PointerLock, AIM, headTilt, headTurn, moveRing, recapture, ringShown, turnByMouse } from './game/strafe';
 import { loadSettings, type Settings } from './game/settings';
 import { greetPose } from './game/greet';
 import { SettingsWindow, currentMenuPage, showMenuPage } from './ui/menu';
@@ -1593,7 +1593,7 @@ async function main(): Promise<void> {
     const k = sawTimer >= 0 ? 1 - sawTimer / TUNING.sawTime : holdSlot >= 0 ? holdTime / team.stat('place') : 0;
     ui.ring.style.background = k > 0 ? `conic-gradient(#ffd166 ${k * 360}deg, rgba(255,255,255,.18) 0)` : 'none';
     ui.ring.style.mask = 'radial-gradient(circle, transparent 7px, #000 8px)';
-    ui.ring.classList.toggle('aim', started && carried > 0 && !windowOpen());
+    ui.ring.classList.toggle('aim', ringShown({ started, locked: !!pointerLock?.locked, windowOpen: windowOpen() }));
     ui.ring.style.left = `${(cursor.x * 0.5 + 0.5) * innerWidth}px`;
     ui.ring.style.top = `${(-cursor.y * 0.5 + 0.5) * innerHeight}px`;
     mpPeers.textContent = others.size === 0 ? 'Noch allein im Raum' : `${others.size + 1} Spieler im Raum`;

@@ -38,6 +38,9 @@ export function moveRing(ring: { x: number; y: number }, dx: number, dy: number)
   }
   return { ring: { x, y: Math.min(AIM.top, Math.max(-AIM.top, ring.y - dy * AIM.speed)) }, turn };
 }
+// The ring is the pointer while the mouse is captured (user 07.12.: always, not only while carrying; it also aims the
+// mining). With the mouse free the own pointer shows; windows, pause and title screen hide it.
+export const ringShown = (s: { started: boolean; locked: boolean; windowOpen: boolean }): boolean => s.started && s.locked && !s.windowOpen;
 // Head rotation about x for the ring height above (+) or below (-) the rest height (+Z forward: negative = face up).
 export const headTilt = (dy: number): number => (dy >= 0 ? -Math.min(1, dy / AIM.tiltRange) * AIM.headUp : Math.min(1, -dy / AIM.tiltRange) * AIM.headDown);
 // Head rotation about y for the ring's x on screen (right = negative).

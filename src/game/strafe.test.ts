@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { AIM, STRAFE, headTilt, headTurn, moveRing, recapture, strafeMove, turnByMouse, turnToward } from './strafe';
+import { AIM, STRAFE, headTilt, ringShown, headTurn, moveRing, recapture, strafeMove, turnByMouse, turnToward } from './strafe';
 
 describe('strafe controls', () => {
   it('mouse right turns the view right', () => {
@@ -74,6 +74,13 @@ describe('aiming with a free ring (user 07.12.)', () => {
     expect(l.ring.x).toBe(-AIM.edge);
     expect(l.turn).toBeCloseTo(-50);
   });
+  it('the ring is always shown while playing with the mouse captured, not only while carrying (user 07.12.)', () => {
+    expect(ringShown({ started: true, locked: true, windowOpen: false })).toBe(true);
+    expect(ringShown({ started: true, locked: false, windowOpen: false })).toBe(false); // the own mouse pointer shows
+    expect(ringShown({ started: true, locked: true, windowOpen: true })).toBe(false);
+    expect(ringShown({ started: false, locked: true, windowOpen: false })).toBe(false);
+  });
+
   it('up and down stop at the screen limits, without turning', () => {
     const r = moveRing({ x: 0, y: 0.5 }, 0, -1e5);
     expect(r.ring.y).toBe(AIM.top);
