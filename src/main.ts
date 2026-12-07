@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { TitleMusic } from './audio/music';
-import { MAP, STAT_DEFS, TUNING } from './config';
+import { MAP, REWARDS, STAT_DEFS, TUNING, WORKSHOP_VIEW } from './config';
+import { buildRows, chestsCrossed, openChest, progressBars, rowFindChance } from './game/rewards';
 import { MATERIAL, footprint, loadCastle, type MaterialId } from './game/blueprint';
 import { Construction, type PlaceEvent } from './game/construction';
 import { decodeState, encodeState, freshResources, siteBlocked } from './game/gameState';
@@ -13,8 +14,10 @@ import { Sfx } from './audio/sfx';
 import { ambience, distanceGain, leavesLevel, surface } from './audio/sfxLogic';
 import { Effects, rocketLaunch } from './game/effects';
 import { FinishFlight, buildingCentre } from './game/finishFlight';
+import { approachShare, blueprintLayout } from './game/workshopView';
+import { WorkshopInterior, type ShopTab } from './world/workshopInterior';
 import { WORKSHOP_COLLIDERS } from './game/workshop';
-import { PointerLock, turnByMouse } from './game/strafe';
+import { PointerLock, recapture, turnByMouse } from './game/strafe';
 import { loadSettings, type Settings } from './game/settings';
 import { greetPose } from './game/greet';
 import { SettingsWindow, currentMenuPage, showMenuPage } from './ui/menu';
@@ -28,7 +31,7 @@ import { clearOfBlocks, siteLanternSpots } from './game/siteLanterns';
 import { ICONS, Markers } from './ui/markers';
 import { CheatMenu } from './ui/cheatMenu';
 import { CHEAT_PARAM, LOCAL_CHEATS, cheatsEnabled, type CheatCommand } from './game/cheats';
-import { Net, roomFromUrl, type Pose } from './net/net';
+import { Net, roomFromUrl, type Messages, type Pose } from './net/net';
 import { F } from './folio/core';
 import { MeshDefaultMaterial, paletteMaterial } from './folio/material';
 import { createWorld } from './folio/world';
@@ -181,6 +184,7 @@ async function main(): Promise<void> {
   workshop.castShadow = true;
   workshop.receiveShadow = true;
   scene.add(workshop);
+  const interior = new WorkshopInterior(workshop);
   const workshopFront = new THREE.Vector3();
   const workshopCircles: Obstacle[] = WORKSHOP_COLLIDERS.map(() => ({ x: 0, z: 0, r: 0 }));
   const placeWorkshop = (): void => {
@@ -341,15 +345,9 @@ async function main(): Promise<void> {
     const pile = resources.pile(m)!;
     effects.fly(new THREE.Vector3(n.x, 1.2, n.z), () => new THREE.Vector3(pile.x, 0.6, pile.z), () => sfx.play('stone_to_pile', heard(new THREE.Vector3(pile.x, 0, pile.z))), undefined, m === 'holz' ? 'log' : 'stone');
     if (Math.random() < team.stat('luck')) {
-      const kind = team.find();
-      if (kind === 'gem') {
-        team.gold += goldForBlock(construction.building, 'stein', team) * TUNING.luckGold;
-        showToast('Edelstein gefunden!');
-      } else if (kind === 'splinter') showToast(`Rollen-Splitter gefunden! (${team.splinters}/${TUNING.splintersPerRoll})`);
-      else {
-        showToast('Fünf Splitter: Meisterrolle erhalten!');
-        sfx.play('milestone');
-      }
+      const f = luckFind();
+      showToast(findText(f, team.splinters));
+      if (f.splinter === 'roll') sfx.play('milestone');
       sendTeam();
     }
   }
@@ -367,6 +365,14 @@ async function main(): Promise<void> {
   let flightZoom = 0; // zoom before the flight, restored after
   let rocketNo = 0;
   const letterEl = document.getElementById('letter')!;
+  // Bauhütte from inside (user 07.12.): share of the way in (smoothed), inside view reached, left with Esc
+  let approachK = 0;
+  let inside = false;
+  let insideLeft = false; // Esc: stay out until the player stepped back
+  let boardHover: ShopTab | null = null;
+  let blueprintKey = '';
+  let dragX = 0;
+  const pickRay = new THREE.Raycaster();
   const flightSkip = document.getElementById('flightSkip')!;
 
   // ---- co-op --------------------------------------------------------------------------------------------------------
@@ -380,10 +386,15 @@ async function main(): Promise<void> {
 
   const toast = document.getElementById('toast')!;
   let toastTimer = 0;
+  let toastAt = -1e9;
   const showToast = (text: string, seconds = 2.5): void => {
+    // two messages at the same moment (a row and a section closed by one stone) are shown together
+    const now = performance.now();
+    if (now - toastAt < 400 && toast.classList.contains('show') && toast.textContent && !toast.textContent.includes(text)) text = `${toast.textContent} · ${text}`;
+    toastAt = now;
     toast.textContent = text;
     toast.classList.add('show');
-    toastTimer = seconds;
+    toastTimer = Math.max(seconds, toastTimer);
   };
   const sendTeam = (): void => net.send('team', team.toJSON());
   const sendWorld = (): void => {
@@ -431,10 +442,77 @@ async function main(): Promise<void> {
     placeWorkshop();
     worldDirty = true;
   };
+  // A luck find (mining, or a closed row): a gem pays TUNING.luckGold stones, every 10th find is a Rollen-Splitter.
+  type Find = { gem: boolean; splinter: 'splinter' | 'roll' | null };
+  const luckFind = (): Find => {
+    const kind = team.find();
+    if (kind !== 'gem') return { gem: false, splinter: kind };
+    team.gold += goldForBlock(construction.building, 'stein', team) * TUNING.luckGold;
+    return { gem: true, splinter: null };
+  };
+  const findText = (f: Find, splinters: number): string =>
+    f.gem ? 'Edelstein gefunden!' : f.splinter === 'splinter' ? `Rollen-Splitter gefunden! (${splinters}/${TUNING.splintersPerRoll})` : f.splinter === 'roll' ? 'Fünf Splitter: Meisterrolle erhalten!' : '';
+  // Reward ladder (concept rev 239, user 07.12.): chests pop up in the picture, a closed row shows a toast.
+  const chestPop = document.getElementById('chestPop')!;
+  const chestText = document.getElementById('chestText')!;
+  const chestQueue: string[] = [];
+  let chestTimer = 0;
+  const showReward = (r: Messages['reward']): void => {
+    const extra = findText(r, r.splinters);
+    if (r.kind === 'chest') {
+      chestQueue.push(`Truhe: +${Math.round(r.gold)} Gold${r.splinter === 'splinter' ? ` · Rollen-Splitter (${r.splinters}/${TUNING.splintersPerRoll})` : r.splinter === 'roll' ? ' · Fünf Splitter: Meisterrolle!' : ''}`);
+      if (chestQueue.length > 3) chestQueue.shift();
+    } else showToast(`Reihe geschlossen! +${Math.round(r.gold)} Gold${extra ? ` · ${extra}` : ''}`, 3);
+    if (r.splinter === 'roll') sfx.play('milestone');
+  };
+  const reward = (r: Messages['reward']): void => {
+    showReward(r);
+    net.send('reward', r);
+  };
+  net.on('reward', (r) => !net.isHost && showReward(r));
+  // Rows of each building ("Reihe geschlossen"), made once.
+  const rowCache = new Map<number, { rows: number[][]; rowOf: number[] }>();
+  const rowsFor = (b: number): { rows: number[][]; rowOf: number[] } => {
+    let r = rowCache.get(b);
+    if (!r) {
+      const rows = buildRows(castle.buildings[b - 1]);
+      const rowOf: number[] = [];
+      rows.forEach((row, k) => row.forEach((i) => (rowOf[i] = k)));
+      r = { rows, rowOf };
+      rowCache.set(b, r);
+    }
+    return r;
+  };
+  const rowClosedBy = (b: number, i: number): number[] | null => {
+    const { rows, rowOf } = rowsFor(b);
+    const row = rows[rowOf[i]];
+    const placed = construction.placed(b);
+    return row && row.every((k) => placed[k]) ? row : null;
+  };
   // Host: the reward of a placed block (gold, a Meisterrolle per section, a Zunftbrief per building) and, after a
   // building, the mining sites and the Bauhütte wander to the next one.
   const award = (b: number, i: number, ev: PlaceEvent): void => {
-    team.gold += goldForBlock(b, castle.buildings[b - 1].blocks[i].m, team);
+    const plan = castle.buildings[b - 1];
+    team.gold += goldForBlock(b, plan.blocks[i].m, team);
+    // chests at 25/50/75 % of the section
+    const sec = plan.sections.find((s) => i >= s.from && i <= s.to)!;
+    const total = sec.to - sec.from + 1;
+    const inSec = construction.placed(b).slice(sec.from, sec.to + 1).filter(Boolean).length;
+    for (let c = chestsCrossed(inSec - 1, inSec, total); c > 0; c--) {
+      const gold = REWARDS.chestGoldShare * total * goldForBlock(b, plan.blocks[i].m, team);
+      team.gold += gold;
+      const o = openChest(Math.random(), team.chestStreak);
+      team.chestStreak = o.streak;
+      reward({ kind: 'chest', gold, splinter: o.splinter ? team.addSplinter() : null, gem: false, splinters: team.splinters });
+    }
+    // "Reihe geschlossen": 10 % of the row's gold and a find chance
+    const row = rowClosedBy(b, i);
+    if (row) {
+      const gold = REWARDS.rowBonus * row.reduce((g, k) => g + goldForBlock(b, plan.blocks[k].m, team), 0);
+      team.gold += gold;
+      const f: Find = Math.random() < rowFindChance(team.level('luck')) ? luckFind() : { gem: false, splinter: null };
+      reward({ kind: 'row', gold, ...f, splinters: team.splinters });
+    }
     if (ev.section) {
       team.rolls += 1;
       showToast('Meisterrolle erhalten!');
@@ -456,6 +534,8 @@ async function main(): Promise<void> {
       castleSite.show(b, i);
       effects.burst(centre);
       sfx.play('stone_place', heard(centre));
+      // a closed row lights up briefly (concept: "ein kurzes Aufleuchten")
+      for (const k of rowClosedBy(b, i) ?? []) effects.burst(castleSite.centerOf(b, k), 3);
     }, q);
   };
   // Host: place block i of the current building for a player.
@@ -724,7 +804,8 @@ async function main(): Promise<void> {
     else if (!started && currentMenuPage() !== 'menuMain') showMenuPage('menuMain');
     else if (paused) {
       if (performance.now() - pausedAt > 300) resume(); // not the same Esc that released the mouse
-    } else if (started && !windowOpen()) openPause();
+    } else if (inside && !realWindowOpen()) insideLeft = true; // out of the Bauhütte
+    else if (started && !windowOpen()) openPause();
   });
   // During the flight every key and mouse button is taken: after FINISH.skipAfter it skips to the Zunftbrief.
   // Enter, Space or Esc close the Zunftbrief.
@@ -747,7 +828,9 @@ async function main(): Promise<void> {
   const canvas = F.renderer.domElement;
   // Strafe: the captured mouse turns the view (and the figure); captured from the start click on (user 05.12.).
   let mouseTurned = false;
-  const windowOpen = (): boolean => shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open') || settingsWin.isOpen || flight !== null || letterEl.classList.contains('open');
+  const realWindowOpen = (): boolean => shop.isOpen || cheatMenu.isOpen || mp.classList.contains('open') || settingsWin.isOpen || letterEl.classList.contains('open');
+  // the flight and the inside view need the mouse too (inside: boards and blueprint)
+  const windowOpen = (): boolean => realWindowOpen() || flight !== null || inside;
   const pointerLock = strafeOn
     ? new PointerLock(canvas, (dx, middle) => {
         // mouse movement turns camera and figure; with the middle button held only the camera (user 05.12.)
@@ -784,11 +867,36 @@ async function main(): Promise<void> {
     if (pointerLock && started && !pointerLock.locked && !altFree && !windowOpen()) pointerLock.lock();
   });
   canvas.addEventListener('pointermove', (e) => cursor.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
+  // the board under the mouse at the moment of the event (not of the last frame)
+  const boardAt = (e: MouseEvent): ShopTab | null => {
+    pickRay.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), F.view.camera);
+    return interior.pick(pickRay);
+  };
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button === 0 && started) mouseDown = true;
+    if (e.button !== 0 || !started) return;
+    if (inside) {
+      // inside the Bauhütte: a board opens the window (click), anywhere else drags the blueprint round
+      if (!boardAt(e)) {
+        interior.dragging = true;
+        dragX = e.clientX;
+      }
+      return;
+    }
+    mouseDown = true;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!interior.dragging) return;
+    interior.turn += (e.clientX - dragX) * 0.01;
+    dragX = e.clientX;
   });
   window.addEventListener('pointerup', (e) => {
-    if (e.button === 0) mouseDown = false;
+    if (e.button !== 0) return;
+    mouseDown = false;
+    interior.dragging = false;
+  });
+  canvas.addEventListener('click', (e) => {
+    const tab = inside && !realWindowOpen() ? boardAt(e) : null;
+    if (tab) shop.open(tab);
   });
   const nearWorkshop = (): boolean => player.feet.y < 0.3 && Math.hypot(player.feet.x - workshopFront.x, player.feet.z - workshopFront.z) < TUNING.workshopReach;
   const pileNear = () => (player.feet.y < 0.3 ? resourceView.pileAt(player.feet.x, player.feet.z, 1.5) : null);
@@ -850,6 +958,9 @@ async function main(): Promise<void> {
 
   const ui = {
     progress: document.getElementById('progress')!,
+    barUpgrade: document.getElementById('barUpgrade')!,
+    barStage: document.getElementById('barStage')!,
+    barRoll: document.getElementById('barRoll')!,
     gold: document.getElementById('gold')!,
     carry: document.getElementById('carry')!,
     carryName: document.getElementById('carryName')!,
@@ -1104,6 +1215,7 @@ async function main(): Promise<void> {
     hold: (down: boolean) => (mouseDown = down),
     lanterns: () => world.lanterns.map((l) => ({ x: l.position.x, z: l.position.z })),
     siteLanterns: () => world.siteLanterns.map((l) => ({ x: l.position.x, y: l.position.y, z: l.position.z })),
+    inside: () => ({ k: approachK, inside, hover: boardHover, shop: shop.isOpen, front: { x: workshopFront.x, z: workshopFront.z }, yaw: resources.workshop.yaw }), // test hook
     flight: () => ({ t: flight?.t ?? null, theta: F.view.spherical.theta, letter: letterEl.classList.contains('open'), body: document.body.className }), // test hook
     propSize: () => {
       const size = (o: THREE.Object3D): number[] => {
@@ -1136,12 +1248,25 @@ async function main(): Promise<void> {
   const clock = new THREE.Clock();
   const fpsEl = document.getElementById('fps')!;
   let fpsFrames = 0;
+  // Mouse captured again after any window: the first key or click in the running game (user 07.12.). Registered last,
+  // so the handlers that close a window (E, a click on the close button) have run already.
+  const captureAgain = (input: string): void => {
+    if (pointerLock && recapture({ started, paused, windowOpen: windowOpen(), altFree, locked: pointerLock.locked }, input)) pointerLock.lock();
+  };
+  window.addEventListener('keydown', (e) => captureAgain(e.code));
+  window.addEventListener('click', () => captureAgain('mouse'));
   let fpsTime = 0;
+  const baseFov = F.view.camera.fov;
   const playerScreen = new THREE.Vector2();
   const velocity = new THREE.Vector3();
   const lastFeet = player.feet.clone();
   F.renderer.setAnimationLoop(() => {
     const realDt = clock.getDelta();
+    if (F.view.camera.fov !== baseFov) {
+      // the inside view widened it last frame; folio's own view (and its ground area) keeps its field of view
+      F.view.camera.fov = baseFov;
+      F.view.camera.updateProjectionMatrix();
+    }
     const dt = paused && others.size === 0 ? 0 : Math.min(realDt, 0.05) * gameSpeed; // alone the pause stops the game
     // Active play time of the current building (concept: target times "werden gemessen"); real seconds, not the
     // cheat speed; not while paused or the tab is hidden.
@@ -1160,6 +1285,14 @@ async function main(): Promise<void> {
     if (autosaveTimer <= 0) {
       autosaveTimer = TUNING.autosave;
       saveNow();
+    }
+    // chest popup: one after the other, 2.6 s each (TESTWERT), a short gap so the lid opens again
+    chestTimer -= realDt;
+    if (chestTimer <= 0 && chestPop.classList.contains('show')) chestPop.classList.remove('show');
+    if (chestTimer <= -0.35 && chestQueue.length) {
+      chestText.textContent = chestQueue.shift()!;
+      chestPop.classList.add('show');
+      chestTimer = 2.6;
     }
     toastTimer -= dt;
     if (toastTimer <= 0) toast.classList.remove('show');
@@ -1374,6 +1507,11 @@ async function main(): Promise<void> {
       const sec = plan.sections[Math.min(k, plan.sections.length - 1)];
       const inSec = construction.placed(b).slice(sec.from, sec.to + 1).filter(Boolean).length;
       ui.building.textContent = plan.name;
+      const cheapest = Math.min(...STAT_DEFS.filter((d) => d.id !== 'strike' || team.stat('strike') > 1).map((d) => team.statCost(d.id)));
+      const bars = progressBars({ gold: team.gold, cheapest, inSection: inSec, sectionTotal: sec.to - sec.from + 1 });
+      ui.barUpgrade.style.width = `${bars.upgrade * 100}%`;
+      ui.barStage.style.width = `${bars.stage * 100}%`;
+      ui.barRoll.style.width = `${bars.roll * 100}%`;
       ui.progress.textContent = construction.locked() ? 'kommt mit der nächsten Etappe' : `Abschnitt ${Math.min(k + 1, plan.sections.length)}/${plan.sections.length}: ${sec.name} · ${inSec}/${sec.to - sec.from + 1}`;
     }
     ui.gold.textContent = `${Math.floor(team.gold + 1e-9)}`;
@@ -1381,6 +1519,7 @@ async function main(): Promise<void> {
     ui.carry.textContent = `${(carried * weightOf(carryM)).toLocaleString("de-DE")} / ${carryCap().toLocaleString("de-DE")} TE`;
     ui.milestone.textContent = `Zunftbriefe ${team.letters}`;
     ui.rolls.textContent = `${team.rolls}`;
+    if (inside) hint = 'Tafel anklicken · Blaupause mit der Maus drehen · Esc: hinaus';
     ui.hint.textContent = hint;
     const bar = toolBar(team.letters >= 1 ? { pick: team.tool('pick'), axe: team.tool('axe') } : { pick: team.tool('pick') }, player.tool)
       .map((t) => `<span class="tool${t.active ? ' on' : ''}">${t.name}</span>`).join('');
@@ -1394,13 +1533,49 @@ async function main(): Promise<void> {
     mpBadge.textContent = `${others.size + 1}`;
     mpBadge.style.display = others.size > 0 ? 'block' : 'none';
 
+    // Bauhütte from inside: from WORKSHOP_VIEW.from m the camera glides towards the inside view, coupled to the distance;
+    // at WORKSHOP_VIEW.inside m it is there (user 07.12.).
+    {
+      const cam = F.view.camera;
+      const d = Math.hypot(player.feet.x - workshopFront.x, player.feet.z - workshopFront.z);
+      if (insideLeft && d > WORKSHOP_VIEW.inside + 1) insideLeft = false;
+      const openSide = workshop.worldToLocal(player.feet.clone()).z > -1.3; // not behind the back wall
+      const target = started && !paused && !flight && !insideLeft && player.feet.y < 0.3 ? approachShare(d, openSide) : 0;
+      approachK += (target - approachK) * Math.min(1, realDt * 8);
+      if (approachK < 1e-3) approachK = 0;
+      const wasInside = inside;
+      inside = target === 1 && approachK > 0.97;
+      if (inside && !wasInside) mouseDown = false;
+      if (!inside) interior.dragging = false;
+      myFig.root.visible = approachK < 0.9; // the figure would stand in the picture
+      if (approachK > 0) {
+        const b = Math.min(construction.building, castle.buildings.length);
+        const key = `${b}:${construction.count(b)}:${construction.activeSection(b)}`;
+        if (key !== blueprintKey) {
+          blueprintKey = key;
+          interior.setBlueprint(blueprintLayout(castle.buildings[b - 1], construction.placed(b), construction.activeSection(b)));
+        }
+        const inPos = new THREE.Vector3(...WORKSHOP_VIEW.camera).applyMatrix4(workshop.matrixWorld);
+        const inLook = new THREE.Vector3(...WORKSHOP_VIEW.look).applyMatrix4(workshop.matrixWorld);
+        const inQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(inPos, inLook, cam.up));
+        cam.position.lerp(inPos, approachK);
+        cam.quaternion.slerp(inQ, approachK);
+        cam.fov = baseFov + (WORKSHOP_VIEW.fov - baseFov) * approachK;
+        cam.updateProjectionMatrix();
+        cam.updateMatrixWorld();
+        pickRay.setFromCamera(cursor, cam);
+        boardHover = inside && !realWindowOpen() ? interior.pick(pickRay) : null;
+        canvas.style.cursor = boardHover ? 'pointer' : '';
+        interior.update(realDt, boardHover);
+      } else boardHover = null;
+    }
     if (closeup) {
       F.view.camera.position.copy(closeup[0]);
       F.view.camera.lookAt(closeup[1]);
       F.view.camera.updateMatrixWorld();
     }
     updateMarkers();
-    markers.update(F.view.camera, document.body.classList.contains('started') && !shop.isOpen && !cheatMenu.isOpen && !flight);
+    markers.update(F.view.camera, document.body.classList.contains('started') && !shop.isOpen && !cheatMenu.isOpen && !flight && approachK < 0.5);
     world.pipeline.render();
     // the first frames compile the shaders; only then is the game really ready
     if (++framesDrawn === 3) {

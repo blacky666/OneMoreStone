@@ -71,7 +71,9 @@ export class Shop {
     for (const type of ['pointerdown', 'mousedown', 'wheel'] as const) this.el.addEventListener(type, (e) => e.stopPropagation());
   }
 
-  open(): void {
+  // tab: open on this tab (the boards inside the Bauhütte), otherwise the last one
+  open(tab?: 'upgrades' | 'skills'): void {
+    if (tab) this.tab = tab;
     this.isOpen = true;
     this.el.classList.add('open');
     this.render();

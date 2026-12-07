@@ -54,6 +54,20 @@ export const TUNING = {
   splintersPerRoll: 5, // splinters for one Meisterrolle, TESTWERT (Konzept rev 203)
 } as const;
 
+// Reward ladder (concept rev 239 "Belohnungsleiter", values from "Werte für spätere Etappen"; user 07.12.: a row has at
+// least 10 stones, chests pop up in the picture, the three bars under the building field).
+export const REWARDS = {
+  rowMin: 10, // stones per row at least (user 07.12.)
+  rowGap: 0.15, // blueprint units: a new layer starts above this gap in bottom height, TESTWERT (own choice, measured jitter of field stones 0.07, log layers 0.26 apart)
+  rowBonus: 0.1, // 10 % on the gold of the row
+  rowFind: 0.05, // chance of a find per closed row ...
+  rowFindPerLuck: 0.01, // ... +1 % per Glück level
+  chestMarks: [0.25, 0.5, 0.75],
+  chestGoldShare: 0.05, // a chest pays the gold of 5 % of the section's stones
+  chestSplinter: 0.25, // chance of a Rollen-Splitter
+  chestPity: 5, // after 5 empty chests the next one surely has a splinter
+};
+
 // Finish flight (concept rev 239 "Abschlussfahrt"): the camera circles the finished building once in 8 s, fireworks from
 // second 2, then the Zunftbrief; any key skips it after 1 s. Seconds.
 export const FINISH = {
@@ -61,6 +75,20 @@ export const FINISH = {
   fireworksFrom: 2,
   skipAfter: 1,
   rocketGap: 0.5, // TESTWERT (own choice): one rocket every half second
+};
+
+// The Bauhütte from inside (concept rev 239, user 07.12.: "ab 6 m beginnt er rein zu zoomen, wenn man weggeht zoomt er
+// wieder raus, an die Annäherung gekoppelt; auf 2 m wechselt er zur Innenansicht"). m from the open front.
+export const WORKSHOP_VIEW = {
+  from: 6,
+  inside: 2,
+  // TESTWERTE (own choice): inside camera in model space (front = +Z), its field of view, the blueprint size on the
+  // bench and how fast it turns by itself
+  camera: [0, 1.65, 2.3] as const,
+  look: [0, 1.15, -0.9] as const,
+  fov: 36,
+  blueprintSize: 0.75, // m, longest side (turns on a bench 0.8 m deep)
+  blueprintSpin: 0.3, // rad/s
 };
 
 // Day and night (user 07.12.: "15 min Tag und 5 min Nacht"), minutes. The night block holds dusk and dawn; their 1 min each

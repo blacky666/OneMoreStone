@@ -168,8 +168,8 @@ export class Effects {
     this.flights.push({ from: from.clone(), to, t: 0, duration: TUNING.flightTime, done, quat, shape });
   }
 
-  burst(at: THREE.Vector3): void {
-    for (let i = 0; i < 14; i++) {
+  burst(at: THREE.Vector3, sparks = 14): void {
+    for (let i = 0; i < sparks; i++) {
       const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 + 0.3, Math.random() - 0.5).multiplyScalar(3.2);
       this.sparks.push({ p: at.clone(), v, life: 0.45 });
     }

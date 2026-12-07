@@ -34,6 +34,7 @@ export interface TeamJson {
   skills: string[];
   finds?: number; // luck finds so far (saves before rev 203 lack it)
   splinters?: number;
+  chestStreak?: number; // empty chests in a row (saves before 07.12. lack it)
   times?: Record<number, number>; // active play seconds per building (measured for the concept's target times)
 }
 
@@ -61,6 +62,7 @@ export class Team {
   skills: string[] = [];
   finds = 0;
   splinters = 0; // Rollen-Splitter towards the next Meisterrolle
+  chestStreak = 0; // empty chests since the last splinter (pity, concept rev 239)
 
   static from(j: TeamJson): Team {
     const t = new Team();
@@ -72,12 +74,13 @@ export class Team {
     t.skills = [...j.skills];
     t.finds = j.finds ?? 0;
     t.splinters = j.splinters ?? 0;
+    t.chestStreak = j.chestStreak ?? 0;
     t.times = { ...(j.times ?? {}) };
     return t;
   }
 
   toJSON(): TeamJson {
-    return { gold: this.gold, rolls: this.rolls, letters: this.letters, levels: { ...this.levels }, tools: { ...this.tools }, skills: [...this.skills], finds: this.finds, splinters: this.splinters, times: { ...this.times } };
+    return { gold: this.gold, rolls: this.rolls, letters: this.letters, levels: { ...this.levels }, tools: { ...this.tools }, skills: [...this.skills], finds: this.finds, splinters: this.splinters, chestStreak: this.chestStreak, times: { ...this.times } };
   }
 
   addTime(building: number, dt: number): void {
@@ -122,6 +125,11 @@ export class Team {
   find(): 'gem' | 'splinter' | 'roll' {
     this.finds++;
     if (this.finds % TUNING.splinterEvery !== 0) return 'gem';
+    return this.addSplinter();
+  }
+
+  // One Rollen-Splitter (a find or a chest); 5 of them make a Meisterrolle.
+  addSplinter(): 'splinter' | 'roll' {
     this.splinters++;
     if (this.splinters < TUNING.splintersPerRoll) return 'splinter';
     this.splinters -= TUNING.splintersPerRoll;

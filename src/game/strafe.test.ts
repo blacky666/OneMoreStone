@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { STRAFE, strafeMove, turnByMouse, turnToward } from './strafe';
+import { STRAFE, recapture, strafeMove, turnByMouse, turnToward } from './strafe';
 
 describe('strafe controls', () => {
   it('mouse right turns the view right', () => {
@@ -33,4 +33,23 @@ describe('strafe controls', () => {
     expect(turnToward(0, 1, 1)).toBeCloseTo(1); // never overshoots
   });
 
+});
+
+describe('mouse captured again after a window (user 07.12.)', () => {
+  const play = { started: true, paused: false, windowOpen: false, altFree: false, locked: false };
+  it('any key or click in the running game captures the mouse again', () => {
+    expect(recapture(play, 'KeyW')).toBe(true);
+    expect(recapture(play, 'mouse')).toBe(true);
+  });
+  it('not while a window, the pause or the title screen is open, nor when already captured', () => {
+    expect(recapture({ ...play, windowOpen: true }, 'KeyW')).toBe(false);
+    expect(recapture({ ...play, paused: true }, 'KeyW')).toBe(false);
+    expect(recapture({ ...play, started: false }, 'KeyW')).toBe(false);
+    expect(recapture({ ...play, locked: true }, 'KeyW')).toBe(false);
+  });
+  it('not with Alt (frees the mouse on purpose) and not with Esc (opens the pause)', () => {
+    expect(recapture(play, 'AltLeft')).toBe(false);
+    expect(recapture({ ...play, altFree: true }, 'KeyW')).toBe(false);
+    expect(recapture(play, 'Escape')).toBe(false);
+  });
 });

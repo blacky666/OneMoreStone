@@ -342,7 +342,7 @@ def build_rock():
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Bauhütte (masons' lodge): open timber shed 4 x 3 m, posts 2.4 m, thatched gable roof, plank back wall with the building
-# plan, a work bench with a stone, mallet and chisel, a few stones stacked outside. Same layout as the Unreal prototype
+# boards (drawn by the game), a work bench with a stone, mallet and chisel, a few stones stacked outside. Same layout as the Unreal prototype
 # (archiv/unreal/projekt/Tools/Blender/build_props.py workshop()). Open front faces Blender -Y (exported: +Z).
 def build_workshop():
     reset()
@@ -364,20 +364,19 @@ def build_workshop():
     # back wall: vertical boards in two wood tones
     for i in range(9):
         x = -1.6 + i * 0.4
-        parts.append(box('board', (0.38, 0.08, 2.3), (x, 1.3, 1.15), 'wood' if i % 2 else 'leather', bevel=0.015))
-    parts.append(box('plan', (0.9, 0.02, 0.6), (0.7, 1.245, 1.65), 'cream', bevel=0.005))
-    for k, (w, z) in enumerate(((0.6, 1.75), (0.4, 1.62), (0.7, 1.5))):
-        parts.append(box('line', (w, 0.01, 0.025), (0.7 - (0.7 - w) / 2, 1.233, z), 'sky', bevel=0))
+        parts.append(box('board', (0.42, 0.08, 2.3), (x, 1.3, 1.15), 'wood' if i % 2 else 'leather', bevel=0.015))  # overlapping: no light through the joints
+    # (the two boards for shop and skill tree hang here, drawn by the game: src/main.ts)
     # work bench
     parts.append(box('benchTop', (2.2, 0.8, 0.1), (-0.1, 0.65, 0.88), 'wood', bevel=0.02))
     for x in (-1.1, 0.9):
         for y in (0.33, 0.97):
             parts.append(box('benchLeg', (0.1, 0.1, 0.83), (x, y, 0.415), 'darkBrown', bevel=0.02))
-    parts.append(box('benchStone', (0.6, 0.3, 0.3), (-0.55, 0.62, 1.08), 'lightStone', bevel=0.03))
-    parts.append(box('malletHead', (0.14, 0.12, 0.12), (0.35, 0.55, 0.99), 'darkBrown', bevel=0.02))
-    mallet = box('malletHandle', (0.3, 0.035, 0.035), (0.55, 0.55, 0.96), 'wood', bevel=0.008)
+    # stone and tools at the ends: the middle of the bench is for the blueprint (Bauhütte from inside)
+    parts.append(box('benchStone', (0.3, 0.6, 0.3), (-0.97, 0.65, 1.08), 'lightStone', bevel=0.03))
+    parts.append(box('malletHead', (0.14, 0.12, 0.12), (0.6, 0.5, 0.99), 'darkBrown', bevel=0.02))
+    mallet = box('malletHandle', (0.3, 0.035, 0.035), (0.8, 0.5, 0.96), 'wood', bevel=0.008)
     parts.append(mallet)
-    parts.append(box('chisel', (0.22, 0.025, 0.025), (0.45, 0.8, 0.945), 'iron', bevel=0.006))
+    parts.append(box('chisel', (0.22, 0.025, 0.025), (0.75, 0.82, 0.945), 'iron', bevel=0.006))
     # stones stacked outside, beside the shed
     for i, (x, y, z) in enumerate(((2.45, -0.3, 0.15), (2.45, 0.35, 0.15), (2.45, 0.02, 0.45))):
         parts.append(box('pileStone', (0.3, 0.6, 0.3), (x, y, z), 'lightStone', bevel=0.03))

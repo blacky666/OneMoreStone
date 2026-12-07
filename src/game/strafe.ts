@@ -54,3 +54,19 @@ export class PointerLock {
     if (this.locked) document.exitPointerLock();
   }
 }
+
+// After a window (Bauhütte, settings, Zunftbrief, inside view ...) the mouse must be captured again without an extra
+// click (user 07.12.). The browser only captures on a real input, and Esc does not count: so the first key or click in
+// the running game captures it. Not with Alt (frees the mouse on purpose) or Esc (opens the pause).
+export interface CaptureState {
+  started: boolean;
+  paused: boolean;
+  windowOpen: boolean;
+  altFree: boolean;
+  locked: boolean;
+}
+
+export function recapture(s: CaptureState, input: string): boolean {
+  if (input.startsWith('Alt') || input === 'Escape') return false;
+  return s.started && !s.paused && !s.windowOpen && !s.altFree && !s.locked;
+}

@@ -274,12 +274,32 @@
       .letter-sub { color: #6e5f97; font-weight: 700; }
       .letter-unlock { margin: 6px 0 0; padding: 10px; border-radius: 12px; background: #f1eafc; font-size: 18px; font-weight: 800; color: #5a3fc0; }
       .letter-paper small { color: #6e5f97; font-size: 13px; font-weight: 600; }
+      /* reward ladder (concept rev 239): three bars under the building field, the chest popping up in the picture */
+      .bars { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-items: center; margin-top: 6px; font-size: 11px; font-weight: 800; }
+      .bars i { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .25); min-width: 110px; overflow: hidden; }
+      .bars b { display: block; height: 100%; border-radius: 3px; background: #e0708e; width: 0; transition: width .2s; }
+      .bars b#barUpgrade { background: #c4ecd8; }
+      .bars b#barStage { background: #e0a040; }
+      .chest-pop { position: absolute; left: 50%; bottom: 130px; transform: translateX(-50%) scale(.6); opacity: 0; display: flex; flex-direction: column;
+                   align-items: center; gap: 8px; pointer-events: none; transition: opacity .25s, transform .25s; }
+      .chest-pop.show { opacity: 1; transform: translateX(-50%) scale(1); }
+      .chest { position: relative; width: 64px; height: 50px; }
+      .chest .box { position: absolute; left: 0; right: 0; bottom: 0; height: 32px; background: #a8641a; border-radius: 4px 4px 8px 8px;
+                    box-shadow: inset 0 -6px 0 rgba(0, 0, 0, .15), inset 0 0 0 3px #7a4510; }
+      .chest .lid { position: absolute; left: 0; right: 0; top: 4px; height: 18px; background: #c07a2a; border-radius: 12px 12px 3px 3px;
+                    box-shadow: inset 0 0 0 3px #7a4510; transform-origin: 8% 100%; transition: transform .35s .45s; }
+      .chest-pop.show .lid { transform: rotate(-38deg); }
+      .chest::after { content: ''; position: absolute; left: 50%; top: 14px; width: 30px; height: 30px; margin-left: -15px; border-radius: 50%;
+                      background: radial-gradient(#fff3b0, rgba(255, 210, 90, 0)); opacity: 0; transition: opacity .3s .6s; }
+      .chest-pop.show .chest::after { opacity: 1; }
+      .chest-text { padding: 7px 14px; border-radius: 14px; background: #fff8f0; color: #3d2e6b; font-weight: 800; font-size: 16px; white-space: nowrap; }
 </style>
   </head>
   <body>
     <div class="hud" id="hud">
       <div class="top">
-        <div class="chip"><span class="title" id="building">Feldsteinmauer</span><br /><span id="progress">Abschnitt 1/2</span></div>
+        <div class="chip"><span class="title" id="building">Feldsteinmauer</span><br /><span id="progress">Abschnitt 1/2</span>
+          <div class="bars" id="bars"><span>Upgrade</span><i><b id="barUpgrade"></b></i><span>Etappe</span><i><b id="barStage"></b></i><span>Meisterrolle</span><i><b id="barRoll"></b></i></div></div>
         <div class="chip">Gold<br /><span id="gold">0</span></div>
         <div class="chip"><span id="carryName">Tragen</span><br /><span id="carry">0 / 3 TE</span></div>
         <div class="chip">Meisterrollen <span id="rolls">0</span><br /><span id="milestone">Zunftbriefe 0</span></div>
@@ -295,6 +315,7 @@
       <div class="hint" id="hint"></div>
       <div class="tools" id="tools"></div>
       <div class="toast" id="toast"></div>
+      <div class="chest-pop" id="chestPop"><div class="chest"><div class="lid"></div><div class="box"></div></div><div class="chest-text" id="chestText"></div></div>
       <div class="fps" id="fps"></div>
     </div>
     <div class="modal" id="mp">

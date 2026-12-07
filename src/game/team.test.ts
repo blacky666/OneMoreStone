@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { Team, goldForBlock, loadFactor, playTime, toolTierOpen, type TeamJson } from './team';
+import { TUNING } from '../config';
 
 const json = (j: Partial<TeamJson>): TeamJson => ({ gold: 0, rolls: 0, letters: 0, levels: {}, tools: {}, skills: [], ...j });
 
@@ -103,7 +104,7 @@ test('Feilschen makes stats 10 % cheaper', () => {
 });
 
 test('json round trip', () => {
-  const j = json({ gold: 12.5, rolls: 2, letters: 1, levels: { luck: 1 }, tools: { pick: 2 }, skills: ['feilschen'], finds: 23, splinters: 2, times: { 1: 328.5 } });
+  const j = json({ gold: 12.5, rolls: 2, letters: 1, chestStreak: 0, levels: { luck: 1 }, tools: { pick: 2 }, skills: ['feilschen'], finds: 23, splinters: 2, times: { 1: 328.5 } });
   expect(Team.from(j).toJSON()).toEqual(j);
 });
 
@@ -145,4 +146,16 @@ test('carrying: full speed up to half the capacity, then slower, -20 % at full l
   expect(loadFactor(2.25, 3, false)).toBeCloseTo(0.9);
   expect(loadFactor(3, 3, false)).toBeCloseTo(0.8);
   expect(loadFactor(3, 3, true)).toBe(1);
+});
+
+test('a chest splinter counts towards the Meisterrolle; the empty-chest streak is saved', () => {
+  const t = new Team();
+  t.splinters = TUNING.splintersPerRoll - 2;
+  expect(t.addSplinter()).toBe('splinter');
+  expect(t.addSplinter()).toBe('roll');
+  expect(t.splinters).toBe(0);
+  expect(t.rolls).toBe(1);
+  t.chestStreak = 3;
+  expect(Team.from(t.toJSON()).chestStreak).toBe(3);
+  expect(Team.from({ ...t.toJSON(), chestStreak: undefined }).chestStreak).toBe(0); // older saves
 });
