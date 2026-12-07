@@ -61,6 +61,10 @@ describe('aiming with a free ring (user 07.12.)', () => {
     expect(r.ring.y).toBeGreaterThan(0); // mouse up = ring up
     expect(r.turn).toBe(0); // the figure does not turn inside the free zone
   });
+  it('the ring turns figure and camera after half the old way sideways (user 07.12.)', () => {
+    expect(AIM.edge).toBe(0.3);
+  });
+
   it('at the edge zone the rest of the movement turns figure and camera', () => {
     const r = moveRing({ x: AIM.edge - 0.01, y: 0 }, 100, 0);
     expect(r.ring.x).toBe(AIM.edge);

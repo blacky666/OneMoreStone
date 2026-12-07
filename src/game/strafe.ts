@@ -24,7 +24,7 @@ export const turnByMouse = (yaw: number, dx: number): number => yaw - dx * STRAF
 export const AIM = {
   distance: 1.2, // m ahead of the chest: the head's rest height on screen (the old fixed aim)
   speed: 0.0025, // NDC per pixel of mouse movement
-  edge: 0.6, // NDC: beyond this the figure and camera turn
+  edge: 0.3, // NDC: beyond this the figure and camera turn (user 07.12.: half of 0.6)
   top: 0.92, // NDC: up and down limit
   tiltRange: 0.8, // NDC above / below the rest height for the full head tilt
   headUp: 0.5, headDown: 0.35, headSide: 0.6, // rad
