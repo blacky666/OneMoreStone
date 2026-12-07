@@ -18,6 +18,17 @@ export const STRAFE = {
 // yaw = folio's view theta (camera forward = -(sin, 0, cos)); mouse right turns right.
 export const turnByMouse = (yaw: number, dx: number): number => yaw - dx * STRAFE.sensitivity;
 
+// Aiming with the head (user 07.12.): mouse up and down tilts the head, the camera stays. The ring starts at the old
+// fixed aim (AIM.distance ahead of the chest) and moves up the screen evenly with the pitch: a point tilting up in front
+// of the chest would stall on screen under the steep folio camera. Limits and rates TESTWERT.
+export const AIM = { up: 1.15, down: -0.6, distance: 1.2, screen: 0.75, headUp: 0.5, headDown: 0.35 }; // rad, rad, m, NDC per rad, rad, rad
+export const pitchByMouse = (pitch: number, dy: number): number => Math.min(AIM.up, Math.max(AIM.down, pitch - dy * STRAFE.sensitivity));
+// Head rotation about x for an aim pitch (+Z forward: negative = face up), the aim range mapped onto the head's range.
+export const headTilt = (pitch: number): number => (pitch >= 0 ? -(pitch / AIM.up) * AIM.headUp : (pitch / AIM.down) * AIM.headDown);
+export function aimCursor(base: { x: number; y: number }, pitch: number): { x: number; y: number } {
+  return { x: base.x, y: Math.min(0.95, base.y + pitch * AIM.screen) };
+}
+
 // Input axes -1..1 along the figure's forward/right (unit, horizontal) to a move vector of length <= 1 (times the
 // forward speed gives m/s).
 export function strafeMove(input: { forward: number; side: number }, forward: THREE.Vector3, right: THREE.Vector3): THREE.Vector3 {
@@ -37,9 +48,9 @@ export function turnToward(from: number, to: number, dt: number): number {
 export class PointerLock {
   locked = false;
 
-  constructor(private canvas: HTMLCanvasElement, onMove: (dx: number, middle: boolean) => void) {
+  constructor(private canvas: HTMLCanvasElement, onMove: (dx: number, middle: boolean, dy: number) => void) {
     document.addEventListener('pointerlockchange', () => (this.locked = document.pointerLockElement === canvas));
-    document.addEventListener('mousemove', (e) => this.locked && onMove(e.movementX, (e.buttons & 4) !== 0));
+    document.addEventListener('mousemove', (e) => this.locked && onMove(e.movementX, (e.buttons & 4) !== 0, e.movementY));
   }
 
   lock(): void {

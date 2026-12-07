@@ -32,6 +32,7 @@ export interface World {
   trunks: { x: number; z: number; r: number }[];
   treeSpots: { x: number; z: number }[]; // for the rustling leaves
   groundAt: (x: number, z: number) => { grass: number; paved: number }; // terrain paint 0..1 (footstep sounds)
+  grassUnder: (patches: { x: number; z: number; r: number }[]) => void; // grass under the mining sites
   lanterns: THREE.Object3D[]; // movable by the player (user 04.12.)
   siteLanterns: THREE.Object3D[]; // fixed at the corners of the current building (concept rev 239), placed by the game
   benches: THREE.Object3D[];
@@ -217,6 +218,7 @@ export async function createWorld(): Promise<World> {
     ],
     treeSpots: trees.map((t) => ({ x: t.x, z: t.z })),
     groundAt: (x, z) => ({ grass: map.grassAt(x, z), paved: map.pavedAt(x, z) }),
+    grassUnder: map.grassUnder,
     lanterns,
     siteLanterns,
     benches,

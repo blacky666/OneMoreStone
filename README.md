@@ -60,7 +60,7 @@ Alle Spielzahlen außer der Tragkraft 3 sind Testwerte aus dem Unreal-Prototyp (
 
 ## Musik
 
-Titelmusik (`public/audio/title.mp3`) und die 15 Stücke der Hintergrundmusik (`public/audio/bgm/`): Music generated with YuE2 (HKUST / M-A-P), CC BY-NC 4.0. Die Lizenz erlaubt
+Titelmusik (`public/audio/title.mp3`) und die 30 Stücke der Hintergrundmusik (`public/audio/bgm/`): Music generated with YuE2 (HKUST / M-A-P), CC BY-NC 4.0. Die Lizenz erlaubt
 keine kommerzielle Nutzung; das Spiel bleibt frei, ohne Werbung und ohne Bezahl-Extras. Alle Namensnennungen stehen
 im Spiel unter „Credits“ (Startbildschirm unten rechts).
 

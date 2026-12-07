@@ -15,7 +15,8 @@
       .chip { background: rgba(70, 40, 140, .32); border-radius: 14px; padding: 8px 14px; font-weight: 800; font-size: 18px; backdrop-filter: blur(4px); }
       .title { font-family: 'Amatic SC', cursive; font-size: 34px; line-height: 1; }
       .cross { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff; opacity: .85; }
-      .ring { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; }
+      .ring { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; box-sizing: border-box; }
+      .ring.aim { border: 2px solid rgba(255, 248, 240, .9); }
       .experience { cursor: crosshair; }
       .hint { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-weight: 800; font-size: 17px; white-space: nowrap;
               background: rgba(70, 40, 140, .32); border-radius: 14px; padding: 8px 16px; backdrop-filter: blur(4px); }
@@ -145,7 +146,7 @@
       .mute-btn .off { display: none; }
       .mute-btn.muted .on { display: none; }
       .mute-btn.muted .off { display: inline; }
-      /* track bar next to the mute button (in the game): "1 / 15 – name | < play/pause >", same height as the mute button */
+      /* track bar next to the mute button (in the game): "1 / 30 – name | < play/pause >", same height as the mute button */
       .music-bar { position: fixed; right: 64px; cursor: default; user-select: none; bottom: 26px; z-index: 20; height: 36px; display: none; align-items: center; gap: 4px;
                    padding: 0 6px 0 14px; border-radius: 12px; background: rgba(70, 40, 140, .32); backdrop-filter: blur(4px); color: #fff; }
       body.started .music-bar.show { display: flex; }
@@ -293,6 +294,24 @@
                       background: radial-gradient(#fff3b0, rgba(255, 210, 90, 0)); opacity: 0; transition: opacity .3s .6s; }
       .chest-pop.show .chest::after { opacity: 1; }
       .chest-text { padding: 7px 14px; border-radius: 14px; background: #fff8f0; color: #3d2e6b; font-weight: 800; font-size: 16px; white-space: nowrap; }
+      /* build version on the start screen (user 07.12.) */
+      .build-info { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 13px; font-weight: 700; opacity: .8;
+                    text-shadow: 0 1px 2px rgba(40, 20, 90, .6); pointer-events: none; white-space: nowrap; }
+      /* Auftragsbuch (concept rev 239), menu design P */
+      .orders-intro { margin: 0 0 12px; color: #6e5f97; font-size: 14px; font-weight: 600; }
+      .orders { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .order { background: #f1eafc; color: #3d2e6b; border-radius: 14px; padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; }
+      .order.ready { background: #fff; box-shadow: 0 0 0 3px #e0708e; }
+      .order.finished { opacity: .7; }
+      .order b { font-size: 16px; }
+      .order .dots { display: flex; gap: 4px; justify-self: end; }
+      .order .dots i { width: 10px; height: 10px; border-radius: 50%; background: #e3d8f5; }
+      .order .dots i.ready { background: #e0708e; }
+      .order .dots i.done { background: #8e7cc3; }
+      .order .pbar { grid-column: 1 / -1; }
+      .order .count { font-size: 13px; font-weight: 700; color: #6e5f97; }
+      .order .state { font-size: 13px; font-weight: 600; color: #6e5f97; justify-self: end; }
+      .order .buy { justify-self: end; }
 </style>
   </head>
   <body>
@@ -333,7 +352,7 @@
     <div class="modal" id="shop">
       <div class="panel wide">
         <button class="close" id="shopClose" title="Schließen">×</button>
-        <div class="shop-head"><h2>Bauhütte</h2><div class="tabs"><button data-tab="upgrades" class="active">Werkzeuge und Werte</button><button data-tab="skills">Skillbaum</button></div><div class="purse" id="shopPurse"></div></div>
+        <div class="shop-head"><h2>Bauhütte</h2><div class="tabs"><button data-tab="upgrades" class="active">Werkzeuge und Werte</button><button data-tab="skills">Skillbaum</button><button data-tab="orders">Auftragsbuch</button></div><div class="purse" id="shopPurse"></div></div>
         <div class="paper sheet" id="shopBody"></div>
       </div>
     </div>
@@ -346,6 +365,7 @@
       </div>
     </div>
     <div class="start loading" id="start">
+      <div class="build-info" id="buildInfo"></div>
       <div class="menu-col">
         <div class="panel menu-panel">
           <h1>One More Stone</h1>
@@ -382,7 +402,8 @@
       </div>
       <div class="controls">
         <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><div class="what">Laufen<small>W vorwärts, S rückwärts, A/D seitwärts</small></div>
-        <div class="keys">Maus bewegen</div><div class="what">Figur und Ansicht drehen</div>
+        <div class="keys">Maus links / rechts</div><div class="what">Figur und Ansicht drehen</div>
+        <div class="keys">Maus hoch / runter</div><div class="what">Zielen<small>Der Ring zeigt, wohin das Bauteil kommt; die Ansicht bleibt</small></div>
         <div class="keys"><kbd>Mittlere Maustaste</kbd> ziehen</div><div class="what">Nur die Ansicht drehen</div>
         <div class="keys"><kbd>Mausrad</kbd></div><div class="what">Zoomen</div>
         <div class="keys"><kbd>Linksklick</kbd> am Fels / Baum</div><div class="what">Abbauen<small>Das Material landet auf dem Haufen</small></div>

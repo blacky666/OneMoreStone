@@ -29,6 +29,7 @@ export interface FigureParts {
   armR: THREE.Object3D;
   legL: THREE.Object3D;
   legR: THREE.Object3D;
+  head?: THREE.Object3D; // tilts with the aim (user 07.12.)
   pick: THREE.Object3D;
   axe: THREE.Object3D;
   carry: THREE.InstancedMesh; // stones held in front of the chest

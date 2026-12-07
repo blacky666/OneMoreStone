@@ -1,6 +1,7 @@
 // The Bauhütte window (concept "Werte-Upgrades", "Werkzeuge", "Skillbaum"): tab "Werte & Werkzeuge" (six stats, two
 // tools in three qualities) and tab "Skillbaum" (4 guilds × 5 tiers, paid with Meisterrollen). Buying goes through
 // callbacks (the host decides in co-op).
+import { orderBookHtml } from './orderBook';
 import { STAT_DEFS } from '../config';
 import { SKILLS, TIER_FROM_BUILDING, skillOpen, type Guild, type StatId } from '../game/skills';
 import { TOOLS, type StatTrack, type Team, type ToolId } from '../game/team';
@@ -41,10 +42,12 @@ export interface ShopContext {
 
 const GUILDS: Guild[] = ['Steinmetze', 'Baumeister', 'Zahlmeister', 'Fuhrwesen'];
 
+export type ShopTabId = 'upgrades' | 'skills' | 'orders';
+
 export class Shop {
   readonly el: HTMLElement;
   private body: HTMLElement;
-  private tab: 'upgrades' | 'skills' = 'upgrades';
+  private tab: ShopTabId = 'upgrades';
   isOpen = false;
 
   constructor(
@@ -53,13 +56,15 @@ export class Shop {
     private onBuyStat: (id: StatTrack) => void,
     private onBuyTool: (id: ToolId) => void,
     private onBuySkill: (id: string) => void,
+    private onClaim: (id: string) => void = () => {},
+    private wage: () => number = () => 1,
   ) {
     this.el = document.getElementById('shop')!;
     this.body = document.getElementById('shopBody')!;
     document.getElementById('shopClose')!.addEventListener('click', () => this.close());
     this.el.addEventListener('click', (e) => {
       if (e.target === this.el) this.close();
-      const t = (e.target as HTMLElement).closest<HTMLElement>('[data-tab],[data-stat],[data-tool],[data-skill]');
+      const t = (e.target as HTMLElement).closest<HTMLElement>('[data-tab],[data-stat],[data-tool],[data-skill],[data-claim]');
       if (!t) return;
       if (t.dataset.tab) {
         this.tab = t.dataset.tab as typeof this.tab;
@@ -67,12 +72,13 @@ export class Shop {
       } else if (t.dataset.stat) this.onBuyStat(t.dataset.stat as StatTrack);
       else if (t.dataset.tool) this.onBuyTool(t.dataset.tool as ToolId);
       else if (t.dataset.skill) this.onBuySkill(t.dataset.skill);
+      else if (t.dataset.claim) this.onClaim(t.dataset.claim);
     });
     for (const type of ['pointerdown', 'mousedown', 'wheel'] as const) this.el.addEventListener(type, (e) => e.stopPropagation());
   }
 
   // tab: open on this tab (the boards inside the Bauhütte), otherwise the last one
-  open(tab?: 'upgrades' | 'skills'): void {
+  open(tab?: ShopTabId): void {
     if (tab) this.tab = tab;
     this.isOpen = true;
     this.el.classList.add('open');
@@ -89,7 +95,7 @@ export class Shop {
     const t = this.team();
     document.querySelectorAll<HTMLElement>('#shop [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === this.tab));
     document.getElementById('shopPurse')!.innerHTML = `<span>Gold <b>${Math.floor(t.gold + 1e-9)}</b></span><span>Meisterrollen <b>${t.rolls}</b></span><span>Zunftbriefe <b>${t.letters}</b></span>`;
-    this.body.innerHTML = this.tab === 'upgrades' ? this.statsHtml(t) + this.toolsHtml(t) : this.skillsHtml(t);
+    this.body.innerHTML = this.tab === 'upgrades' ? this.statsHtml(t) + this.toolsHtml(t) : this.tab === 'skills' ? this.skillsHtml(t) : orderBookHtml(t, this.wage());
   }
 
   private statsHtml(t: Team): string {

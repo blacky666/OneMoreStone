@@ -132,8 +132,8 @@ def export(path, objects):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Figure, 1.80 m, facing Blender -Y (exported: +Z). Parts: body (torso, head, hips), armL/armR (pivot at the shoulder),
-# legL/legR (pivot at the hip). Chunky proportions like his characters: big head, short legs.
+# Figure, 1.80 m, facing Blender -Y (exported: +Z). Parts: body (torso, neck, hips), head (pivot at the neck: it tilts
+# with the aim, user 07.12.), armL/armR (pivot at the shoulder), legL/legR (pivot at the hip). Chunky proportions like his characters: big head, short legs.
 def build_figure():
     reset()
     hip = 0.80
@@ -146,6 +146,9 @@ def build_figure():
         box('buckle', (0.09, 0.03, 0.06), (0, -0.155, 0.90), 'gold', bevel=0.01),
         box('collar', (0.30, 0.22, 0.05), (0, 0, 1.385), 'leather', bevel=0.02),
         box('neck', (0.12, 0.12, 0.06), (0, 0, 1.42), 'skin', bevel=0.02),
+    ]
+    body_obj = join('body', body, (0, 0, 0))
+    head = [
         box('head', (0.31, 0.30, 0.32), (0, 0, 1.60), 'skin', bevel=0.07, segments=3),
         box('hair', (0.33, 0.31, 0.12), (0, 0.015, 1.735), 'wood', bevel=0.05, segments=3),
         box('hairBack', (0.33, 0.10, 0.22), (0, 0.115, 1.64), 'wood', bevel=0.04),
@@ -155,7 +158,7 @@ def build_figure():
         box('browL', (0.07, 0.02, 0.02), (-0.07, -0.153, 1.685), 'darkBrown', bevel=0.006),
         box('browR', (0.07, 0.02, 0.02), (0.07, -0.153, 1.685), 'darkBrown', bevel=0.006),
     ]
-    body_obj = join('body', body, (0, 0, 0))
+    head_obj = join('head', head, (0, 0, 1.45))
 
     def arm(side):
         x = side * 0.28
@@ -176,7 +179,7 @@ def build_figure():
         ]
         return join('legL' if side < 0 else 'legR', parts, (x, 0, hip))
 
-    objs = [body_obj, arm(-1), arm(1), leg(-1), leg(1)]
+    objs = [body_obj, head_obj, arm(-1), arm(1), leg(-1), leg(1)]
     export(os.path.join(OUT, 'figure.glb'), objs)
 
 

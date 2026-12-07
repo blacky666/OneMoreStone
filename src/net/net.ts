@@ -18,6 +18,7 @@ export interface Pose {
   lantern?: number; // index of the lantern this player carries, -1 none
   strike?: number; // pick strike progress 0..1, -1 not striking
   tool?: 'pick' | 'axe'; // tool in the right hand
+  pitch?: number; // aim pitch, rad (the head tilts with it)
 }
 
 export interface Messages {
@@ -31,7 +32,7 @@ export interface Messages {
   put: { m: MaterialId; n: number }; // guest -> host: lay back on a heap
   given: { m: MaterialId; n: number }; // host -> guest: pieces now in the guest's hands (+ taken, - put back)
   saw: Record<string, never>; // guest -> host: one log through the saw horse
-  buy: { kind: 'stat' | 'tool' | 'skill'; id: string }; // guest -> host
+  buy: { kind: 'stat' | 'tool' | 'skill' | 'order'; id: string }; // guest -> host ('order': claim an Auftragsbuch tier)
   pose: Pose; // everybody -> everybody
   lantern: { i: number; x: number; z: number; yaw: number }; // a lantern was set down (everybody -> everybody)
   lanterns: { list: number[] }; // host -> joiner: x, z, yaw per lantern

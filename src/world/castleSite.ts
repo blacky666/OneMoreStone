@@ -40,6 +40,16 @@ export function reachable(plan: BuildingPlan, ladders: readonly LadderSpot[]): b
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
+// Distance along the ray to the block (unit box under `matrix`), null when the ray misses it (user 07.12.: a slot
+// lights only when the ring is really on it).
+const unitBox = new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5));
+export function rayHitsBlock(origin: THREE.Vector3, dir: THREE.Vector3, matrix: THREE.Matrix4): number | null {
+  const inv = matrix.clone().invert();
+  const local = new THREE.Ray(origin.clone().applyMatrix4(inv), dir.clone().transformDirection(inv));
+  const hit = local.intersectBox(unitBox, new THREE.Vector3());
+  return hit ? hit.applyMatrix4(matrix).distanceTo(origin) : null;
+}
+
 interface Slot {
   mesh: THREE.InstancedMesh;
   k: number; // instance index in the mesh of its material
@@ -224,16 +234,12 @@ export class CastleSite {
   findTarget(origin: THREE.Vector3, dir: THREE.Vector3, chest: THREE.Vector3, m: MaterialId, reach: number = TUNING.reach): number {
     const b = this.construction.building;
     let best = -1;
-    let bestOff = Infinity;
-    const to = new THREE.Vector3();
+    let bestDist = Infinity;
     for (const i of this.construction.placeable(m)) {
-      const c = this.centers[b - 1][i];
-      if (c.distanceTo(chest) > reach + TUNING.pickRadius) continue;
-      to.subVectors(c, origin);
-      const along = to.dot(dir);
-      const off = to.addScaledVector(dir, -along).length();
-      if (off < bestOff && off < 0.8) {
-        bestOff = off;
+      if (this.centers[b - 1][i].distanceTo(chest) > reach + TUNING.pickRadius) continue;
+      const d = rayHitsBlock(origin, dir, this.matrices[b - 1][i]);
+      if (d !== null && d < bestDist) {
+        bestDist = d;
         best = i;
       }
     }

@@ -39,6 +39,9 @@ export const TUNING = {
   treeLogs: 3, // logs per tree before it regrows, TESTWERT (Konzept rev 203)
   treeRegrow: 90, // s, TESTWERT (Konzept rev 203)
   treesPerSite: 8, // TESTWERT (Konzept rev 203)
+  groveGap: 2.6, // m at least between two trees of the wood (user 07.12.: "ein kleiner Wald", not an avenue), TESTWERT
+  groveSize: [6.5, 3.5] as const, // m half width and half depth of the wood, TESTWERT
+  sitePatch: 2.8, // m radius of the grass painted under each node, heap and the saw horse (user 07.12.), TESTWERT
   brushHp: 3, // axe strikes to clear the brush in front of the wood, TESTWERT (Konzept rev 203)
   pileCapacity: 30, // carry units per heap, TESTWERT (Konzept rev 171)
   siteDistance: 15, // m from the building to its mining sites, TESTWERT (Konzept rev 171)
@@ -53,6 +56,20 @@ export const TUNING = {
   splinterEvery: 10, // every 10th luck find is a Rollen-Splitter, TESTWERT (Konzept rev 203)
   splintersPerRoll: 5, // splinters for one Meisterrolle, TESTWERT (Konzept rev 203)
 } as const;
+
+// Auftragsbuch (concept rev 239 "Auftragsbuch (Meilensteine)"): one-off tasks in tiers. Reward of tier k:
+// gold × Baulohn of the current building × k, splinters as in the concept. The balancing knob: raise `gold` if gold is short.
+// User 07.12.: rewards are claimed in the book (Bauhütte).
+export const ORDERS: { id: string; name: string; tiers: number[]; gold: number; splinterFrom?: number; unit?: string; note?: string }[] = [
+  { id: 'place', name: 'Steine setzen', tiers: [100, 1000, 5000, 10000, 19996], gold: 50, splinterFrom: 3 },
+  { id: 'mine', name: 'Material abbauen', tiers: [100, 1000, 5000], gold: 40 },
+  { id: 'saw', name: 'Bretter sägen', tiers: [50, 500], gold: 30 },
+  { id: 'rolls', name: 'Meisterrollen erhalten', tiers: [10, 25, 50, 81], gold: 0, splinterFrom: 1 },
+  { id: 'walk', name: 'Laufen', tiers: [1000, 10000, 50000], gold: 30, unit: 'm' },
+  { id: 'helpers', name: 'Helfer einstellen', tiers: [5, 10, 15], gold: 60, note: 'kommt mit den Helfern' },
+  { id: 'upgrades', name: 'Werte-Upgrades kaufen', tiers: [10, 50, 150], gold: 40 },
+  { id: 'finds', name: 'Funde machen', tiers: [5, 25, 100], gold: 0, splinterFrom: 1 },
+];
 
 // Reward ladder (concept rev 239 "Belohnungsleiter", values from "Werte für spätere Etappen"; user 07.12.: a row has at
 // least 10 stones, chests pop up in the picture, the three bars under the building field).

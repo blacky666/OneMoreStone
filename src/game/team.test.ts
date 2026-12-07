@@ -104,7 +104,7 @@ test('Feilschen makes stats 10 % cheaper', () => {
 });
 
 test('json round trip', () => {
-  const j = json({ gold: 12.5, rolls: 2, letters: 1, chestStreak: 0, levels: { luck: 1 }, tools: { pick: 2 }, skills: ['feilschen'], finds: 23, splinters: 2, times: { 1: 328.5 } });
+  const j = json({ gold: 12.5, rolls: 2, letters: 1, chestStreak: 0, counters: { walk: 3 }, claimed: { place: 1 }, levels: { luck: 1 }, tools: { pick: 2 }, skills: ['feilschen'], finds: 23, splinters: 2, times: { 1: 328.5 } });
   expect(Team.from(j).toJSON()).toEqual(j);
 });
 

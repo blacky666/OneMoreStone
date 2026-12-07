@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { color } from 'three/tsl';
 import { TUNING } from '../config';
 import { MeshDefaultMaterial } from '../folio/material';
+import { MATERIAL, type MaterialId } from './blueprint';
 
 // Glowing sparks: emissive above the bloom threshold (his createEmissive: colour / luminance * intensity).
 function glow(hex: string, intensity: number): THREE.Material {
@@ -13,7 +14,15 @@ function glow(hex: string, intensity: number): THREE.Material {
 const STONE = new THREE.Vector3(0.6, 0.3, 0.3);
 const LOG = new THREE.Vector3(0.7, 0.26, 0.26); // as a log in the hands (player.ts CARRY_SIZE)
 
-export type FlightShape = 'stone' | 'log';
+const PLANK = new THREE.Vector3(0.8, 0.06, 0.28); // player.ts CARRY_SIZE
+
+export type FlightShape = 'stone' | 'log' | 'plank';
+
+// A placed block flies in the shape it was carried in (user 07.12.: wood flew as a stone).
+export function flightShape(m: MaterialId): FlightShape {
+  const kind = MATERIAL[m].kind;
+  return kind === 'log' || kind === 'plank' ? kind : 'stone';
+}
 
 // What a strike knocks off a node: stone chips with sparks off a rock, wood chips off a trunk, leaves off the brush
 // (folio palette colours).
@@ -186,8 +195,8 @@ export class Effects {
       const p = f.from.clone().lerp(to, k);
       p.y += Math.sin(k * Math.PI) * TUNING.flightArc;
       const spin = new THREE.Quaternion().setFromEuler(new THREE.Euler(k * 3, k * 5, 0)).slerp(f.quat, k);
-      this.m.compose(p, spin, f.shape === 'log' ? LOG : STONE);
-      if (f.shape === 'log') this.logFlightMesh.setMatrixAt(nl++, this.m);
+      this.m.compose(p, spin, f.shape === 'log' ? LOG : f.shape === 'plank' ? PLANK : STONE);
+      if (f.shape !== 'stone') this.logFlightMesh.setMatrixAt(nl++, this.m);
       else this.flightMesh.setMatrixAt(n++, this.m);
       if (k >= 1) done.push(f);
     }

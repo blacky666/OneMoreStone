@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { TUNING } from '../config';
 import { blockCenter, type Castle } from './blueprint';
-import { Resources, nodeCentre, occupancy, strikeCount, toolFor } from './resources';
+import { Resources, grove, nodeCentre, sitePatches, occupancy, strikeCount, toolFor } from './resources';
 
 const castle = JSON.parse(readFileSync('public/castle.json', 'utf8')) as Castle;
 const free = () => false;
@@ -172,4 +172,35 @@ test('marker targets: centre of the rocks, centre of the forest only once there 
   expect(c.x).toBeCloseTo(trees.reduce((s, n) => s + n.x, 0) / trees.length);
   expect(c.z).toBeCloseTo(trees.reduce((s, n) => s + n.z, 0) / trees.length);
   expect(nodeCentre(r.nodes, 'rock')).not.toBeNull();
+});
+
+test('the trees stand as a small wood, not as an avenue (user 07.12.)', () => {
+  const g = grove(8, 2);
+  expect(g).toHaveLength(8);
+  for (let i = 0; i < g.length; i++)
+    for (let j = i + 1; j < g.length; j++) expect(Math.hypot(g[i][0] - g[j][0], g[i][1] - g[j][1])).toBeGreaterThanOrEqual(TUNING.groveGap - 1e-9);
+  // irregular: no two trees on one line across or along
+  expect(new Set(g.map((p) => p[1].toFixed(1))).size).toBeGreaterThan(5);
+  expect(new Set(g.map((p) => p[0].toFixed(1))).size).toBeGreaterThan(5);
+  // behind the brush and the log heap (local +z points to the building)
+  expect(Math.max(...g.map((p) => p[1]))).toBeLessThan(0);
+  // the same building gives the same wood (co-op, save), another building another one
+  expect(grove(8, 2)).toEqual(g);
+  expect(grove(8, 3)).not.toEqual(g);
+});
+
+test('grass patches lie under every mining site and its heap (user 07.12.: not on the paving)', () => {
+  const r = new Resources(castle);
+  r.layout(2, () => false);
+  const patches = sitePatches(r);
+  const covered = (x: number, z: number, margin: number) => patches.some((p) => Math.hypot(p.x - x, p.z - z) + margin <= p.r);
+  for (const n of r.nodes) expect(covered(n.x, n.z, 1.5)).toBe(true);
+  for (const m of ['stein', 'holz', 'brett'] as const) expect(covered(r.pile(m)!.x, r.pile(m)!.z, 1)).toBe(true);
+  expect(covered(r.sawHorse!.x, r.sawHorse!.z, 1)).toBe(true);
+  // the Bauhütte is a building: it keeps the paving
+  expect(covered(r.workshop.x, r.workshop.z, 0)).toBe(false);
+  // building 1 has no wood: no patch at the unused heaps in the corner
+  const r1 = new Resources(castle);
+  r1.layout(1, () => false);
+  expect(sitePatches(r1).some((p) => Math.hypot(p.x, p.z) < p.r)).toBe(false);
 });

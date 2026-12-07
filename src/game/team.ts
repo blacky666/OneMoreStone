@@ -1,7 +1,8 @@
 // What the team owns together (host decides in co-op, stored in the save game): gold, Meisterrollen, Zunftbriefe,
 // stat levels, tool tiers and learnt skills. Numbers from the concept (Konzept rev 171, "Gold, Werte-Upgrades und
 // Balancing") are TESTWERTE in config.ts.
-import { STAT_DEFS, TUNING } from '../config';
+import { ORDERS, STAT_DEFS, TUNING } from '../config';
+import { orderReward, tiersReached } from './orders';
 import { NEW_MATERIALS, type MaterialId } from './blueprint';
 import { skillById, skillOpen, type StatId } from './skills';
 
@@ -35,6 +36,8 @@ export interface TeamJson {
   finds?: number; // luck finds so far (saves before rev 203 lack it)
   splinters?: number;
   chestStreak?: number; // empty chests in a row (saves before 07.12. lack it)
+  counters?: Record<string, number>; // Auftragsbuch
+  claimed?: Record<string, number>;
   times?: Record<number, number>; // active play seconds per building (measured for the concept's target times)
 }
 
@@ -63,6 +66,8 @@ export class Team {
   finds = 0;
   splinters = 0; // Rollen-Splitter towards the next Meisterrolle
   chestStreak = 0; // empty chests since the last splinter (pity, concept rev 239)
+  counters: Record<string, number> = {}; // Auftragsbuch: stones placed, mined, planks, Meisterrollen, metres walked ...
+  claimed: Record<string, number> = {}; // Auftragsbuch: tiers claimed per task
 
   static from(j: TeamJson): Team {
     const t = new Team();
@@ -75,12 +80,14 @@ export class Team {
     t.finds = j.finds ?? 0;
     t.splinters = j.splinters ?? 0;
     t.chestStreak = j.chestStreak ?? 0;
+    t.counters = { ...(j.counters ?? {}) };
+    t.claimed = { ...(j.claimed ?? {}) };
     t.times = { ...(j.times ?? {}) };
     return t;
   }
 
   toJSON(): TeamJson {
-    return { gold: this.gold, rolls: this.rolls, letters: this.letters, levels: { ...this.levels }, tools: { ...this.tools }, skills: [...this.skills], finds: this.finds, splinters: this.splinters, chestStreak: this.chestStreak, times: { ...this.times } };
+    return { gold: this.gold, rolls: this.rolls, letters: this.letters, levels: { ...this.levels }, tools: { ...this.tools }, skills: [...this.skills], finds: this.finds, splinters: this.splinters, chestStreak: this.chestStreak, counters: { ...this.counters }, claimed: { ...this.claimed }, times: { ...this.times } };
   }
 
   addTime(building: number, dt: number): void {
@@ -133,8 +140,36 @@ export class Team {
     this.splinters++;
     if (this.splinters < TUNING.splintersPerRoll) return 'splinter';
     this.splinters -= TUNING.splintersPerRoll;
-    this.rolls++;
+    this.gainRoll();
     return 'roll';
+  }
+
+  // A Meisterrolle (section, five splinters); counted for the Auftragsbuch.
+  gainRoll(): void {
+    this.rolls++;
+    this.count('rolls');
+  }
+
+  count(id: string, n = 1): void {
+    this.counters[id] = (this.counters[id] ?? 0) + n;
+  }
+
+  // Auftragsbuch count of a task (finds are the luck finds themselves)
+  progress(id: string): number {
+    return id === 'finds' ? this.finds : (this.counters[id] ?? 0);
+  }
+
+  // Claims the next reached tier of a task; null if there is none.
+  claimOrder(id: string, wage: number): { gold: number; splinter: boolean } | null {
+    const o = ORDERS.find((x) => x.id === id);
+    if (!o) return null;
+    const k = (this.claimed[id] ?? 0) + 1;
+    if (tiersReached(o, this.progress(id)) < k) return null;
+    this.claimed[id] = k;
+    const r = orderReward(o, k, wage);
+    this.gold += r.gold;
+    if (r.splinter) this.addSplinter();
+    return r;
   }
 
   toolCost(id: ToolId): number {

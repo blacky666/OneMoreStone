@@ -73,9 +73,43 @@ export function strikeCount(left: number, need: number): { done: number; need: n
   return { done: Math.max(0, need - left), need };
 }
 
+// Grass under the mining sites (user 07.12.: they stood on the paving): a circle round every node, the heaps in use and
+// the saw horse; overlapping circles merge into one meadow. The Bauhütte is a building and keeps the paving.
+export function sitePatches(r: { nodes: { kind: NodeKind; x: number; z: number }[]; piles: PileState[]; sawHorse: Spot | null }): { x: number; z: number; r: number }[] {
+  const rad = TUNING.sitePatch;
+  const used = (m: MaterialId): boolean => m === 'stein' || (m === 'holz' && r.nodes.some((n) => n.kind === 'tree')) || (m === 'brett' && r.sawHorse !== null);
+  const pts = [...r.nodes, ...r.piles.filter((p) => used(p.material)), ...(r.sawHorse ? [r.sawHorse] : [])];
+  return pts.map((p) => ({ x: p.x, z: p.z, r: rad }));
+}
+
 // Local layouts (metres, +z towards the building).
 const ROCKS = [[-3.2, 0], [0, -1.2], [3.2, 0]] as const;
-const TREES = [[-6, -2.5], [-2, -2.5], [2, -2.5], [6, -2.5], [-6, -6.5], [-2, -6.5], [2, -6.5], [6, -6.5]] as const;
+// The trees: a small wood behind the brush (user 07.12.: not an avenue), scattered in an oval with TUNING.groveGap
+// between trunks. Seeded by the building, so host, guests and the save agree and every building has its own wood.
+export function grove(n: number, seed: number): [number, number][] {
+  let s = (seed * 2654435761) >>> 0 || 1;
+  const rnd = (): number => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const [rx, rz] = TUNING.groveSize;
+  const cz = -1.3 - rz; // front edge 1.3 m behind the brush line
+  let gap = TUNING.groveGap;
+  for (;;) {
+    const pts: [number, number][] = [];
+    for (let tries = 0; tries < 4000 && pts.length < n; tries++) {
+      const a = rnd() * Math.PI * 2;
+      const r = Math.sqrt(rnd());
+      const p: [number, number] = [Math.cos(a) * r * rx, cz + Math.sin(a) * r * rz];
+      if (pts.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) >= gap)) pts.push(p);
+    }
+    if (pts.length === n) return pts;
+    gap *= 0.95; // too tight for this many trees: a little closer
+  }
+}
 const CLUSTER_GAP = 6; // m between groups, TESTWERT
 
 export class Resources {
@@ -140,7 +174,7 @@ export class Resources {
     const nodes: Node[] = rocks.pts.slice(0, -1).map((p, i) => ({ id: i, kind: 'rock', ...p, hp: TUNING.strikeBase, left: TUNING.rockStones, regrow: 0 }));
     Object.assign(this.pile('stein')!, rocks.pts.at(-1));
     if (building >= 2) {
-      const wood = this.place(c, TUNING.siteDistance, [...TREES.slice(0, TUNING.treesPerSite), [0, 1.5], [0, 4.5]], blocked, used);
+      const wood = this.place(c, TUNING.siteDistance, [...grove(TUNING.treesPerSite, building), [0, 1.5], [0, 4.5]], blocked, used);
       const trees = wood.pts.slice(0, TUNING.treesPerSite);
       trees.forEach((p, i) => nodes.push({ id: 10 + i, kind: 'tree', ...p, hp: TUNING.strikeBase, left: TUNING.treeLogs, regrow: 0 }));
       const brushWasCleared = this.nodes.some((n) => n.kind === 'brush' && n.left === 0);

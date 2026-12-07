@@ -35,6 +35,8 @@ export interface TerrainMap {
   grassAt: (x: number, z: number) => number; // 0..1 (unblurred)
   pavedAt: (x: number, z: number) => number;
   depthAt: (x: number, z: number) => number; // water depth 0..1 as the floor uses it (blurred, bilinear)
+  // Paints grass under the mining sites (user 07.12.), replacing the patches of the last call.
+  grassUnder: (patches: { x: number; z: number; r: number }[]) => void;
 }
 
 export function paintTerrain(): TerrainMap {
@@ -140,7 +142,8 @@ export function paintTerrain(): TerrainMap {
     l.stroke();
   }
 
-  const data = l.getImageData(0, 0, PX, PX).data;
+  const base = l.getImageData(0, 0, PX, PX);
+  let data = base.data;
   const sample = (x: number, z: number, ch: number): number => {
     const px = Math.max(0, Math.min(PX - 1, Math.floor(toPx(x))));
     const pz = Math.max(0, Math.min(PX - 1, Math.floor(toPx(z))));
@@ -153,7 +156,7 @@ export function paintTerrain(): TerrainMap {
   const g = canvas.getContext('2d')!;
   g.filter = `blur(${len(0.9)}px)`;
   g.drawImage(layer, 0, 0);
-  const blurred = g.getImageData(0, 0, PX, PX).data;
+  let blurred = g.getImageData(0, 0, PX, PX).data;
   // bilinear like the GPU sampling the texture
   const depthAt = (x: number, z: number): number => {
     const fx = Math.max(0, Math.min(PX - 1.001, toPx(x) - 0.5)), fz = Math.max(0, Math.min(PX - 1.001, toPx(z) - 0.5));
@@ -165,7 +168,38 @@ export function paintTerrain(): TerrainMap {
   texture.flipY = false;
   texture.colorSpace = THREE.NoColorSpace;
   texture.needsUpdate = true;
-  return { texture, grassAt: (x, z) => sample(x, z, 1), pavedAt: (x, z) => sample(x, z, 0), depthAt };
+  const grassUnder = (patches: { x: number; z: number; r: number }[]): void => {
+    const img = new ImageData(new Uint8ClampedArray(base.data), PX, PX);
+    const d = img.data;
+    const disc = (x: number, z: number, r: number): void => {
+      const cx = toPx(x), cz = toPx(z), rr = len(r);
+      for (let pz = Math.max(0, Math.floor(cz - rr)); pz <= Math.min(PX - 1, Math.ceil(cz + rr)); pz++)
+        for (let px = Math.max(0, Math.floor(cx - rr)); px <= Math.min(PX - 1, Math.ceil(cx + rr)); px++) {
+          const k = (pz * PX + px) * 4;
+          // grass instead of paving and dirt; water, its rim (B = depth) stays as it is
+          if (Math.hypot(px + 0.5 - cx, pz + 0.5 - cz) <= rr && base.data[k + 2] === 0) {
+            d[k] = 0;
+            d[k + 1] = 255;
+          }
+        }
+    };
+    for (const p of patches) {
+      // a round patch with a few bumps, the same every time for the same spot
+      const pr = seedrandom.alea(`site ${p.x.toFixed(1)} ${p.z.toFixed(1)}`);
+      disc(p.x, p.z, p.r);
+      for (let i = 0; i < 4; i++) {
+        const a = pr() * Math.PI * 2, dist = p.r * (0.6 + pr() * 0.4);
+        disc(p.x + Math.cos(a) * dist, p.z + Math.sin(a) * dist, p.r * (0.35 + pr() * 0.25));
+      }
+    }
+    l.putImageData(img, 0, 0);
+    data = l.getImageData(0, 0, PX, PX).data;
+    g.clearRect(0, 0, PX, PX);
+    g.drawImage(layer, 0, 0);
+    blurred = g.getImageData(0, 0, PX, PX).data;
+    texture.needsUpdate = true;
+  };
+  return { texture, grassAt: (x, z) => sample(x, z, 1), pavedAt: (x, z) => sample(x, z, 0), depthAt, grassUnder };
 }
 
 // Grass all around a point (so a trunk or bush never stands on the paving edge).

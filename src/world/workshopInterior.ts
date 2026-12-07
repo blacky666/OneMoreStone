@@ -1,16 +1,19 @@
-// Inside the Bauhütte (concept rev 239, user 07.12.): the blueprint of the current building turning on the work bench and
-// two boards on the back wall, "Werkzeuge und Werte" and "Skillbaum"; clicking a board opens the Bauhütte window on that
-// tab. Hung under the workshop model, so it moves with the Bauhütte (model space: open front = +Z, back wall z = -1.3).
+// Inside the Bauhütte (concept rev 239, user 07.12.): the blueprint of the current building turning on the work bench,
+// two boards on the back wall, "Werkzeuge und Werte" and "Skillbaum", and the Auftragsbuch on the bench; clicking one
+// opens the Bauhütte window on that tab. Hung under the workshop model, so it moves with the Bauhütte (model space: open front = +Z, back wall z = -1.3).
 import * as THREE from 'three/webgpu';
 import { color, float, texture } from 'three/tsl';
 import { WORKSHOP_VIEW } from '../config';
 import { MeshDefaultMaterial } from '../folio/material';
 import type { BlueprintBlock } from '../game/workshopView';
+import type { ShopTabId } from '../ui/shop';
 
-export type ShopTab = 'upgrades' | 'skills';
+export type ShopTab = ShopTabId;
 
 const BENCH = new THREE.Vector3(-0.15, 0.93, -0.65); // middle of the free bench top (tools/blender/build_models.py)
 const BOARD = { w: 1.1, h: 0.72, y: 1.62, z: -1.24, x: 0.95 }; // on the plank wall, left and right
+// Auftragsbuch: lying on the stone at the left end of the bench (the turning blueprint needs the middle)
+const BOOK = new THREE.Vector3(-0.97, 1.26, -0.6);
 
 // Board face: cream paper in a lilac frame with the title (menu design P, our fonts).
 function boardTexture(title: string): THREE.CanvasTexture {
@@ -35,7 +38,7 @@ function boardTexture(title: string): THREE.CanvasTexture {
 }
 
 export class WorkshopInterior {
-  readonly boards: { mesh: THREE.Mesh; tab: ShopTab }[] = [];
+  readonly boards: { mesh: THREE.Object3D; tab: ShopTab }[] = [];
   private blueprint = new THREE.Group();
   private meshes: THREE.InstancedMesh[] = [];
   private box = new THREE.BoxGeometry(1, 1, 1);
@@ -54,11 +57,21 @@ export class WorkshopInterior {
       parent.add(mesh); // no shadow of the roof: the boards stay readable paper
       this.boards.push({ mesh, tab });
     }
+    const book = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.34), new MeshDefaultMaterial({ colorNode: color('#7c68c4'), hasWater: false }));
+    const pages = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.042, 0.33), new MeshDefaultMaterial({ colorNode: color('#fff8f0'), hasWater: false }));
+    pages.position.x = 0.012; // the spine stays lilac
+    book.add(pages);
+    book.position.copy(BOOK);
+    book.rotation.y = 0.25;
+    book.castShadow = true;
+    parent.add(book);
+    this.boards.push({ mesh: book, tab: 'orders' });
     // fonts load late: draw the boards again once Amatic SC is there
     document.fonts?.load('700 84px "Amatic SC"').then(() => {
       for (const [i, [title]] of titles.entries()) {
-        const m = this.boards[i].mesh.material as MeshDefaultMaterial;
-        this.boards[i].mesh.material = new MeshDefaultMaterial({ colorNode: texture(boardTexture(title)).rgb, hasWater: false, hasDropShadows: false, hasCoreShadows: false });
+        const board = this.boards[i].mesh as THREE.Mesh;
+        const m = board.material as MeshDefaultMaterial;
+        board.material = new MeshDefaultMaterial({ colorNode: texture(boardTexture(title)).rgb, hasWater: false, hasDropShadows: false, hasCoreShadows: false });
         m.dispose();
       }
     });
@@ -112,7 +125,8 @@ export class WorkshopInterior {
   }
 
   pick(ray: THREE.Raycaster): ShopTab | null {
-    const hit = ray.intersectObjects(this.boards.map((b) => b.mesh), false)[0];
-    return hit ? this.boards.find((b) => b.mesh === hit.object)!.tab : null;
+    const hit = ray.intersectObjects(this.boards.map((b) => b.mesh), true)[0];
+    if (!hit) return null;
+    return this.boards.find((b) => b.mesh === hit.object || b.mesh === hit.object.parent)?.tab ?? null;
   }
 }

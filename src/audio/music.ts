@@ -1,5 +1,5 @@
 // Music (user 05.12.): the start menu plays the title song; starting the game fades it out and the 15 background tracks
-// play in order (playlist.ts), the bar next to the mute button shows "1 / 15 – name" with back / play-pause / next.
+// play in order (playlist.ts), the bar next to the mute button shows "1 / 30 – name" with back / play-pause / next.
 // Opening the menu in the game (pause, main menu) fades the current track out and pauses it, the menu loop
 // (public/audio/menu.mp3, 64 s, seamless) plays quietly; back in the game the track resumes where it stopped.
 // Browsers block audio until the player interacts with the page, so a blocked start is retried on the first click or

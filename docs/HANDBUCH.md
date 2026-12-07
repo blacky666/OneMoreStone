@@ -26,9 +26,9 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   Startbildschirm und blendet beim Spielstart in 3 s aus (TESTWERT). Browser sperren Ton bis zur ersten Taste oder
   zum ersten Klick. Deshalb kommt zuerst ein Startbild (`public/splash.jpg`, Spielbild per Playwright, `closeup`
   20/14/24 → 0/2/0, `?day=0.05`): sein Klick startet die Musik, das Spiel lädt dahinter weiter. Stummschalten unten rechts, gemerkt in localStorage.
-  Im Spiel: 15 Hintergrundstücke vom Nutzer (`public/audio/bgm/`, aus `I:/AI/ComfyUI/output/audio/YuE2/bgm/`, mit ffmpeg
-  auf 192 kbit/s, zusammen 54 MB; Liste und Namen in `src/audio/playlist.ts`), der Reihe nach, am Ende wieder von vorn.
-  Leiste neben dem Mute-Knopf „1 / 15 – Name ‹ ›“; zuletzt gespieltes Stück gemerkt (localStorage).
+  Im Spiel: 30 Hintergrundstücke vom Nutzer (16–30 seit 07.12.) (`public/audio/bgm/`, aus `I:/AI/ComfyUI/output/audio/YuE2/bgm/`, mit ffmpeg
+  auf 192 kbit/s, zusammen 109 MB; Liste und Namen in `src/audio/playlist.ts`), der Reihe nach, am Ende wieder von vorn.
+  Leiste neben dem Mute-Knopf „1 / 30 – Name ‹ ›“; zuletzt gespieltes Stück gemerkt (localStorage).
 - `src/game/progress.ts`: gemeinsame Kasse, Upgrades, Skills (Port von FOMSTeamProgress, Tabellen aus DA_Tuning).
   `src/ui/shop.ts`: Bauhütten-Fenster. `src/game/save.ts`: Spielstand in localStorage (Gastgeber).
 - Spieler drücken Gras, Büsche und Blumen beiseite (`pushers`/`pushAway` in `src/folio/nature.ts`, eine gemeinsame
@@ -94,7 +94,7 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
   das Spiel still, im Koop läuft es weiter. Einstellungen: Renderauflösung, FPS-Anzeige, Lautstärke Gesamt/Musik,
   Mausempfindlichkeit; wirken sofort, gespeichert in localStorage. Tastenliste rechts im Hauptmenü (Nutzer 05.12.:
   muss dort bleiben) und unter Einstellungen → Steuerung.
-- Musik (Nutzer 05.12.): Startmenü = Titelsong; im Spiel die 15 Stücke; Menü im Spiel (Pause/Hauptmenü) = Stück blendet
+- Musik (Nutzer 05.12.): Startmenü = Titelsong; im Spiel die 30 Stücke; Menü im Spiel (Pause/Hauptmenü) = Stück blendet
   aus (1 s, TESTWERT) und pausiert, die Menü-Schleife `public/audio/menu.mp3` läuft leise (40 % der Musiklautstärke,
   TESTWERT); bei „Weiter“ blendet das Stück an derselben Stelle in 2,5 s wieder ein und die Schleife aus (TESTWERT,
   Nutzer 05.12.: sofortiger Einsatz war zu hart). Die Schleife läuft über Web Audio mit
@@ -130,6 +130,10 @@ Unreal-Prototyp stehen in `archiv/unreal/projekt/docs/HANDBUCH-PROTOTYP.md`, die
 | W30 | Innenansicht der Bauhütte violett, bunte Striche an der Rückwand | folio-Schatten des Dachs auf den Tafeln; Lücken zwischen den Brettern zeigten Himmel und Boden | Tafeln ohne Schatten, Bretter überlappen (Blender) |
 | W31 | Nach Bauhütte/Einstellungen gehorchte die Figur nicht, bis man einmal klickte | Maus wurde nur per Klick ins Bild wieder gefangen; Esc zählt im Browser nicht als Eingabe | erste Taste oder Klick im laufenden Spiel fängt die Maus (`recapture`) |
 | W32 | „Reihe geschlossen“ ging unter, wenn derselbe Stein den Abschnitt abschloss | zweite Meldung überschrieb die erste im selben Augenblick | gleichzeitige Meldungen werden aneinandergehängt |
+| W33 | Beim Holzsetzen flog ein Stein zum Gebäude | Flugstück beim Setzen war fest die Steinform | Flugform nach Material (`flightShape`: Stein, Stamm, Brett) |
+| W34 | Abbauplätze auf dem Pflaster, Bäume als Allee | Plätze wurden ohne Blick auf den Boden gesetzt; Bäume aus einem festen 4×2-Raster | Gras wird unter die Plätze gemalt (`sitePatches`, Bodenkarte `grassUnder`, Wasser bleibt); Bäume als kleiner Wald (`grove`, je Gebäude gleich) |
+| W35 | Setzplatz nur durch Raten zu treffen, hohe Reihen fast unmöglich | Zielpunkt fest 1,2 m vor der Brust auf Brusthöhe; Maus hoch/runter ungenutzt; dazu 0,8 m Toleranz neben dem Strahl | Maus hoch/runter neigt den Kopf, der Ring zeigt das Ziel, gelb nur, wenn der Strahl das Bauteil wirklich trifft (`rayHitsBlock`) |
+| W36 | Ring blieb beim Hochzielen ab ca. 40° stehen | ein vor der Brust hochgekippter Punkt kommt näher und wandert unter der steilen folio-Kamera im Bild kaum | Ring wandert gleichmäßig im Bild (`aimCursor`), der Kopf neigt sich passend |
 | W21 | Beim Baumfällen flogen Steine, die Figur fällte mit der Hacke | Effekte und Flug kannten nur den Stein; es gab kein Axt-Modell | Splitter je Material (`chipStyle`: Stein mit Funken, Holz, Laub), Stamm fliegt als Stamm; Axt-Modell (Maße Husqvarna-Forstaxt) wird automatisch genommen (`toolFor`), Werkzeugleiste unten links (Nutzer 06.12.); Schneide in Seitenbildern geprüft und 180° gedreht |
 | W20 | Schlagkraft ab Stufe 2 wirkungslos; ganzes aktuelles Gebäude als weiße Blaupause verdeckt die Sicht | Konzept-Schadensmodell (2 LP, +1 Schaden) machte nach 1–2 Stufen keinen Unterschied mehr; Umriss aller Blöcke war aus dem Konzept („blasser Umriss“) übernommen | Nutzer: früher schon gelöst. 8 Schläge pro Stein am Anfang, jede Stufe Schlagkraft −1 (mind. 1), Werkzeugstufe und Fester Griff teilen (`Team.strikes`); kein Gebäude-Umriss, nur die leuchtenden nächsten Setzplätze |
 | W19 | Kein Schlagzähler mehr beim Abbauen; Figur in nachwachsendem Felsen gefangen | Zähler ging beim Umbau auf Abbauorte verloren; Kreis-Kollision sperrte jeden Schritt innerhalb des Kreises, auch nach außen | Hinweis zeigt wieder „(Schläge/benötigt)“ (`strikeCount`); aus einem Kreis/Block heraus darf man immer laufen (`circleBlocks`); Notknopf „Freisetzen“ im Esc-Menü (zurück zum Start) |
